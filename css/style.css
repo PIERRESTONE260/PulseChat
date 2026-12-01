@@ -2376,3 +2376,59 @@ html, body {
         padding: 3px 6px;
     }
 }
+
+/* =========================================================================
+   PIED DE PAGE AUTHENTIFICATION (.auth-footer)
+   ========================================================================= */
+
+.auth-footer {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color, rgba(15, 23, 42, 0.08));
+    text-align: center;
+}
+
+.auth-footer p {
+    margin: 0;
+    font-size: 0.78rem;
+    line-height: 1.5;
+    color: var(--text-secondary, var(--text-muted, #64748b));
+}
+
+.auth-footer a {
+    color: var(--primary-color, #2563eb);
+    text-decoration: none;
+    font-weight: 500;
+    transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.auth-footer a:hover,
+.auth-footer a:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Mode sombre */
+[data-theme="dark"] .auth-footer {
+    border-top-color: rgba(148, 163, 184, 0.14);
+}
+
+[data-theme="dark"] .auth-footer p {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .auth-footer a {
+    color: #60a5fa;
+}
+
+/* Adaptation mobile */
+@media (max-width: 480px) {
+    .auth-footer {
+        margin-top: 14px;
+        padding-top: 10px;
+    }
+
+    .auth-footer p {
+        font-size: 0.74rem;
+    }
+}
