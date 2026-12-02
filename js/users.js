@@ -59,21 +59,11 @@ const UsersModule = {
         listEl.innerHTML = '';
 
         try {
-            let req = supabaseClient
-                .from('profiles')
-                .select('id, full_name, username, avatar_url, bio, last_seen, created_at, country_code, phone_number, phone_e164')
-                .neq('id', this.currentUserId)
-                .order('full_name', { ascending: true })
-                .limit(50);
-
-            if (query) {
-                const clean = query.replace(/^@/, '').replace(/[%_,]/g, '');
-                if (clean) {
-                    req = req.or(`full_name.ilike.%${clean}%,username.ilike.%${clean}%,phone_e164.ilike.%${clean}%`);
-                }
-            }
-
-            const { data, error } = await req;
+            // La recherche passe par une fonction sécurisée du serveur :
+            // les numéros de téléphone ne sont jamais envoyés au navigateur.
+            const { data, error } = await supabaseClient.rpc('search_users', {
+                search_query: query || ''
+            });
             if (error) throw error;
 
             this.cachedUsers = data || [];
