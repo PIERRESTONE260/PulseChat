@@ -7,7 +7,7 @@
  *
  * Ce module crée lui-même ses boutons et ses fenêtres : aucune autre modification
  * de index.html n'est nécessaire. Il s'appuie sur les fonctions SQL de
- * migration_securite_v3.sql (user_blocks, report_user, delete_my_account).
+ * migration_securite_v3.sql et v4 (blocked_users, report_user, delete_my_account).
  */
 
 const SafetyModule = {
@@ -45,7 +45,7 @@ const SafetyModule = {
     // ------------------------------------------------------------------
     async loadBlocks() {
         const { data, error } = await supabaseClient
-            .from('user_blocks')
+            .from('blocked_users')
             .select('blocked_id')
             .eq('blocker_id', this.currentUserId);
 
@@ -196,13 +196,13 @@ const SafetyModule = {
         try {
             if (shouldBlock) {
                 const { error } = await supabaseClient
-                    .from('user_blocks')
+                    .from('blocked_users')
                     .insert({ blocker_id: this.currentUserId, blocked_id: peer.id });
                 if (error && error.code !== '23505') throw error; // 23505 = déjà bloqué
                 this.blockedIds.add(peer.id);
             } else {
                 const { error } = await supabaseClient
-                    .from('user_blocks')
+                    .from('blocked_users')
                     .delete()
                     .eq('blocker_id', this.currentUserId)
                     .eq('blocked_id', peer.id);
