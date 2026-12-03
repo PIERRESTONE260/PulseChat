@@ -2,6 +2,16 @@
  * GESTION DE L'AUTHENTIFICATION (login.html & register.html)
  */
 
+// Enregistre le service worker dès les pages de connexion et d'inscription
+// (nécessaire pour que PWABuilder le détecte : il analyse la page d'accueil avant la connexion)
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch((err) => {
+            console.warn('Service Worker non enregistré :', err);
+        });
+    });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     // 1. Rediriger automatiquement vers index.html si déjà connecté
     const { data: { session } } = await supabaseClient.auth.getSession();
