@@ -9,6 +9,9 @@ const StatusesPageModule = {
     currentUserId: null,
     currentProfile: null,
     phoneContactDigits: new Set(),
+    phoneMatchedIds: new Set(),
+    matchedProfiles: new Map(),
+    _phoneMatchKey: '',
     groupedStatuses: [],
     activeGroupIndex: 0,
     activeStatusIndex: 0,
@@ -164,15 +167,8 @@ const StatusesPageModule = {
             if (peerId) ids.add(peerId);
         });
 
-        const cachedUsers = Array.isArray(UsersModule?.cachedUsers)
-            ? UsersModule.cachedUsers
-            : [];
-        cachedUsers.forEach((u) => {
-            const pDigits = this.normalizeDigits(u.phone_e164 || u.phone_number);
-            if (pDigits && this.phoneContactDigits.has(pDigits)) {
-                ids.add(u.id);
-            }
-        });
+        // Contacts du téléphone : la correspondance est faite par le serveur (refreshPhoneMatches)
+        this.phoneMatchedIds.forEach((id) => ids.add(id));
 
         return ids;
     },
@@ -250,6 +246,38 @@ const StatusesPageModule = {
         }
     },
 
+    // Demande au serveur quels utilisateurs PulseChat correspondent aux contacts du téléphone.
+    // Les numéros des autres utilisateurs ne sont jamais envoyés au navigateur.
+    async refreshPhoneMatches() {
+        const digits = [...this.phoneContactDigits].slice(0, 500);
+        const key = digits.join(',');
+        if (key === this._phoneMatchKey) return;
+
+        this.phoneMatchedIds = new Set();
+        this.matchedProfiles = new Map();
+        this._phoneMatchKey = key;
+        if (digits.length === 0) return;
+
+        try {
+            const { data, error } = await supabaseClient.rpc('match_phone_contacts', { phone_digits: digits });
+            if (error) throw error;
+
+            const ids = (data || []).map((row) => row.user_id);
+            ids.forEach((id) => this.phoneMatchedIds.add(id));
+
+            if (ids.length > 0) {
+                const { data: profs } = await supabaseClient
+                    .from('profiles')
+                    .select('id, full_name, avatar_url')
+                    .in('id', ids);
+                (profs || []).forEach((p) => this.matchedProfiles.set(p.id, p));
+            }
+        } catch (err) {
+            this._phoneMatchKey = '';
+            console.error('Erreur correspondance des contacts :', err);
+        }
+    },
+
     async loadStatuses() {
         const listEl = document.getElementById('contacts-statuses-list');
         const emptyEl = document.getElementById('statuses-empty-state');
@@ -265,6 +293,7 @@ const StatusesPageModule = {
 
             if (error) throw error;
 
+            await this.refreshPhoneMatches();
             const allowedIds = this.getAllowedCorrespondentIds();
             const profilesMap = new Map();
             (UsersModule?.cachedUsers || []).forEach((u) => profilesMap.set(u.id, u));
@@ -278,6 +307,10 @@ const StatusesPageModule = {
                         avatar_url: peer?.avatar_url || c.peer_avatar_url || null
                     });
                 }
+            });
+
+            this.matchedProfiles.forEach((p, id) => {
+                if (!profilesMap.has(id)) profilesMap.set(id, p);
             });
 
             const groupsByUser = new Map();
