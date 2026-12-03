@@ -362,18 +362,27 @@ const SafetyModule = {
 
     async removeUserFiles() {
         // Meilleur effort : supprime les fichiers rangés dans un dossier portant l'id de l'utilisateur.
-        for (const bucket of ['avatars', 'chat-media']) {
-            try {
-                const { data: files } = await supabaseClient.storage
-                    .from(bucket)
-                    .list(this.currentUserId, { limit: 1000 });
+        const uid = this.currentUserId;
+        const folders = [uid, `${uid}/statuses`];
 
-                if (files && files.length > 0) {
-                    const paths = files.map((f) => `${this.currentUserId}/${f.name}`);
-                    await supabaseClient.storage.from(bucket).remove(paths);
+        for (const bucket of ['avatars', 'chat-media']) {
+            for (const folder of folders) {
+                try {
+                    const { data: files } = await supabaseClient.storage
+                        .from(bucket)
+                        .list(folder, { limit: 1000 });
+
+                    // Les sous-dossiers n'ont pas d'identifiant : on ne supprime que les fichiers
+                    const paths = (files || [])
+                        .filter((f) => f.id)
+                        .map((f) => `${folder}/${f.name}`);
+
+                    if (paths.length > 0) {
+                        await supabaseClient.storage.from(bucket).remove(paths);
+                    }
+                } catch (err) {
+                    console.warn(`Nettoyage du stockage "${bucket}/${folder}" ignoré :`, err);
                 }
-            } catch (err) {
-                console.warn(`Nettoyage du stockage "${bucket}" ignoré :`, err);
             }
         }
     },
