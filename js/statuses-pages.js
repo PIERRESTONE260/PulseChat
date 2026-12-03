@@ -1,7 +1,8 @@
 /**
  * PAGE DÉDIÉE STATUTS (TYPE WHATSAPP) :
  * - Page plein écran dédiée (#statuses-page)
- * - Filtrage basé sur les correspondants (conversations + contacts téléphone si disponible)
+ * - Visibilité réservée aux correspondants, appliquée par le serveur (règle RLS + migration_statuts_v6.sql)
+ * - Section « Mes statuts » : l'auteur voit, ouvre et supprime ses propres publications
  * - Publication texte / photo / vidéo (24h) & lecteur plein écran
  */
 
@@ -9,9 +10,10 @@ const StatusesPageModule = {
     currentUserId: null,
     currentProfile: null,
     phoneContactDigits: new Set(),
-    phoneMatchedIds: new Set(),
-    matchedProfiles: new Map(),
-    _phoneMatchKey: '',
+    myStatuses: [],
+    viewerGroups: [],
+    profileCache: new Map(),
+    _contactsSyncKey: null,
     groupedStatuses: [],
     activeGroupIndex: 0,
     activeStatusIndex: 0,
@@ -75,7 +77,7 @@ const StatusesPageModule = {
         }
 
         if (hintEl) {
-            hintEl.textContent = 'Basé sur vos correspondants de discussion';
+            hintEl.textContent = 'Vos correspondants : personnes avec qui vous échangez des messages';
         }
         await this.loadStatuses();
     },
@@ -156,23 +158,6 @@ const StatusesPageModule = {
         });
     },
 
-    getAllowedCorrespondentIds() {
-        const ids = new Set();
-
-        const convs = Array.isArray(ConversationsModule?.conversations)
-            ? ConversationsModule.conversations
-            : [];
-        convs.forEach((c) => {
-            const peerId = c.peer?.id || c.peer_id;
-            if (peerId) ids.add(peerId);
-        });
-
-        // Contacts du téléphone : la correspondance est faite par le serveur (refreshPhoneMatches)
-        this.phoneMatchedIds.forEach((id) => ids.add(id));
-
-        return ids;
-    },
-
     async publishStatus() {
         const textInput = document.getElementById('status-text-input');
         const bgInput = document.getElementById('status-bg-color');
@@ -246,36 +231,45 @@ const StatusesPageModule = {
         }
     },
 
-    // Demande au serveur quels utilisateurs PulseChat correspondent aux contacts du téléphone.
-    // Les numéros des autres utilisateurs ne sont jamais envoyés au navigateur.
-    async refreshPhoneMatches() {
+    // Envoie les numéros de contacts au serveur UNIQUEMENT pour retrouver les utilisateurs
+    // PulseChat correspondants : aucun numéro n'est conservé, seuls les identifiants trouvés le sont.
+    async syncStatusContacts() {
         const digits = [...this.phoneContactDigits].slice(0, 500);
         const key = digits.join(',');
-        if (key === this._phoneMatchKey) return;
-
-        this.phoneMatchedIds = new Set();
-        this.matchedProfiles = new Map();
-        this._phoneMatchKey = key;
-        if (digits.length === 0) return;
+        if (key === this._contactsSyncKey) return;
 
         try {
-            const { data, error } = await supabaseClient.rpc('match_phone_contacts', { phone_digits: digits });
+            const { error } = await supabaseClient.rpc('sync_status_contacts', { phone_digits: digits });
             if (error) throw error;
-
-            const ids = (data || []).map((row) => row.user_id);
-            ids.forEach((id) => this.phoneMatchedIds.add(id));
-
-            if (ids.length > 0) {
-                const { data: profs } = await supabaseClient
-                    .from('profiles')
-                    .select('id, full_name, avatar_url')
-                    .in('id', ids);
-                (profs || []).forEach((p) => this.matchedProfiles.set(p.id, p));
-            }
+            this._contactsSyncKey = key;
         } catch (err) {
-            this._phoneMatchKey = '';
-            console.error('Erreur correspondance des contacts :', err);
+            console.error('Erreur synchronisation des contacts :', err);
         }
+    },
+
+    // Retrouve nom et photo des auteurs de statuts qu'on ne connaît pas encore
+    async ensureProfiles(userIds) {
+        (UsersModule?.cachedUsers || []).forEach((u) => this.profileCache.set(u.id, u));
+        (ConversationsModule?.conversations || []).forEach((c) => {
+            const peer = c.peer;
+            const peerId = peer?.id || c.peer_id;
+            if (peerId && !this.profileCache.has(peerId)) {
+                this.profileCache.set(peerId, {
+                    id: peerId,
+                    full_name: peer?.full_name || c.peer_full_name || 'Correspondant',
+                    avatar_url: peer?.avatar_url || c.peer_avatar_url || null
+                });
+            }
+        });
+
+        const missing = userIds.filter((id) => !this.profileCache.has(id));
+        if (missing.length === 0) return;
+
+        const { data } = await supabaseClient
+            .from('profiles')
+            .select('id, full_name, avatar_url')
+            .in('id', missing);
+        (data || []).forEach((p) => this.profileCache.set(p.id, p));
     },
 
     async loadStatuses() {
@@ -284,6 +278,9 @@ const StatusesPageModule = {
         if (!listEl) return;
 
         try {
+            await this.syncStatusContacts();
+
+            // Le serveur ne renvoie que : mes statuts + ceux de mes correspondants (non expirés)
             const nowIso = new Date().toISOString();
             const { data, error } = await supabaseClient
                 .from('user_statuses')
@@ -293,47 +290,35 @@ const StatusesPageModule = {
 
             if (error) throw error;
 
-            await this.refreshPhoneMatches();
-            const allowedIds = this.getAllowedCorrespondentIds();
-            const profilesMap = new Map();
-            (UsersModule?.cachedUsers || []).forEach((u) => profilesMap.set(u.id, u));
-            (ConversationsModule?.conversations || []).forEach((c) => {
-                const peer = c.peer;
-                const peerId = peer?.id || c.peer_id;
-                if (peerId && !profilesMap.has(peerId)) {
-                    profilesMap.set(peerId, {
-                        id: peerId,
-                        full_name: peer?.full_name || c.peer_full_name || 'Correspondant',
-                        avatar_url: peer?.avatar_url || c.peer_avatar_url || null
-                    });
-                }
-            });
+            const all = data || [];
+            this.myStatuses = all.filter((st) => st.user_id === this.currentUserId);
+            const others = all.filter((st) => st.user_id !== this.currentUserId);
 
-            this.matchedProfiles.forEach((p, id) => {
-                if (!profilesMap.has(id)) profilesMap.set(id, p);
-            });
+            await this.ensureProfiles([...new Set(others.map((st) => st.user_id))]);
 
             const groupsByUser = new Map();
-
-            (data || []).forEach((st) => {
-                if (st.user_id === this.currentUserId) return;
-                if (allowedIds.size > 0 && !allowedIds.has(st.user_id)) return;
-
+            others.forEach((st) => {
                 if (!groupsByUser.has(st.user_id)) {
-                    const prof = profilesMap.get(st.user_id) || {
-                        id: st.user_id,
-                        full_name: 'Correspondant',
-                        avatar_url: null
-                    };
                     groupsByUser.set(st.user_id, {
-                        profile: prof,
+                        profile: this.profileCache.get(st.user_id) || {
+                            id: st.user_id,
+                            full_name: 'Correspondant',
+                            avatar_url: null
+                        },
                         items: []
                     });
                 }
                 groupsByUser.get(st.user_id).items.push(st);
             });
 
-            this.groupedStatuses = [...groupsByUser.values()];
+            // Statuts les plus récents en premier
+            this.groupedStatuses = [...groupsByUser.values()].sort((a, b) => {
+                const ta = new Date(a.items[a.items.length - 1].created_at).getTime();
+                const tb = new Date(b.items[b.items.length - 1].created_at).getTime();
+                return tb - ta;
+            });
+
+            this.renderMyStatuses();
             listEl.innerHTML = '';
 
             if (this.groupedStatuses.length === 0) {
@@ -377,6 +362,7 @@ const StatusesPageModule = {
                 `;
 
                 li.addEventListener('click', () => {
+                    this.viewerGroups = this.groupedStatuses;
                     this.openViewer(gIdx, 0);
                 });
 
@@ -387,8 +373,152 @@ const StatusesPageModule = {
         }
     },
 
+    // ------------------------------------------------------------------
+    // MES STATUTS : l'auteur voit, ouvre et supprime ses propres publications
+    // ------------------------------------------------------------------
+    formatExpiry(expiresAt) {
+        const ms = new Date(expiresAt).getTime() - Date.now();
+        if (ms <= 0) return 'Expiré';
+        const hours = Math.ceil(ms / 3600000);
+        return hours <= 1 ? "Expire dans moins d'1 h" : `Expire dans ${hours} h`;
+    },
+
+    ensureMyStatusesList() {
+        let listEl = document.getElementById('my-statuses-list');
+        if (listEl) return listEl;
+
+        const card = document.querySelector('.my-status-card');
+        if (!card || !card.parentNode) return null;
+
+        const section = document.createElement('div');
+        section.className = 'statuses-section';
+        section.id = 'my-statuses-section';
+        section.innerHTML = `
+            <h3 class="statuses-section-title">Mes statuts</h3>
+            <ul id="my-statuses-list" class="statuses-list"></ul>
+        `;
+        card.parentNode.insertBefore(section, card.nextSibling);
+        return section.querySelector('#my-statuses-list');
+    },
+
+    renderMyStatuses() {
+        const subtitleEl = document.getElementById('my-status-subtitle');
+        const listEl = this.ensureMyStatusesList();
+        const section = document.getElementById('my-statuses-section');
+        const count = this.myStatuses.length;
+
+        if (subtitleEl) {
+            subtitleEl.textContent = count === 0
+                ? 'Appuyez sur + pour publier une mise à jour (24 h)'
+                : `${count} statut${count > 1 ? 's' : ''} actif${count > 1 ? 's' : ''} · visible${count > 1 ? 's' : ''} par vos correspondants`;
+        }
+
+        if (!listEl || !section) return;
+        listEl.innerHTML = '';
+        section.classList.toggle('hidden', count === 0);
+
+        // Du plus récent au plus ancien
+        [...this.myStatuses].reverse().forEach((st) => {
+            const idx = this.myStatuses.indexOf(st);
+            const li = document.createElement('li');
+            li.className = 'status-contact-item my-status-item';
+
+            const label = st.media_type === 'video'
+                ? (st.content || 'Vidéo')
+                : st.media_type === 'image'
+                    ? (st.content || 'Photo')
+                    : (st.content || 'Statut texte');
+
+            let thumb;
+            if (st.media_type === 'image' && st.media_url) {
+                thumb = `<img src="${UsersModule.escapeHtml(st.media_url)}" alt="" class="avatar-img">`;
+            } else {
+                const bg = /^#[0-9a-fA-F]{3,8}$/.test(st.bg_color || '') ? st.bg_color : '#1d4ed8';
+                const mark = st.media_type === 'video' ? '▶' : 'Aa';
+                thumb = `<div class="avatar-initials" style="background:${bg};color:#fff">${mark}</div>`;
+            }
+
+            const timeLabel = typeof AppUtils?.formatMessageTime === 'function'
+                ? AppUtils.formatMessageTime(st.created_at)
+                : '';
+
+            li.innerHTML = `
+                <div class="status-ring-wrap has-status">${thumb}</div>
+                <div class="list-item-body">
+                    <div class="list-item-top">
+                        <span class="list-item-title">${UsersModule.escapeHtml(label)}</span>
+                        <span class="list-item-time">${UsersModule.escapeHtml(timeLabel)}</span>
+                    </div>
+                    <span class="list-item-sub">${UsersModule.escapeHtml(this.formatExpiry(st.expires_at))}</span>
+                </div>
+                <button type="button" class="btn-secondary-sm" data-delete-status="${UsersModule.escapeHtml(st.id)}" style="margin-left:8px">Supprimer</button>
+            `;
+
+            li.addEventListener('click', (e) => {
+                if (e.target.closest('[data-delete-status]')) return;
+                this.openMyStatuses(idx);
+            });
+
+            li.querySelector('[data-delete-status]').addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.deleteMyStatus(st);
+            });
+
+            listEl.appendChild(li);
+        });
+    },
+
+    openMyStatuses(statusIdx = 0) {
+        if (this.myStatuses.length === 0) return;
+        this.viewerGroups = [{
+            profile: {
+                id: this.currentUserId,
+                full_name: 'Mon statut',
+                avatar_url: this.currentProfile?.avatar_url || null
+            },
+            items: this.myStatuses
+        }];
+        this.openViewer(0, statusIdx);
+    },
+
+    async deleteMyStatus(st) {
+        if (!window.confirm('Supprimer ce statut ? Vos correspondants ne pourront plus le voir.')) return;
+
+        try {
+            let deleteQuery = supabaseClient
+                .from('user_statuses')
+                .delete()
+                .eq('user_id', this.currentUserId);
+            deleteQuery = st.id ? deleteQuery.eq('id', st.id) : deleteQuery.eq('created_at', st.created_at);
+
+            const { error } = await deleteQuery;
+            if (error) throw error;
+
+            // Supprime aussi le fichier (photo / vidéo) du stockage, si possible
+            if (st.media_url) {
+                try {
+                    const marker = '/chat-media/';
+                    const pos = st.media_url.indexOf(marker);
+                    if (pos !== -1) {
+                        const path = decodeURIComponent(st.media_url.substring(pos + marker.length).split('?')[0]);
+                        if (path.startsWith(`${this.currentUserId}/`)) {
+                            await supabaseClient.storage.from('chat-media').remove([path]);
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Fichier du statut non supprimé :', e);
+                }
+            }
+
+            await this.loadStatuses();
+        } catch (err) {
+            console.error('Erreur suppression statut :', err);
+            alert(`Impossible de supprimer le statut : ${err?.message || 'erreur inconnue'}`);
+        }
+    },
+
     openViewer(groupIdx, statusIdx = 0) {
-        const group = this.groupedStatuses[groupIdx];
+        const group = this.viewerGroups[groupIdx];
         if (!group || !group.items[statusIdx]) return;
 
         this.activeGroupIndex = groupIdx;
@@ -422,7 +552,7 @@ const StatusesPageModule = {
     },
 
     stepViewer(delta) {
-        const group = this.groupedStatuses[this.activeGroupIndex];
+        const group = this.viewerGroups[this.activeGroupIndex];
         if (!group) return;
 
         const nextIdx = this.activeStatusIndex + delta;
@@ -432,8 +562,8 @@ const StatusesPageModule = {
         }
 
         const nextGroupIdx = this.activeGroupIndex + delta;
-        if (nextGroupIdx >= 0 && nextGroupIdx < this.groupedStatuses.length) {
-            const targetItems = this.groupedStatuses[nextGroupIdx].items;
+        if (nextGroupIdx >= 0 && nextGroupIdx < this.viewerGroups.length) {
+            const targetItems = this.viewerGroups[nextGroupIdx].items;
             const startIdx = delta > 0 ? 0 : Math.max(0, targetItems.length - 1);
             this.openViewer(nextGroupIdx, startIdx);
         } else {
