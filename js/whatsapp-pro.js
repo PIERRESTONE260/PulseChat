@@ -21,12 +21,31 @@ const WhatsAppPro = {
         return `${dial.startsWith('+') ? dial : '+' + dial}${digits}`;
     },
 
+    myPhone: null,
+
+    // Le numéro est stocké dans la table privée "profile_phones" (lisible uniquement par son propriétaire)
+    async loadMyPhone() {
+        try {
+            const { data, error } = await supabaseClient
+                .from('profile_phones')
+                .select('country_code, phone_number, phone_e164')
+                .eq('user_id', this.currentUser.id)
+                .maybeSingle();
+            if (error) throw error;
+            return data || null;
+        } catch (err) {
+            console.error('Erreur chargement du numéro :', err);
+            return null;
+        }
+    },
+
     async init(userProfile) {
         this.currentUser = userProfile;
         this.bindPhoneOnboarding();
         this.enhanceChatBubbleGrouping();
 
-        if (!userProfile?.phone_e164 || !userProfile?.country_code) {
+        this.myPhone = await this.loadMyPhone();
+        if (!this.myPhone?.phone_e164 || !this.myPhone?.country_code) {
             this.openPhoneOnboardingModal();
         }
     },
@@ -35,17 +54,17 @@ const WhatsAppPro = {
         const modal = document.getElementById('modal-phone-onboarding');
         if (!modal) return;
         const countrySel = document.getElementById('onboarding-country');
-        if (countrySel && this.currentUser?.country_code) {
+        if (countrySel && this.myPhone?.country_code) {
             for (const opt of countrySel.options) {
-                if (opt.value.endsWith(`|${this.currentUser.country_code}`)) {
+                if (opt.value.endsWith(`|${this.myPhone.country_code}`)) {
                     countrySel.value = opt.value;
                     break;
                 }
             }
         }
         const phoneInp = document.getElementById('onboarding-phone');
-        if (phoneInp && this.currentUser?.phone_number) {
-            phoneInp.value = this.currentUser.phone_number;
+        if (phoneInp && this.myPhone?.phone_number) {
+            phoneInp.value = this.myPhone.phone_number;
         }
         modal.classList.remove('hidden');
     },
@@ -77,13 +96,14 @@ const WhatsAppPro = {
             btn.disabled = true;
 
             const { data, error } = await supabaseClient
-                .from('profiles')
-                .update({
+                .from('profile_phones')
+                .upsert({
+                    user_id: this.currentUser.id,
                     country_code: countryCode,
                     phone_number: rawPhone.trim(),
-                    phone_e164: phoneE164
-                })
-                .eq('id', this.currentUser.id)
+                    phone_e164: phoneE164,
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'user_id' })
                 .select()
                 .single();
 
@@ -96,10 +116,7 @@ const WhatsAppPro = {
                 return;
             }
 
-            this.currentUser = data;
-            if (typeof ProfileModule !== 'undefined') {
-                ProfileModule.currentProfile = data;
-            }
+            this.myPhone = data;
             alertEl.classList.add('hidden');
             modal.classList.add('hidden');
         });
