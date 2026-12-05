@@ -3,6 +3,7 @@
  * - Page plein écran dédiée (#statuses-page)
  * - Visibilité réservée aux correspondants, appliquée par le serveur (règle RLS + migration_statuts_v6.sql)
  * - Section « Mes statuts » : l'auteur voit, ouvre et supprime ses propres publications
+ * - Design V2 : anneau vu / non vu, lecteur plein écran avec barres de progression, palette de couleurs
  * - Publication texte / photo / vidéo (24h) & lecteur plein écran
  */
 
@@ -14,6 +15,11 @@ const StatusesPageModule = {
     viewerGroups: [],
     profileCache: new Map(),
     _contactsSyncKey: null,
+    SEEN_KEY: 'pulsechat_seen_statuses_v1',
+    seenIds: new Set(),
+    PALETTE: ['#1d4ed8', '#7c3aed', '#db2777', '#dc2626', '#ea580c', '#16a34a', '#0891b2', '#334155'],
+    _held: false,
+    _holdTimer: null,
     groupedStatuses: [],
     activeGroupIndex: 0,
     activeStatusIndex: 0,
@@ -23,7 +29,10 @@ const StatusesPageModule = {
         this.currentUserId = userId;
         this.currentProfile = profile;
         this.loadSavedPhoneContacts();
+        this.loadSeen();
         this.bindEvents();
+        this.enhanceComposer();
+        this.ensureEmptyState();
         this.renderMyStatusHeader();
         await this.loadStatuses();
         this.subscribeRealtime();
@@ -129,6 +138,7 @@ const StatusesPageModule = {
         });
 
         window.addEventListener('popstate', () => {
+            this.closeViewer();
             this.closePage();
         });
 
@@ -146,7 +156,7 @@ const StatusesPageModule = {
         });
 
         document.getElementById('btn-close-status-viewer')?.addEventListener('click', () => {
-            document.getElementById('status-viewer-modal')?.classList.add('hidden');
+            this.closeViewer();
         });
 
         document.getElementById('btn-prev-status')?.addEventListener('click', () => {
@@ -222,6 +232,7 @@ const StatusesPageModule = {
 
             if (textInput) textInput.value = '';
             if (fileInput) fileInput.value = '';
+            this.resetComposerUi();
             await this.loadStatuses();
         } catch (err) {
             console.error('Erreur publication statut :', err);
@@ -311,63 +322,9 @@ const StatusesPageModule = {
                 groupsByUser.get(st.user_id).items.push(st);
             });
 
-            // Statuts les plus récents en premier
-            this.groupedStatuses = [...groupsByUser.values()].sort((a, b) => {
-                const ta = new Date(a.items[a.items.length - 1].created_at).getTime();
-                const tb = new Date(b.items[b.items.length - 1].created_at).getTime();
-                return tb - ta;
-            });
-
+            this.groupedStatuses = [...groupsByUser.values()];
             this.renderMyStatuses();
-            listEl.innerHTML = '';
-
-            if (this.groupedStatuses.length === 0) {
-                emptyEl?.classList.remove('hidden');
-                return;
-            }
-
-            emptyEl?.classList.add('hidden');
-
-            this.groupedStatuses.forEach((group, gIdx) => {
-                const li = document.createElement('li');
-                li.className = 'status-contact-item';
-                const latest = group.items[group.items.length - 1];
-                const initials = typeof AppUtils?.getInitials === 'function'
-                    ? AppUtils.getInitials(group.profile.full_name)
-                    : (group.profile.full_name[0] || '?').toUpperCase();
-
-                const avatarHtml = group.profile.avatar_url
-                    ? `<img src="${UsersModule.escapeHtml(group.profile.avatar_url)}" alt="" class="avatar-img">`
-                    : `<div class="avatar-initials">${UsersModule.escapeHtml(initials)}</div>`;
-
-                const previewLabel = latest.media_type === 'video'
-                    ? (latest.content || 'Vidéo')
-                    : latest.media_type === 'image'
-                        ? (latest.content || 'Photo')
-                        : (latest.content || 'Statut texte');
-
-                const timeLabel = typeof AppUtils?.formatMessageTime === 'function'
-                    ? AppUtils.formatMessageTime(latest.created_at)
-                    : '';
-
-                li.innerHTML = `
-                    <div class="status-ring-wrap has-status">${avatarHtml}</div>
-                    <div class="list-item-body">
-                        <div class="list-item-top">
-                            <span class="list-item-title">${UsersModule.escapeHtml(group.profile.full_name)}</span>
-                            <span class="list-item-time">${UsersModule.escapeHtml(timeLabel)}</span>
-                        </div>
-                        <span class="list-item-sub">${UsersModule.escapeHtml(previewLabel)}</span>
-                    </div>
-                `;
-
-                li.addEventListener('click', () => {
-                    this.viewerGroups = this.groupedStatuses;
-                    this.openViewer(gIdx, 0);
-                });
-
-                listEl.appendChild(li);
-            });
+            this.renderContactsList();
         } catch (err) {
             console.error('Erreur chargement statuts :', err);
         }
@@ -412,6 +369,9 @@ const StatusesPageModule = {
                 ? 'Appuyez sur + pour publier une mise à jour (24 h)'
                 : `${count} statut${count > 1 ? 's' : ''} actif${count > 1 ? 's' : ''} · visible${count > 1 ? 's' : ''} par vos correspondants`;
         }
+
+        const ring = document.getElementById('my-status-avatar-ring');
+        if (ring) ring.classList.toggle('has-status', count > 0);
 
         if (!listEl || !section) return;
         listEl.innerHTML = '';
@@ -473,16 +433,17 @@ const StatusesPageModule = {
         this.viewerGroups = [{
             profile: {
                 id: this.currentUserId,
-                full_name: 'Mon statut',
+                full_name: this.currentProfile?.full_name || 'Mon statut',
                 avatar_url: this.currentProfile?.avatar_url || null
             },
+            isMine: true,
             items: this.myStatuses
         }];
         this.openViewer(0, statusIdx);
     },
 
     async deleteMyStatus(st) {
-        if (!window.confirm('Supprimer ce statut ? Vos correspondants ne pourront plus le voir.')) return;
+        if (!window.confirm('Supprimer ce statut ? Vos correspondants ne pourront plus le voir.')) return false;
 
         try {
             let deleteQuery = supabaseClient
@@ -511,47 +472,419 @@ const StatusesPageModule = {
             }
 
             await this.loadStatuses();
+            return true;
         } catch (err) {
             console.error('Erreur suppression statut :', err);
             alert(`Impossible de supprimer le statut : ${err?.message || 'erreur inconnue'}`);
+            return false;
         }
+    },
+
+    // ------------------------------------------------------------------
+    // VU / PAS VU (mémorisé sur l'appareil)
+    // ------------------------------------------------------------------
+    loadSeen() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(this.SEEN_KEY) || '[]');
+            if (Array.isArray(raw)) raw.forEach((id) => this.seenIds.add(id));
+        } catch {
+            // Ignorer les erreurs de stockage local
+        }
+    },
+
+    markSeen(id) {
+        if (!id || this.seenIds.has(id)) return;
+        this.seenIds.add(id);
+        try {
+            localStorage.setItem(this.SEEN_KEY, JSON.stringify([...this.seenIds].slice(-500)));
+        } catch {
+            // Ignorer les erreurs de stockage local
+        }
+    },
+
+    isGroupSeen(group) {
+        return group.items.every((st) => this.seenIds.has(st.id));
+    },
+
+    timeAgo(iso) {
+        const diffMs = Math.max(0, Date.now() - new Date(iso).getTime());
+        const minutes = Math.floor(diffMs / 60000);
+        if (minutes < 1) return "À l'instant";
+        if (minutes < 60) return `Il y a ${minutes} min`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `Il y a ${hours} h`;
+        return 'Hier';
+    },
+
+    // ------------------------------------------------------------------
+    // LISTE DES STATUTS DES CORRESPONDANTS
+    // ------------------------------------------------------------------
+    ensureEmptyState() {
+        const emptyEl = document.getElementById('statuses-empty-state');
+        if (!emptyEl || emptyEl.dataset.enhanced) return;
+        emptyEl.dataset.enhanced = '1';
+        emptyEl.classList.add('status-empty');
+        emptyEl.innerHTML = `
+            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" stroke-dasharray="3 3"></circle>
+                <circle cx="12" cy="12" r="4"></circle>
+            </svg>
+            <strong>Aucun statut pour le moment</strong>
+            <span>Les statuts de vos correspondants apparaîtront ici : ce sont les personnes avec qui vous échangez des messages.</span>
+        `;
+    },
+
+    renderContactsList() {
+        const listEl = document.getElementById('contacts-statuses-list');
+        const emptyEl = document.getElementById('statuses-empty-state');
+        if (!listEl) return;
+
+        this.ensureEmptyState();
+        listEl.innerHTML = '';
+
+        const staticTitle = listEl.parentNode && listEl.parentNode.querySelector('.statuses-section-title');
+        if (staticTitle) staticTitle.classList.add('hidden');
+
+        if (this.groupedStatuses.length === 0) {
+            emptyEl?.classList.remove('hidden');
+            return;
+        }
+        emptyEl?.classList.add('hidden');
+
+        // Non vus d'abord, puis du plus récent au plus ancien
+        this.groupedStatuses.sort((a, b) => {
+            const seenA = this.isGroupSeen(a) ? 1 : 0;
+            const seenB = this.isGroupSeen(b) ? 1 : 0;
+            if (seenA !== seenB) return seenA - seenB;
+            const timeA = new Date(a.items[a.items.length - 1].created_at).getTime();
+            const timeB = new Date(b.items[b.items.length - 1].created_at).getTime();
+            return timeB - timeA;
+        });
+
+        let lastSection = null;
+
+        this.groupedStatuses.forEach((group, gIdx) => {
+            const seen = this.isGroupSeen(group);
+            const sectionName = seen ? 'seen' : 'recent';
+
+            if (sectionName !== lastSection) {
+                lastSection = sectionName;
+                const label = document.createElement('li');
+                label.className = 'status-section-label';
+                label.textContent = seen ? 'Déjà vus' : 'Mises à jour récentes';
+                listEl.appendChild(label);
+            }
+
+            const name = group.profile.full_name || 'Correspondant';
+            const latest = group.items[group.items.length - 1];
+            const initials = typeof AppUtils?.getInitials === 'function'
+                ? AppUtils.getInitials(name)
+                : (name[0] || '?').toUpperCase();
+
+            const avatarHtml = group.profile.avatar_url
+                ? `<img src="${UsersModule.escapeHtml(group.profile.avatar_url)}" alt="" class="avatar-img">`
+                : `<div class="avatar-initials">${UsersModule.escapeHtml(initials)}</div>`;
+
+            const countLabel = group.items.length > 1 ? ` · ${group.items.length} mises à jour` : '';
+
+            const li = document.createElement('li');
+            li.className = 'status-contact-item';
+            li.innerHTML = `
+                <div class="status-ring-wrap has-status${seen ? ' is-seen' : ''}">${avatarHtml}</div>
+                <div class="list-item-body">
+                    <span class="list-item-title">${UsersModule.escapeHtml(name)}</span>
+                    <span class="list-item-sub">${UsersModule.escapeHtml(this.timeAgo(latest.created_at) + countLabel)}</span>
+                </div>
+            `;
+
+            li.addEventListener('click', () => {
+                this.viewerGroups = this.groupedStatuses;
+                this.openViewer(gIdx, 0);
+            });
+
+            listEl.appendChild(li);
+        });
+    },
+
+    // ------------------------------------------------------------------
+    // COMPOSITEUR : palette de couleurs, compteur, nom du fichier choisi
+    // ------------------------------------------------------------------
+    enhanceComposer() {
+        const form = document.getElementById('status-composer-form');
+        const textarea = document.getElementById('status-text-input');
+        const bgInput = document.getElementById('status-bg-color');
+        const fileInput = document.getElementById('status-media-input');
+        if (!form || !textarea || !bgInput || form.dataset.enhanced) return;
+        form.dataset.enhanced = '1';
+
+        // Palette de couleurs (remplace le sélecteur de couleur du navigateur)
+        const palette = document.createElement('div');
+        palette.className = 'status-palette';
+        this.PALETTE.forEach((color) => {
+            const swatch = document.createElement('button');
+            swatch.type = 'button';
+            swatch.className = 'status-swatch';
+            swatch.style.background = color;
+            swatch.dataset.color = color;
+            swatch.setAttribute('aria-label', `Couleur de fond ${color}`);
+            swatch.addEventListener('click', () => {
+                bgInput.value = color;
+                this.applyComposerColor();
+            });
+            palette.appendChild(swatch);
+        });
+        bgInput.classList.add('hidden');
+        if (bgInput.parentNode) bgInput.parentNode.insertBefore(palette, bgInput);
+        this._palette = palette;
+
+        // Compteur de caractères
+        const counter = document.createElement('small');
+        counter.className = 'status-counter';
+        counter.textContent = `0/${textarea.maxLength > 0 ? textarea.maxLength : 200}`;
+        textarea.insertAdjacentElement('afterend', counter);
+        textarea.addEventListener('input', () => {
+            counter.textContent = `${textarea.value.length}/${textarea.maxLength > 0 ? textarea.maxLength : 200}`;
+        });
+        this._counter = counter;
+
+        // Nom du fichier choisi
+        const fileName = document.createElement('small');
+        fileName.className = 'status-file-name';
+        if (fileInput && fileInput.closest('label')) {
+            fileInput.closest('label').insertAdjacentElement('afterend', fileName);
+        }
+        fileInput?.addEventListener('change', () => {
+            const f = fileInput.files && fileInput.files[0];
+            fileName.textContent = f ? `✓ ${f.name.length > 18 ? f.name.slice(0, 15) + '…' : f.name}` : '';
+        });
+        this._fileName = fileName;
+    },
+
+    applyComposerColor() {
+        const textarea = document.getElementById('status-text-input');
+        const bgInput = document.getElementById('status-bg-color');
+        if (!textarea || !bgInput) return;
+
+        textarea.classList.add('is-colored');
+        textarea.style.background = bgInput.value;
+
+        if (this._palette) {
+            this._palette.querySelectorAll('.status-swatch').forEach((sw) => {
+                sw.classList.toggle('selected', sw.dataset.color === bgInput.value);
+            });
+        }
+    },
+
+    resetComposerUi() {
+        const textarea = document.getElementById('status-text-input');
+        const bgInput = document.getElementById('status-bg-color');
+
+        if (textarea) {
+            textarea.classList.remove('is-colored');
+            textarea.style.background = '';
+        }
+        if (bgInput) bgInput.value = '#1d4ed8';
+        if (this._counter) this._counter.textContent = `0/${textarea && textarea.maxLength > 0 ? textarea.maxLength : 200}`;
+        if (this._fileName) this._fileName.textContent = '';
+        if (this._palette) {
+            this._palette.querySelectorAll('.status-swatch').forEach((sw) => sw.classList.remove('selected'));
+        }
+    },
+
+    // ------------------------------------------------------------------
+    // LECTEUR PLEIN ÉCRAN : barres de progression, appui gauche/droite,
+    // maintien pour mettre en pause, passage automatique au suivant
+    // ------------------------------------------------------------------
+    ensureViewerShell() {
+        const modal = document.getElementById('status-viewer-modal');
+        if (!modal) return null;
+        if (modal.dataset.shellReady) return modal;
+        modal.dataset.shellReady = '1';
+
+        const header = modal.querySelector('.status-viewer-header');
+        const userBox = modal.querySelector('.status-viewer-user');
+        if (header && userBox) {
+            const avatar = document.createElement('div');
+            avatar.className = 'svp-avatar';
+            avatar.id = 'status-viewer-avatar';
+            header.insertBefore(avatar, userBox);
+
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.id = 'btn-viewer-delete';
+            del.className = 'svp-delete hidden';
+            del.textContent = 'Supprimer';
+            header.appendChild(del);
+
+            del.addEventListener('click', async () => {
+                const group = this.viewerGroups[this.activeGroupIndex];
+                const st = group && group.items[this.activeStatusIndex];
+                if (!group || !group.isMine || !st) return;
+
+                modal.classList.add('paused');
+                const ok = await this.deleteMyStatus(st);
+                if (ok) {
+                    this.closeViewer();
+                } else {
+                    modal.classList.remove('paused');
+                }
+            });
+        }
+
+        // Zones d'appui : tiers gauche = précédent, le reste = suivant
+        const prevZone = document.createElement('div');
+        prevZone.className = 'svp-zone prev';
+        const nextZone = document.createElement('div');
+        nextZone.className = 'svp-zone next';
+        modal.appendChild(prevZone);
+        modal.appendChild(nextZone);
+
+        const setPaused = (on) => {
+            modal.classList.toggle('paused', on);
+            const video = modal.querySelector('video');
+            if (video) {
+                if (on) {
+                    video.pause();
+                } else {
+                    const p = video.play();
+                    if (p && typeof p.catch === 'function') p.catch(() => {});
+                }
+            }
+        };
+
+        [[prevZone, -1], [nextZone, 1]].forEach(([zone, delta]) => {
+            zone.addEventListener('pointerdown', () => {
+                this._held = false;
+                clearTimeout(this._holdTimer);
+                this._holdTimer = setTimeout(() => {
+                    this._held = true;
+                    setPaused(true);
+                }, 220);
+            });
+
+            const release = () => {
+                clearTimeout(this._holdTimer);
+                if (this._held) setPaused(false);
+            };
+            zone.addEventListener('pointerup', release);
+            zone.addEventListener('pointerleave', release);
+            zone.addEventListener('pointercancel', release);
+
+            zone.addEventListener('click', () => {
+                if (this._held) {
+                    this._held = false;
+                    return;
+                }
+                this.stepViewer(delta);
+            });
+        });
+
+        // Clavier (ordinateur)
+        document.addEventListener('keydown', (e) => {
+            if (modal.classList.contains('hidden')) return;
+            if (e.key === 'Escape') this.closeViewer();
+            if (e.key === 'ArrowRight') this.stepViewer(1);
+            if (e.key === 'ArrowLeft') this.stepViewer(-1);
+        });
+
+        return modal;
+    },
+
+    buildProgress(total, activeIdx, manual, durationMs) {
+        const bar = document.getElementById('status-viewer-progress');
+        let activeFill = document.createElement('i');
+        if (!bar) return activeFill;
+
+        bar.innerHTML = '';
+        for (let i = 0; i < total; i += 1) {
+            const seg = document.createElement('div');
+            seg.className = 'svp-seg' + (i < activeIdx ? ' done' : '') + (i === activeIdx ? ` active${manual ? ' manual' : ''}` : '');
+            const fill = document.createElement('i');
+            if (i === activeIdx) {
+                seg.style.setProperty('--svp-dur', `${durationMs}ms`);
+                activeFill = fill;
+            }
+            seg.appendChild(fill);
+            bar.appendChild(seg);
+        }
+        return activeFill;
     },
 
     openViewer(groupIdx, statusIdx = 0) {
         const group = this.viewerGroups[groupIdx];
         if (!group || !group.items[statusIdx]) return;
 
+        const modal = this.ensureViewerShell();
+        const bodyEl = document.getElementById('status-viewer-body');
+        if (!modal || !bodyEl) return;
+
         this.activeGroupIndex = groupIdx;
         this.activeStatusIndex = statusIdx;
 
         const st = group.items[statusIdx];
-        const modal = document.getElementById('status-viewer-modal');
+        if (!group.isMine) this.markSeen(st.id);
+
+        const esc = (v) => UsersModule.escapeHtml(v);
+        const name = group.profile.full_name || 'Correspondant';
+
         const authorEl = document.getElementById('status-viewer-author');
         const timeEl = document.getElementById('status-viewer-time');
-        const bodyEl = document.getElementById('status-viewer-body');
+        const avatarEl = document.getElementById('status-viewer-avatar');
+        const deleteBtn = document.getElementById('btn-viewer-delete');
 
-        if (!modal || !bodyEl) return;
-
-        if (authorEl) authorEl.textContent = group.profile.full_name || 'Correspondant';
-        if (timeEl) {
-            timeEl.textContent = typeof AppUtils?.formatMessageTime === 'function'
-                ? AppUtils.formatMessageTime(st.created_at)
-                : '';
+        if (authorEl) authorEl.textContent = name;
+        if (timeEl) timeEl.textContent = this.timeAgo(st.created_at);
+        if (avatarEl) {
+            const initials = typeof AppUtils?.getInitials === 'function'
+                ? AppUtils.getInitials(name)
+                : (name[0] || '?').toUpperCase();
+            avatarEl.innerHTML = group.profile.avatar_url
+                ? `<img src="${esc(group.profile.avatar_url)}" alt="">`
+                : `<span>${esc(initials)}</span>`;
         }
+        if (deleteBtn) deleteBtn.classList.toggle('hidden', !group.isMine);
+
+        // Contenu et durée d'affichage
+        let durationMs = 6000;
+        let isVideo = false;
+        const caption = st.content ? `<div class="svp-caption">${esc(st.content)}</div>` : '';
 
         if (st.media_type === 'video' && st.media_url) {
-            bodyEl.innerHTML = `<video src="${UsersModule.escapeHtml(st.media_url)}" controls autoplay playsinline class="status-viewer-media"></video>`;
+            isVideo = true;
+            bodyEl.innerHTML = `<video src="${esc(st.media_url)}" autoplay playsinline class="status-viewer-media"></video>${caption}`;
         } else if (st.media_type === 'image' && st.media_url) {
-            bodyEl.innerHTML = `<img src="${UsersModule.escapeHtml(st.media_url)}" alt="Statut" class="status-viewer-media">`;
+            bodyEl.innerHTML = `<img src="${esc(st.media_url)}" alt="Statut" class="status-viewer-media">${caption}`;
         } else {
+            const text = st.content || '';
             const bg = /^#[0-9a-fA-F]{3,8}$/.test(st.bg_color || '') ? st.bg_color : '#1d4ed8';
-            bodyEl.innerHTML = `<div class="status-viewer-text-card" style="background:${bg}">${UsersModule.escapeHtml(st.content || '')}</div>`;
+            const size = text.length <= 40 ? '2rem' : text.length <= 100 ? '1.5rem' : '1.2rem';
+            durationMs = Math.min(10000, 4000 + text.length * 40);
+            bodyEl.innerHTML = `<div class="status-viewer-text-card" style="background:${bg};font-size:${size}">${esc(text)}</div>`;
         }
 
-        modal.classList.remove('hidden');
+        const fill = this.buildProgress(group.items.length, statusIdx, isVideo, durationMs);
+        modal.classList.remove('hidden', 'paused');
+
+        if (isVideo) {
+            const video = bodyEl.querySelector('video');
+            if (video) {
+                video.addEventListener('timeupdate', () => {
+                    if (video.duration) {
+                        fill.style.width = `${Math.min(100, (video.currentTime / video.duration) * 100)}%`;
+                    }
+                });
+                video.addEventListener('ended', () => this.stepViewer(1));
+                video.addEventListener('error', () => setTimeout(() => this.stepViewer(1), 1500));
+            }
+        } else {
+            fill.addEventListener('animationend', () => this.stepViewer(1));
+        }
     },
 
     stepViewer(delta) {
+        const modal = document.getElementById('status-viewer-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+
         const group = this.viewerGroups[this.activeGroupIndex];
         if (!group) return;
 
@@ -566,9 +899,27 @@ const StatusesPageModule = {
             const targetItems = this.viewerGroups[nextGroupIdx].items;
             const startIdx = delta > 0 ? 0 : Math.max(0, targetItems.length - 1);
             this.openViewer(nextGroupIdx, startIdx);
+        } else if (delta < 0) {
+            this.openViewer(this.activeGroupIndex, 0);
         } else {
-            document.getElementById('status-viewer-modal')?.classList.add('hidden');
+            this.closeViewer();
         }
+    },
+
+    closeViewer() {
+        const modal = document.getElementById('status-viewer-modal');
+        if (!modal || modal.classList.contains('hidden')) return;
+
+        modal.classList.add('hidden');
+        modal.classList.remove('paused');
+
+        const bodyEl = document.getElementById('status-viewer-body');
+        if (bodyEl) bodyEl.innerHTML = '';
+        const bar = document.getElementById('status-viewer-progress');
+        if (bar) bar.innerHTML = '';
+
+        // Met à jour les anneaux « vu / pas vu »
+        this.renderContactsList();
     },
 
     subscribeRealtime() {
