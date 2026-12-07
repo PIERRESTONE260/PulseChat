@@ -1,0 +1,781 @@
+/**
+ * PAGE PARAMÈTRES PULSECHAT
+ *
+ * À placer dans : js/settings.js
+ * À charger dans index.html APRÈS safety.js et whatsapp-pro.js :
+ *     <script src="js/settings.js"></script>
+ * Et la feuille de style, juste après css/style.css :
+ *     <link rel="stylesheet" href="css/settings.css">
+ *
+ * Le module crée lui-même la page (aucun autre HTML à modifier) et remplace l'action
+ * du bouton ⚙ de la barre latérale : il ouvre désormais cette page. Le profil reste
+ * modifiable depuis la carte « Mon compte ».
+ *
+ * POUR AJOUTER UNE FONCTIONNALITÉ PLUS TARD, enregistrer une nouvelle carte :
+ *     SettingsModule.registerSection({
+ *         id: 'ma-fonction',          // identifiant unique
+ *         title: 'Ma fonctionnalité', // titre de la carte
+ *         order: 35,                  // position (10 compte, 20 contacts, 30 apparence, 40 confidentialité…)
+ *         render(body, settings) { body.innerHTML = '<p>Contenu…</p>'; }
+ *     });
+ *
+ * Contacts : les numéros restent sur l'appareil (stockage local). Ils sont envoyés au
+ * serveur uniquement pour détecter qui utilise PulseChat (fonction
+ * find_contacts_on_pulsechat de migration_parametres_v7.sql) ; aucun numéro n'y est conservé.
+ */
+
+const SettingsModule = {
+    currentUserId: null,
+    page: null,
+    sections: [],
+
+    CONTACTS_KEY: 'pulsechat_contacts_v1',
+    LEGACY_DIGITS_KEY: 'pulsechat_phone_contacts_v23',
+    MAX_CONTACTS: 500,
+
+    contacts: [],              // [{ digits, name, raw }]
+    matches: new Map(),        // digits normalisés -> utilisateur PulseChat trouvé
+    detecting: false,
+    detectError: null,
+    lastDetectAt: null,
+    blockedProfiles: [],
+
+    COUNTRIES: [
+        ['+243|CD', 'République Démocratique du Congo (+243)'],
+        ['+33|FR', 'France (+33)'],
+        ['+32|BE', 'Belgique (+32)'],
+        ['+1|CA', 'Canada (+1)'],
+        ['+225|CI', "Côte d'Ivoire (+225)"],
+        ['+237|CM', 'Cameroun (+237)'],
+        ['+221|SN', 'Sénégal (+221)'],
+        ['+250|RW', 'Rwanda (+250)'],
+        ['+255|TZ', 'Tanzanie (+255)'],
+        ['+27|ZA', 'Afrique du Sud (+27)']
+    ],
+
+    // ------------------------------------------------------------------
+    // INITIALISATION
+    // ------------------------------------------------------------------
+    async init() {
+        const { data } = await supabaseClient.auth.getSession();
+        const user = data?.session?.user;
+        if (!user) return;
+
+        this.currentUserId = user.id;
+        this.loadContacts();
+
+        // L'import des contacts a quitté la page Statuts : il se fait maintenant ici (section Contacts)
+        document.getElementById('btn-sync-phone-contacts')?.remove();
+
+        if (!this.injectPage()) return;
+
+        this.registerBuiltInSections();
+        this.bindEvents();
+        this.hookOtherModules();
+        this.renderAll();
+    },
+
+    esc(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
+    injectPage() {
+        if (document.getElementById('settings-page')) {
+            this.page = document.getElementById('settings-page');
+            return true;
+        }
+        const anchor = document.getElementById('statuses-page');
+        if (!anchor) return false;
+
+        const page = document.createElement('section');
+        page.id = 'settings-page';
+        page.className = 'statuses-page settings-page hidden';
+        page.setAttribute('aria-label', 'Paramètres');
+        page.innerHTML = `
+            <header class="statuses-page-header">
+                <button type="button" class="icon-btn" id="btn-back-from-settings" title="Retour" aria-label="Retour">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <line x1="19" y1="12" x2="5" y2="12"></line>
+                        <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                </button>
+                <div class="statuses-header-titles">
+                    <h2>Paramètres</h2>
+                    <small>Compte, contacts et préférences</small>
+                </div>
+            </header>
+            <div class="statuses-scroll-body settings-body" id="settings-body"></div>
+        `;
+        anchor.insertAdjacentElement('afterend', page);
+        this.page = page;
+        return true;
+    },
+
+    registerSection(def) {
+        if (!def || !def.id || typeof def.render !== 'function') return;
+        if (!this.sections.some((s) => s.id === def.id)) {
+            this.sections.push(def);
+        }
+        this.sections.sort((a, b) => (a.order || 50) - (b.order || 50));
+        if (this.page && this.currentUserId) this.renderAll();
+    },
+
+    registerBuiltInSections() {
+        this.registerSection({ id: 'account', title: 'Mon compte', order: 10, render: (body) => this.renderAccount(body) });
+        this.registerSection({ id: 'contacts', title: 'Contacts', order: 20, render: (body) => this.renderContactsSection(body) });
+        this.registerSection({ id: 'appearance', title: 'Apparence', order: 30, render: (body) => this.renderAppearance(body) });
+        this.registerSection({ id: 'privacy', title: 'Confidentialité et sécurité', order: 40, render: (body) => this.renderPrivacy(body) });
+        this.registerSection({ id: 'session', title: 'Session', order: 100, render: (body) => this.renderSession(body) });
+    },
+
+    renderAll() {
+        const container = document.getElementById('settings-body');
+        if (!container) return;
+        container.innerHTML = '';
+
+        this.sections.forEach((def) => {
+            const card = document.createElement('section');
+            card.className = 'settings-card';
+            card.dataset.section = def.id;
+            card.innerHTML = `<h3 class="settings-card-title">${this.esc(def.title || '')}</h3><div class="settings-card-body"></div>`;
+            container.appendChild(card);
+            try {
+                def.render(card.querySelector('.settings-card-body'), this);
+            } catch (err) {
+                console.error(`Erreur section paramètres "${def.id}" :`, err);
+            }
+        });
+    },
+
+    rerenderSection(id) {
+        const card = document.querySelector(`#settings-body [data-section="${id}"] .settings-card-body`);
+        const def = this.sections.find((s) => s.id === id);
+        if (card && def) def.render(card, this);
+    },
+
+    // ------------------------------------------------------------------
+    // OUVERTURE / FERMETURE
+    // ------------------------------------------------------------------
+    open() {
+        if (!this.page) return;
+        this._origStatusesClose?.();
+        this.page.classList.remove('hidden');
+        if (window.innerWidth <= 768) {
+            window.history.pushState({ settingsPageOpen: true }, '');
+        }
+        this.renderAll();
+        this.loadBlocked();
+        this.detectContacts();
+    },
+
+    close() {
+        if (!this.page || this.page.classList.contains('hidden')) return;
+        this.page.classList.add('hidden');
+    },
+
+    bindEvents() {
+        // Le bouton ⚙ de la barre latérale ouvre maintenant la page Paramètres
+        document.addEventListener('click', (e) => {
+            const gear = e.target.closest('#btn-open-profile');
+            if (!gear) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            this.open();
+        }, true);
+
+        document.getElementById('btn-back-from-settings')?.addEventListener('click', () => {
+            if (window.history.state && window.history.state.settingsPageOpen) {
+                window.history.back();
+            } else {
+                this.close();
+            }
+        });
+
+        window.addEventListener('popstate', () => this.close());
+
+        const body = document.getElementById('settings-body');
+        body?.addEventListener('click', (e) => this.handleClick(e));
+        body?.addEventListener('submit', (e) => this.handleSubmit(e));
+
+        // Le numéro vient d'être enregistré ou modifié : on rafraîchit
+        document.addEventListener('phone:updated', () => {
+            this.rerenderSection('account');
+        });
+    },
+
+    // Quand l'application ferme la page Statuts (navigation), on ferme aussi les Paramètres
+    hookOtherModules() {
+        if (typeof StatusesPageModule === 'undefined') return;
+        if (this._hooked) return;
+        this._hooked = true;
+
+        this._origStatusesClose = StatusesPageModule.closePage?.bind(StatusesPageModule);
+        const origOpen = StatusesPageModule.openPage?.bind(StatusesPageModule);
+
+        if (this._origStatusesClose) {
+            StatusesPageModule.closePage = () => {
+                this._origStatusesClose();
+                this.close();
+            };
+        }
+        if (origOpen) {
+            StatusesPageModule.openPage = () => {
+                this.close();
+                origOpen();
+            };
+        }
+    },
+
+    handleClick(e) {
+        const el = e.target.closest('[data-act]');
+        if (!el) return;
+        const act = el.dataset.act;
+
+        switch (act) {
+            case 'edit-profile':
+                ProfileModule?.openEditModal?.();
+                break;
+            case 'edit-phone':
+                WhatsAppPro?.openPhoneOnboardingModal?.();
+                break;
+            case 'import-contacts':
+                this.importFromPhone();
+                break;
+            case 'toggle-add-number':
+                document.getElementById('add-number-form')?.classList.toggle('hidden');
+                document.getElementById('add-number-phone')?.focus();
+                break;
+            case 'refresh-contacts':
+                this.detectContacts(true);
+                break;
+            case 'remove-contact':
+                this.removeContact(el.dataset.digits);
+                break;
+            case 'write-to':
+                this.startChat(el.dataset.userId);
+                break;
+            case 'invite':
+                this.invite(el.dataset.digits);
+                break;
+            case 'theme':
+                this.setTheme(el.dataset.value);
+                break;
+            case 'unblock':
+                this.unblock(el.dataset.userId);
+                break;
+            case 'logout':
+                document.getElementById('btn-logout')?.click();
+                break;
+            case 'delete-account':
+                document.getElementById('btn-open-delete-account')?.click();
+                break;
+            default:
+                break;
+        }
+    },
+
+    handleSubmit(e) {
+        if (e.target && e.target.id === 'add-number-form') {
+            e.preventDefault();
+            this.addManualNumber();
+        }
+    },
+
+    // ------------------------------------------------------------------
+    // SECTION : MON COMPTE
+    // ------------------------------------------------------------------
+    renderAccount(body) {
+        const profile = (typeof ProfileModule !== 'undefined' && ProfileModule.currentProfile) || {};
+        const name = profile.full_name || 'Mon profil';
+        const username = profile.username ? `@${profile.username}` : '';
+        const initials = typeof AppUtils?.getInitials === 'function' ? AppUtils.getInitials(name) : (name[0] || '?').toUpperCase();
+        const avatar = profile.avatar_url
+            ? `<img src="${this.esc(profile.avatar_url)}" alt="" class="avatar-img">`
+            : `<div class="avatar-initials">${this.esc(initials)}</div>`;
+
+        const phone = (typeof WhatsAppPro !== 'undefined' && WhatsAppPro.myPhone && WhatsAppPro.myPhone.phone_e164) || '';
+
+        body.innerHTML = `
+            <div class="settings-profile">
+                <div class="settings-avatar settings-avatar-lg">${avatar}</div>
+                <div class="settings-profile-meta">
+                    <strong>${this.esc(name)}</strong>
+                    <span class="settings-sub">${this.esc(username)}</span>
+                </div>
+                <button type="button" class="btn-secondary-sm" data-act="edit-profile">Modifier</button>
+            </div>
+            <div class="settings-row">
+                <div class="settings-row-text">
+                    <strong>Mon numéro de téléphone</strong>
+                    <span class="settings-sub">${phone ? this.esc(phone) : 'Non renseigné'}</span>
+                </div>
+                <button type="button" class="btn-secondary-sm" data-act="edit-phone">${phone ? 'Modifier' : 'Ajouter'}</button>
+            </div>
+        `;
+    },
+
+    // ------------------------------------------------------------------
+    // SECTION : CONTACTS (détection automatique)
+    // ------------------------------------------------------------------
+    renderContactsSection(body) {
+        const options = this.COUNTRIES
+            .map(([value, label]) => `<option value="${this.esc(value)}">${this.esc(label)}</option>`)
+            .join('');
+
+        body.innerHTML = `
+            <p class="settings-help">PulseChat détecte automatiquement lesquels de vos contacts utilisent déjà l’application. Vos numéros restent sur votre appareil.</p>
+
+            <div class="settings-actions">
+                <button type="button" class="btn-primary-sm" data-act="import-contacts">Importer mes contacts</button>
+                <button type="button" class="btn-secondary-sm" data-act="toggle-add-number">Ajouter un numéro</button>
+            </div>
+
+            <form id="add-number-form" class="settings-add-form hidden" novalidate>
+                <select id="add-number-country">${options}</select>
+                <input type="tel" id="add-number-phone" placeholder="Numéro, ex : 812345678" autocomplete="off" inputmode="tel">
+                <input type="text" id="add-number-name" placeholder="Nom (facultatif)" maxlength="40" autocomplete="off">
+                <button type="submit" class="btn-primary-sm">Ajouter et détecter</button>
+            </form>
+
+            <p id="contacts-feedback" class="settings-feedback hidden"></p>
+            <p id="contacts-status-line" class="settings-sub"></p>
+
+            <h4 class="settings-subtitle">Sur PulseChat <span class="settings-count" id="count-on">0</span></h4>
+            <ul id="contacts-on-list" class="settings-list"></ul>
+
+            <h4 class="settings-subtitle">Pas encore sur PulseChat <span class="settings-count" id="count-off">0</span></h4>
+            <ul id="contacts-off-list" class="settings-list"></ul>
+
+            <button type="button" class="btn-secondary-sm settings-refresh" data-act="refresh-contacts">Actualiser la détection</button>
+        `;
+
+        // Pays par défaut = pays du numéro de l'utilisateur
+        const myCountry = typeof WhatsAppPro !== 'undefined' ? WhatsAppPro.myPhone?.country_code : null;
+        const select = body.querySelector('#add-number-country');
+        if (select && myCountry) {
+            for (const opt of select.options) {
+                if (opt.value.endsWith(`|${myCountry}`)) {
+                    select.value = opt.value;
+                    break;
+                }
+            }
+        }
+
+        this.renderContacts();
+    },
+
+    normalizeDigits(raw) {
+        // chiffres seulement, sans zéros initiaux (même règle que le serveur)
+        return String(raw || '').replace(/\D/g, '').replace(/^0+/, '');
+    },
+
+    loadContacts() {
+        let list = [];
+        try {
+            const parsed = JSON.parse(localStorage.getItem(this.CONTACTS_KEY) || '[]');
+            if (Array.isArray(parsed)) {
+                list = parsed.filter((c) => c && c.digits).map((c) => ({
+                    digits: String(c.digits),
+                    name: String(c.name || ''),
+                    raw: String(c.raw || '')
+                }));
+            }
+        } catch {
+            list = [];
+        }
+
+        // Reprise des numéros enregistrés par l'ancienne version (page Statuts)
+        try {
+            const legacy = JSON.parse(localStorage.getItem(this.LEGACY_DIGITS_KEY) || '[]');
+            if (Array.isArray(legacy)) {
+                legacy.forEach((d) => {
+                    const digits = this.normalizeDigits(d);
+                    if (digits.length >= 8 && !list.some((c) => c.digits === digits)) {
+                        list.push({ digits, name: '', raw: '' });
+                    }
+                });
+            }
+        } catch { /* ignoré */ }
+
+        this.contacts = list.slice(0, this.MAX_CONTACTS);
+        this.saveContacts();
+    },
+
+    saveContacts() {
+        try {
+            localStorage.setItem(this.CONTACTS_KEY, JSON.stringify(this.contacts));
+            // Liste simple des numéros, relue par la page Statuts
+            localStorage.setItem(this.LEGACY_DIGITS_KEY, JSON.stringify(this.contacts.map((c) => c.digits)));
+        } catch { /* stockage indisponible */ }
+    },
+
+    showContactsFeedback(message, type = 'info') {
+        const el = document.getElementById('contacts-feedback');
+        if (!el) return;
+        if (!message) {
+            el.classList.add('hidden');
+            return;
+        }
+        el.textContent = message;
+        el.className = `settings-feedback ${type}`;
+    },
+
+    async importFromPhone() {
+        if (!(navigator.contacts && typeof navigator.contacts.select === 'function')) {
+            this.showContactsFeedback(
+                "L'import depuis votre répertoire n'est pas disponible sur cet appareil. Utilisez « Ajouter un numéro ».",
+                'warn'
+            );
+            return;
+        }
+
+        try {
+            const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+            if (!Array.isArray(picked) || picked.length === 0) return;
+
+            let added = 0;
+            picked.forEach((contact) => {
+                const name = (contact.name && contact.name[0]) ? String(contact.name[0]).slice(0, 40) : '';
+                (contact.tel || []).forEach((tel) => {
+                    const digits = this.normalizeDigits(tel);
+                    if (digits.length < 8) return;
+                    const existing = this.contacts.find((c) => c.digits === digits);
+                    if (existing) {
+                        if (!existing.name && name) existing.name = name;
+                        return;
+                    }
+                    if (this.contacts.length >= this.MAX_CONTACTS) return;
+                    this.contacts.push({ digits, name, raw: String(tel) });
+                    added += 1;
+                });
+            });
+
+            this.saveContacts();
+            this.showContactsFeedback(
+                added > 0 ? `${added} numéro(s) importé(s).` : 'Aucun nouveau numéro à importer.',
+                added > 0 ? 'ok' : 'info'
+            );
+            await this.detectContacts(true);
+        } catch (err) {
+            // Annulation par l'utilisateur ou refus d'accès : rien à faire
+            if (err && err.name !== 'AbortError') {
+                this.showContactsFeedback("Impossible d'accéder à vos contacts. Vérifiez l'autorisation de l'application.", 'warn');
+            }
+        }
+    },
+
+    async addManualNumber() {
+        const countryValue = document.getElementById('add-number-country')?.value || '+243|CD';
+        const dialDigits = countryValue.split('|')[0].replace(/\D/g, '');
+        const rawInput = (document.getElementById('add-number-phone')?.value || '').trim();
+        const name = (document.getElementById('add-number-name')?.value || '').trim().slice(0, 40);
+
+        let digits = this.normalizeDigits(rawInput);
+        if (!digits) {
+            this.showContactsFeedback('Saisissez un numéro de téléphone.', 'warn');
+            return;
+        }
+        if (dialDigits && !digits.startsWith(dialDigits)) {
+            digits = dialDigits + digits;
+        }
+        if (digits.length < 8 || digits.length > 15) {
+            this.showContactsFeedback('Numéro invalide : il doit contenir entre 8 et 15 chiffres avec le code du pays.', 'warn');
+            return;
+        }
+
+        const existing = this.contacts.find((c) => c.digits === digits);
+        if (existing) {
+            if (!existing.name && name) existing.name = name;
+        } else {
+            if (this.contacts.length >= this.MAX_CONTACTS) {
+                this.showContactsFeedback(`Limite de ${this.MAX_CONTACTS} contacts atteinte.`, 'warn');
+                return;
+            }
+            this.contacts.push({ digits, name, raw: `+${digits}` });
+        }
+
+        this.saveContacts();
+        document.getElementById('add-number-phone').value = '';
+        document.getElementById('add-number-name').value = '';
+        this.showContactsFeedback(existing ? 'Ce numéro est déjà dans votre liste.' : 'Numéro ajouté.', existing ? 'info' : 'ok');
+        await this.detectContacts(true);
+    },
+
+    async removeContact(digits) {
+        this.contacts = this.contacts.filter((c) => c.digits !== digits);
+        this.saveContacts();
+        await this.detectContacts(true);
+    },
+
+    // Envoie les numéros au serveur pour retrouver ceux qui utilisent PulseChat
+    async detectContacts(force = false) {
+        if (this.detecting) return;
+
+        // Rien à détecter : on met simplement l'affichage à jour (et on vide les contacts mutuels côté serveur)
+        this.detecting = true;
+        this.detectError = null;
+        this.renderContacts();
+
+        try {
+            const digits = this.contacts.map((c) => c.digits).slice(0, this.MAX_CONTACTS);
+            const { data, error } = await supabaseClient.rpc('find_contacts_on_pulsechat', { phone_digits: digits });
+            if (error) throw error;
+
+            this.matches = new Map();
+            (data || []).forEach((row) => {
+                if (!this.matches.has(row.matched_digits)) this.matches.set(row.matched_digits, row);
+            });
+            this.lastDetectAt = new Date();
+
+            // La page Statuts relira ces numéros à sa prochaine ouverture
+            if (typeof StatusesPageModule !== 'undefined') StatusesPageModule._contactsSyncKey = null;
+        } catch (err) {
+            console.error('Erreur détection des contacts :', err);
+            this.detectError = "Détection impossible pour le moment. Vérifiez votre connexion et réessayez.";
+        } finally {
+            this.detecting = false;
+            this.renderContacts();
+        }
+    },
+
+    renderContacts() {
+        const onList = document.getElementById('contacts-on-list');
+        const offList = document.getElementById('contacts-off-list');
+        const statusLine = document.getElementById('contacts-status-line');
+        if (!onList || !offList) return;
+
+        // Utilisateurs PulseChat trouvés (un seul par personne)
+        const onUsers = new Map();
+        const offContacts = [];
+        this.contacts.forEach((c) => {
+            const match = this.matches.get(c.digits);
+            if (match) {
+                const entry = onUsers.get(match.user_id) || { profile: match, names: [] };
+                if (c.name && !entry.names.includes(c.name)) entry.names.push(c.name);
+                onUsers.set(match.user_id, entry);
+            } else {
+                offContacts.push(c);
+            }
+        });
+
+        document.getElementById('count-on').textContent = String(onUsers.size);
+        document.getElementById('count-off').textContent = String(offContacts.length);
+
+        if (statusLine) {
+            if (this.detecting) {
+                statusLine.textContent = 'Recherche de vos contacts sur PulseChat…';
+            } else if (this.detectError) {
+                statusLine.textContent = this.detectError;
+            } else if (this.contacts.length === 0) {
+                statusLine.textContent = 'Aucun contact pour le moment. Importez vos contacts ou ajoutez un numéro.';
+            } else {
+                statusLine.textContent = `${this.contacts.length} contact(s) analysé(s) · ${onUsers.size} utilise(nt) PulseChat`;
+            }
+        }
+
+        // --- Sur PulseChat ---
+        onList.innerHTML = '';
+        if (onUsers.size === 0) {
+            onList.innerHTML = `<li class="settings-empty">${this.contacts.length ? 'Aucun de vos contacts n’est encore sur PulseChat.' : 'Aucun contact détecté.'}</li>`;
+        }
+        onUsers.forEach((entry) => {
+            const p = entry.profile;
+            const initials = typeof AppUtils?.getInitials === 'function' ? AppUtils.getInitials(p.full_name || '?') : '?';
+            const avatar = p.avatar_url
+                ? `<img src="${this.esc(p.avatar_url)}" alt="" class="avatar-img">`
+                : `<div class="avatar-initials">${this.esc(initials)}</div>`;
+            const localName = entry.names[0] && entry.names[0] !== p.full_name
+                ? `Dans vos contacts : ${entry.names[0]}`
+                : (p.username ? `@${p.username}` : '');
+
+            const li = document.createElement('li');
+            li.className = 'settings-contact';
+            li.innerHTML = `
+                <div class="settings-avatar">${avatar}</div>
+                <div class="settings-contact-meta">
+                    <strong>${this.esc(p.full_name || 'Utilisateur')}</strong>
+                    <span class="settings-sub">${this.esc(localName)}</span>
+                </div>
+                <button type="button" class="btn-primary-sm" data-act="write-to" data-user-id="${this.esc(p.user_id)}">Écrire</button>
+            `;
+            onList.appendChild(li);
+        });
+
+        // --- Pas encore sur PulseChat ---
+        offList.innerHTML = '';
+        if (offContacts.length === 0) {
+            offList.innerHTML = '<li class="settings-empty">Tous vos contacts sont sur PulseChat, ou la liste est vide.</li>';
+        }
+        offContacts.forEach((c) => {
+            const shownNumber = c.raw ? String(c.raw).trim() : `+${c.digits}`;
+            const label = c.name || shownNumber;
+            const initials = c.name && typeof AppUtils?.getInitials === 'function' ? AppUtils.getInitials(c.name) : '#';
+            const li = document.createElement('li');
+            li.className = 'settings-contact';
+            li.innerHTML = `
+                <div class="settings-avatar"><div class="avatar-initials">${this.esc(initials)}</div></div>
+                <div class="settings-contact-meta">
+                    <strong>${this.esc(label)}</strong>
+                    <span class="settings-sub">${c.name ? this.esc(shownNumber) : 'Numéro enregistré'}</span>
+                </div>
+                <button type="button" class="btn-secondary-sm" data-act="invite" data-digits="${this.esc(c.digits)}">Inviter</button>
+                <button type="button" class="settings-icon-btn" data-act="remove-contact" data-digits="${this.esc(c.digits)}" title="Retirer de la liste" aria-label="Retirer">&times;</button>
+            `;
+            offList.appendChild(li);
+        });
+    },
+
+    async startChat(userId) {
+        const entry = [...this.matches.values()].find((m) => m.user_id === userId);
+        if (!entry) return;
+
+        let peer = { id: entry.user_id, full_name: entry.full_name, username: entry.username, avatar_url: entry.avatar_url };
+        try {
+            const { data } = await supabaseClient
+                .from('profiles')
+                .select('id, full_name, username, avatar_url, bio, last_seen, created_at')
+                .eq('id', userId)
+                .maybeSingle();
+            if (data) peer = data;
+        } catch { /* on garde les informations de base */ }
+
+        this.close();
+        if (typeof AppController !== 'undefined' && AppController.startConversationWithUser) {
+            await AppController.startConversationWithUser(peer);
+        }
+    },
+
+    async invite(digits) {
+        const contact = this.contacts.find((c) => c.digits === digits);
+        const text = `Rejoins-moi sur PulseChat, la messagerie instantanée : ${window.location.origin}`;
+
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: 'PulseChat', text });
+                return;
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+            }
+        }
+        const number = (contact && contact.raw ? contact.raw.replace(/[^\d+]/g, '') : `+${digits}`);
+        window.location.href = `sms:${number}?body=${encodeURIComponent(text)}`;
+    },
+
+    // ------------------------------------------------------------------
+    // SECTION : APPARENCE
+    // ------------------------------------------------------------------
+    renderAppearance(body) {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        body.innerHTML = `
+            <div class="settings-row">
+                <div class="settings-row-text">
+                    <strong>Thème</strong>
+                    <span class="settings-sub">Choisissez l’apparence de PulseChat</span>
+                </div>
+                <div class="settings-seg" role="group" aria-label="Thème">
+                    <button type="button" class="${isDark ? '' : 'active'}" data-act="theme" data-value="light">Clair</button>
+                    <button type="button" class="${isDark ? 'active' : ''}" data-act="theme" data-value="dark">Sombre</button>
+                </div>
+            </div>
+        `;
+    },
+
+    setTheme(value) {
+        if (typeof AppController !== 'undefined' && typeof AppController.applyTheme === 'function') {
+            AppController.applyTheme(value === 'dark' ? 'dark' : 'light');
+        }
+        this.rerenderSection('appearance');
+    },
+
+    // ------------------------------------------------------------------
+    // SECTION : CONFIDENTIALITÉ ET SÉCURITÉ
+    // ------------------------------------------------------------------
+    async loadBlocked() {
+        try {
+            const { data, error } = await supabaseClient
+                .from('blocked_users')
+                .select('blocked_id')
+                .eq('blocker_id', this.currentUserId);
+            if (error) throw error;
+
+            const ids = (data || []).map((r) => r.blocked_id);
+            this.blockedProfiles = [];
+            if (ids.length > 0) {
+                const res = await supabaseClient
+                    .from('profiles')
+                    .select('id, full_name, username, avatar_url')
+                    .in('id', ids);
+                this.blockedProfiles = res.data || [];
+            }
+        } catch (err) {
+            console.error('Erreur chargement des contacts bloqués :', err);
+            this.blockedProfiles = [];
+        }
+        this.rerenderSection('privacy');
+    },
+
+    renderPrivacy(body) {
+        const blockedHtml = this.blockedProfiles.length === 0
+            ? '<li class="settings-empty">Aucun contact bloqué.</li>'
+            : this.blockedProfiles.map((p) => `
+                <li class="settings-contact">
+                    <div class="settings-avatar">${p.avatar_url
+                        ? `<img src="${this.esc(p.avatar_url)}" alt="" class="avatar-img">`
+                        : `<div class="avatar-initials">${this.esc(typeof AppUtils?.getInitials === 'function' ? AppUtils.getInitials(p.full_name || '?') : '?')}</div>`}</div>
+                    <div class="settings-contact-meta">
+                        <strong>${this.esc(p.full_name || 'Utilisateur')}</strong>
+                        <span class="settings-sub">${p.username ? `@${this.esc(p.username)}` : ''}</span>
+                    </div>
+                    <button type="button" class="btn-secondary-sm" data-act="unblock" data-user-id="${this.esc(p.id)}">Débloquer</button>
+                </li>`).join('');
+
+        body.innerHTML = `
+            <h4 class="settings-subtitle">Contacts bloqués <span class="settings-count">${this.blockedProfiles.length}</span></h4>
+            <ul class="settings-list">${blockedHtml}</ul>
+
+            <div class="settings-links">
+                <a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a>
+                <a href="suppression-compte.html" target="_blank" rel="noopener">Suppression de compte</a>
+            </div>
+        `;
+    },
+
+    async unblock(userId) {
+        const profile = this.blockedProfiles.find((p) => p.id === userId);
+        if (!profile) return;
+
+        if (typeof SafetyModule !== 'undefined' && SafetyModule.setBlocked) {
+            await SafetyModule.setBlocked(profile, false);
+        } else {
+            await supabaseClient.from('blocked_users').delete().eq('blocker_id', this.currentUserId).eq('blocked_id', userId);
+        }
+        await this.loadBlocked();
+    },
+
+    // ------------------------------------------------------------------
+    // SECTION : SESSION
+    // ------------------------------------------------------------------
+    renderSession(body) {
+        const canDelete = Boolean(document.getElementById('btn-open-delete-account'));
+        body.innerHTML = `
+            <div class="settings-row">
+                <div class="settings-row-text"><strong>Se déconnecter</strong><span class="settings-sub">Fermer votre session sur cet appareil</span></div>
+                <button type="button" class="btn-secondary-sm" data-act="logout">Déconnexion</button>
+            </div>
+            ${canDelete ? `
+            <div class="settings-row">
+                <div class="settings-row-text"><strong>Supprimer mon compte</strong><span class="settings-sub">Action définitive : profil, messages et fichiers effacés</span></div>
+                <button type="button" class="settings-danger-btn" data-act="delete-account">Supprimer</button>
+            </div>` : ''}
+        `;
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    SettingsModule.init().catch((err) => console.error('Erreur module paramètres :', err));
+});
