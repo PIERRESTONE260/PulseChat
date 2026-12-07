@@ -110,13 +110,17 @@ const WhatsAppPro = {
             btn.disabled = false;
 
             if (error) {
-                alertEl.textContent = "Impossible d'enregistrer le numéro pour le moment.";
+                alertEl.textContent = error.code === '23505'
+                    ? 'Ce numéro est déjà associé à un autre compte PulseChat.'
+                    : "Impossible d'enregistrer le numéro pour le moment.";
                 alertEl.className = 'alert alert-error';
                 alertEl.classList.remove('hidden');
                 return;
             }
 
             this.myPhone = data;
+            // Prévient les autres modules (page Paramètres) que le numéro a changé
+            document.dispatchEvent(new CustomEvent('phone:updated', { detail: { phone: data } }));
             alertEl.classList.add('hidden');
             modal.classList.add('hidden');
         });
