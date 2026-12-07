@@ -2,6 +2,16 @@
  * GESTION DE L'AUTHENTIFICATION (login.html & register.html)
  */
 
+// Numéro au format international (+243812345678) à partir du pays choisi et de la saisie
+function normalizePhoneE164(dial, rawPhone) {
+    const dialDigits = String(dial || '').replace(/\D/g, '');
+    let digits = String(rawPhone || '').replace(/\D/g, '');
+    if (!digits) return '';
+    digits = digits.replace(/^0+/, '');
+    if (dialDigits && digits.startsWith(dialDigits)) return `+${digits}`;
+    return `+${dialDigits}${digits}`;
+}
+
 // Enregistre le service worker dès les pages de connexion et d'inscription
 // (nécessaire pour que PWABuilder le détecte : il analyse la page d'accueil avant la connexion)
 if ('serviceWorker' in navigator) {
@@ -139,6 +149,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             const fullName = document.getElementById('reg-fullname').value.trim();
             const username = usernameInput.value.trim().toLowerCase();
             const email = document.getElementById('reg-email').value.trim();
+            const [dialCode, countryCode] = (document.getElementById('reg-country')?.value || '+243|CD').split('|');
+            const rawPhone = (document.getElementById('reg-phone')?.value || '').trim();
+            const phoneE164 = normalizePhoneE164(dialCode, rawPhone);
             const password = document.getElementById('reg-password').value;
             const confirmPassword = document.getElementById('reg-confirm-password').value;
             const submitBtn = document.getElementById('register-submit');
@@ -156,6 +169,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (!email || !email.includes('@')) {
                 showAlert('Veuillez saisir une adresse e-mail valide.');
+                return;
+            }
+
+            if (!/^\+[0-9]{8,15}$/.test(phoneE164)) {
+                showAlert('Veuillez saisir un numéro de téléphone valide (8 chiffres minimum, sans le code du pays).');
                 return;
             }
 
@@ -189,12 +207,30 @@ document.addEventListener('DOMContentLoaded', async () => {
                     options: {
                         data: {
                             full_name: fullName,
-                            username: username
+                            username: username,
+                            country_code: countryCode,
+                            phone_number: rawPhone,
+                            phone_e164: phoneE164
                         }
                     }
                 });
 
                 if (error) throw error;
+
+                // Filet de sécurité : enregistre le numéro côté application si le serveur ne l'a pas déjà fait
+                if (data.session && data.user) {
+                    try {
+                        await supabaseClient.from('profile_phones').upsert({
+                            user_id: data.user.id,
+                            country_code: countryCode,
+                            phone_number: rawPhone,
+                            phone_e164: phoneE164,
+                            updated_at: new Date().toISOString()
+                        }, { onConflict: 'user_id' });
+                    } catch (phoneErr) {
+                        console.warn('Numéro non enregistré à l\'inscription :', phoneErr);
+                    }
+                }
 
                 if (data.session) {
                     showAlert('Compte créé avec succès ! Redirection...', 'success');
