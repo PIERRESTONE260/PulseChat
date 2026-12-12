@@ -16,6 +16,7 @@ const MediaModule = {
 
     userStickers: [],
     favoriteStickers: [],
+    stickerLibraryFilter: 'all',
     favoriteGifs: [],
     gifSearchResults: [],
     gifSearchTimer: null,
@@ -474,11 +475,26 @@ const MediaModule = {
         const borderToggle = document.getElementById('sticker-white-border');
         const saveBtn = document.getElementById('btn-save-sticker');
         const searchInput = document.getElementById('sticker-search-input');
+        const filterButtons = document.querySelectorAll('[data-sticker-filter]');
 
         if (searchInput && !searchInput.dataset.bound) {
             searchInput.dataset.bound = 'true';
             searchInput.addEventListener('input', () => this.renderStickersGrid());
         }
+
+        filterButtons.forEach((button) => {
+            if (button.dataset.bound) return;
+            button.dataset.bound = 'true';
+            button.addEventListener('click', () => {
+                this.stickerLibraryFilter = button.dataset.stickerFilter || 'all';
+                filterButtons.forEach((item) => {
+                    const active = item === button;
+                    item.classList.toggle('active', active);
+                    item.setAttribute('aria-pressed', String(active));
+                });
+                this.renderStickersGrid();
+            });
+        });
 
         if (!openStudioBtn) return;
 
@@ -639,34 +655,47 @@ const MediaModule = {
 
         grid.innerHTML = '';
 
-        const seenUrls = new Set();
-        const combined = [];
-
-        this.userStickers.forEach((st) => {
-            if (!seenUrls.has(st.image_url)) {
-                seenUrls.add(st.image_url);
-                combined.push({ url: st.image_url, label: st.label || 'Mon sticker' });
-            }
-        });
-
-        this.favoriteStickers.forEach((fav) => {
-            if (!seenUrls.has(fav.media_url)) {
-                seenUrls.add(fav.media_url);
-                combined.push({ url: fav.media_url, label: fav.label || 'Favori' });
-            }
-        });
-
         const searchInput = document.getElementById('sticker-search-input');
         const query = (searchInput?.value || '').trim().toLocaleLowerCase('fr');
-        const filtered = query
-            ? combined.filter((item) => (item.label || '').toLocaleLowerCase('fr').includes(query))
-            : combined;
+        const filter = this.stickerLibraryFilter || 'all';
+        const sources = [];
+
+        if (filter === 'all' || filter === 'mine') {
+            this.userStickers.forEach((st) => {
+                sources.push({
+                    url: st.image_url,
+                    label: st.label || 'Mon sticker',
+                    source: 'mine'
+                });
+            });
+        }
+
+        if (filter === 'all' || filter === 'favorites') {
+            this.favoriteStickers.forEach((fav) => {
+                sources.push({
+                    url: fav.media_url,
+                    label: fav.label || 'Favori',
+                    source: 'favorites'
+                });
+            });
+        }
+
+        const seenUrls = new Set();
+        const filtered = sources.filter((item) => {
+            if (!item.url || seenUrls.has(item.url)) return false;
+            seenUrls.add(item.url);
+            return !query || item.label.toLocaleLowerCase('fr').includes(query);
+        });
 
         if (filtered.length === 0) {
-            const emptyMessage = combined.length === 0
-                ? 'Aucun sticker. Créez le vôtre ou ajoutez un sticker reçu en favori.'
+            const hasAnyInCategory = sources.length > 0;
+            const emptyMessage = !hasAnyInCategory
+                ? (filter === 'mine'
+                    ? 'Vous n’avez pas encore créé de sticker.'
+                    : filter === 'favorites'
+                        ? 'Vous n’avez pas encore de stickers favoris.'
+                        : 'Aucun sticker. Créez le vôtre ou ajoutez un sticker reçu en favori.')
                 : 'Aucun sticker ne correspond à votre recherche.';
-            grid.innerHTML = '';
             const empty = document.createElement('p');
             empty.className = 'picker-empty';
             empty.textContent = emptyMessage;
@@ -679,7 +708,11 @@ const MediaModule = {
             btn.type = 'button';
             btn.className = 'media-tile-btn';
             btn.title = item.label;
-            btn.innerHTML = `<img src="${item.url}" alt="${UsersModule.escapeHtml(item.label)}">`;
+            const img = document.createElement('img');
+            img.src = item.url;
+            img.alt = item.label;
+            img.loading = 'lazy';
+            btn.appendChild(img);
 
             btn.addEventListener('click', async () => {
                 document.getElementById('expression-picker').classList.add('hidden');
@@ -692,7 +725,7 @@ const MediaModule = {
 
             grid.appendChild(btn);
         });
-    },
+    }
 
     // =========================================================================
     // 6. GIF (BIBLIOTHÈQUE + FAVORIS + CRÉATEUR)
