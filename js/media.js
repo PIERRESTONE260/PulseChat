@@ -444,6 +444,25 @@ const MediaModule = {
         }
     },
 
+    async removeFromFavorites(favoriteId) {
+        if (!favoriteId || !this.currentUserId) return false;
+
+        const { error } = await supabaseClient
+            .from('user_favorites')
+            .delete()
+            .eq('id', favoriteId)
+            .eq('user_id', this.currentUserId);
+
+        if (error) {
+            console.error('Suppression du favori :', error);
+            alert('Impossible de supprimer ce favori. Réessaie.');
+            return false;
+        }
+
+        await this.loadUserFavorites();
+        return true;
+    },
+
     async addToFavorites(itemType, mediaUrl, label = '') {
         const { data, error } = await supabaseClient
             .from('user_favorites')
@@ -676,7 +695,8 @@ const MediaModule = {
                 sources.push({
                     url: fav.media_url,
                     label: fav.label || 'Favori',
-                    source: 'favorites'
+                    source: 'favorites',
+                    favoriteId: fav.id
                 });
             });
         }
@@ -705,6 +725,8 @@ const MediaModule = {
         }
 
         filtered.forEach((item) => {
+            const tile = document.createElement('div');
+            tile.className = 'media-favorite-tile';
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'media-tile-btn';
@@ -723,8 +745,23 @@ const MediaModule = {
                     meta: { label: item.label }
                 });
             });
+            tile.appendChild(btn);
 
-            grid.appendChild(btn);
+            if (item.favoriteId) {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'media-favorite-remove';
+                removeBtn.textContent = '×';
+                removeBtn.title = 'Retirer des favoris';
+                removeBtn.setAttribute('aria-label', 'Retirer ce sticker des favoris');
+                removeBtn.addEventListener('click', async (event) => {
+                    event.stopPropagation();
+                    await this.removeFromFavorites(item.favoriteId);
+                });
+                tile.appendChild(removeBtn);
+            }
+
+            grid.appendChild(tile);
         });
     },
 
@@ -807,7 +844,8 @@ const MediaModule = {
         const combined = [];
         const favorites = this.favoriteGifs.map(fav => ({
             url: fav.media_url,
-            title: fav.label || 'GIF favori'
+            title: fav.label || 'GIF favori',
+            favoriteId: fav.id
         }));
 
         let source;
@@ -838,6 +876,8 @@ const MediaModule = {
         }
 
         combined.forEach((gif) => {
+            const tile = document.createElement('div');
+            tile.className = 'media-favorite-tile';
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'media-tile-btn gif-tile';
@@ -856,7 +896,23 @@ const MediaModule = {
                     meta: { title: gif.title || 'GIF' }
                 });
             });
-            list.appendChild(btn);
+            tile.appendChild(btn);
+
+            if (gif.favoriteId) {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'media-favorite-remove';
+                removeBtn.textContent = '×';
+                removeBtn.title = 'Retirer des favoris';
+                removeBtn.setAttribute('aria-label', 'Retirer ce GIF des favoris');
+                removeBtn.addEventListener('click', async (event) => {
+                    event.stopPropagation();
+                    await this.removeFromFavorites(gif.favoriteId);
+                });
+                tile.appendChild(removeBtn);
+            }
+
+            list.appendChild(tile);
         });
     },
 
