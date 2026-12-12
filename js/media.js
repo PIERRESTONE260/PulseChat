@@ -16,7 +16,11 @@ const MediaModule = {
 
     userStickers: [],
     favoriteStickers: [],
+    stickerLibraryFilter: 'all',
     favoriteGifs: [],
+    gifSearchResults: [],
+    gifSearchTimer: null,
+    gifSearchRequestId: 0,
     createdGifBlob: null,
     createdGifPreviewUrl: null,
     gifFrames: [],
@@ -344,12 +348,13 @@ const MediaModule = {
         this.audioTimerInterval = setInterval(() => {
             if (this.mediaRecorder?.state === 'recording') {
                 this.audioSeconds += 1;
-                const mins = Math.floor(this.audioSeconds / 60);
+                const hours = Math.floor(this.audioSeconds / 3600);
+                const mins = Math.floor((this.audioSeconds % 3600) / 60);
                 const secs = String(this.audioSeconds % 60).padStart(2, '0');
-                document.getElementById('audio-timer').textContent = `${mins}:${secs}`;
-                if (this.audioSeconds >= 180) {
-                    this.finishAndSendMessengerAudio();
-                }
+                const timeLabel = hours > 0
+                    ? `${hours}:${String(mins).padStart(2, '0')}:${secs}`
+                    : `${mins}:${secs}`;
+                document.getElementById('audio-timer').textContent = timeLabel;
             }
         }, 1000);
     },
@@ -469,6 +474,27 @@ const MediaModule = {
         const textInput = document.getElementById('sticker-caption-input');
         const borderToggle = document.getElementById('sticker-white-border');
         const saveBtn = document.getElementById('btn-save-sticker');
+        const searchInput = document.getElementById('sticker-search-input');
+        const filterButtons = document.querySelectorAll('[data-sticker-filter]');
+
+        if (searchInput && !searchInput.dataset.bound) {
+            searchInput.dataset.bound = 'true';
+            searchInput.addEventListener('input', () => this.renderStickersGrid());
+        }
+
+        filterButtons.forEach((button) => {
+            if (button.dataset.bound) return;
+            button.dataset.bound = 'true';
+            button.addEventListener('click', () => {
+                this.stickerLibraryFilter = button.dataset.stickerFilter || 'all';
+                filterButtons.forEach((item) => {
+                    const active = item === button;
+                    item.classList.toggle('active', active);
+                    item.setAttribute('aria-pressed', String(active));
+                });
+                this.renderStickersGrid();
+            });
+        });
 
         if (!openStudioBtn) return;
 
@@ -629,34 +655,64 @@ const MediaModule = {
 
         grid.innerHTML = '';
 
+        const searchInput = document.getElementById('sticker-search-input');
+        const query = (searchInput?.value || '').trim().toLocaleLowerCase('fr');
+        const filter = this.stickerLibraryFilter || 'all';
+        const sources = [];
+
+        if (filter === 'all' || filter === 'mine') {
+            this.userStickers.forEach((st) => {
+                sources.push({
+                    url: st.image_url,
+                    label: st.label || 'Mon sticker',
+                    source: 'mine'
+                });
+            });
+        }
+
+        if (filter === 'all' || filter === 'favorites') {
+            this.favoriteStickers.forEach((fav) => {
+                sources.push({
+                    url: fav.media_url,
+                    label: fav.label || 'Favori',
+                    source: 'favorites'
+                });
+            });
+        }
+
         const seenUrls = new Set();
-        const combined = [];
-
-        this.userStickers.forEach((st) => {
-            if (!seenUrls.has(st.image_url)) {
-                seenUrls.add(st.image_url);
-                combined.push({ url: st.image_url, label: st.label || 'Mon sticker' });
-            }
+        const filtered = sources.filter((item) => {
+            if (!item.url || seenUrls.has(item.url)) return false;
+            seenUrls.add(item.url);
+            return !query || item.label.toLocaleLowerCase('fr').includes(query);
         });
 
-        this.favoriteStickers.forEach((fav) => {
-            if (!seenUrls.has(fav.media_url)) {
-                seenUrls.add(fav.media_url);
-                combined.push({ url: fav.media_url, label: fav.label || 'Favori' });
-            }
-        });
-
-        if (combined.length === 0) {
-            grid.innerHTML = '<p class="picker-empty">Aucun sticker. Créez le vôtre ou ajoutez un sticker reçu en favori.</p>';
+        if (filtered.length === 0) {
+            const hasAnyInCategory = sources.length > 0;
+            const emptyMessage = !hasAnyInCategory
+                ? (filter === 'mine'
+                    ? 'Vous n’avez pas encore créé de sticker.'
+                    : filter === 'favorites'
+                        ? 'Vous n’avez pas encore de stickers favoris.'
+                        : 'Aucun sticker. Créez le vôtre ou ajoutez un sticker reçu en favori.')
+                : 'Aucun sticker ne correspond à votre recherche.';
+            const empty = document.createElement('p');
+            empty.className = 'picker-empty';
+            empty.textContent = emptyMessage;
+            grid.appendChild(empty);
             return;
         }
 
-        combined.forEach((item) => {
+        filtered.forEach((item) => {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'media-tile-btn';
             btn.title = item.label;
-            btn.innerHTML = `<img src="${item.url}" alt="${UsersModule.escapeHtml(item.label)}">`;
+            const img = document.createElement('img');
+            img.src = item.url;
+            img.alt = item.label;
+            img.loading = 'lazy';
+            btn.appendChild(img);
 
             btn.addEventListener('click', async () => {
                 document.getElementById('expression-picker').classList.add('hidden');
@@ -675,31 +731,52 @@ const MediaModule = {
     // 6. GIF (BIBLIOTHÈQUE + FAVORIS + CRÉATEUR)
     // =========================================================================
     bindGifEvents() {
-        const openMakerBtn = document.getElementById('btn-open-gif-creator');
-        const framesInput = document.getElementById('gif-frames-input');
-        const generateBtn = document.getElementById('btn-generate-gif');
-        const sendGifBtn = document.getElementById('btn-send-created-gif');
-
+        // Recherche de vrais GIF via une Edge Function : la clé GIPHY reste côté serveur.
+        const input = document.getElementById('gif-search-input');
+        if (input && !input.dataset.bound) {
+            input.dataset.bound = 'true';
+            input.addEventListener('input', () => {
+                clearTimeout(this.gifSearchTimer);
+                const query = input.value.trim();
+                if (query.length < 2) {
+                    this.gifSearchRequestId++;
+                    this.gifSearchResults = [];
+                    this.setGifSearchStatus(query ? 'Tape au moins 2 caractères.' : '');
+                    this.renderGifList();
+                    return;
+                }
+                this.setGifSearchStatus('Recherche…');
+                this.gifSearchTimer = setTimeout(() => this.searchGifs(query), 450);
+            });
+        }
         this.renderGifList();
+    },
 
-        if (!openMakerBtn) return;
+    setGifSearchStatus(message, isError = false) {
+        const status = document.getElementById('gif-search-status');
+        if (!status) return;
+        status.textContent = message;
+        status.classList.toggle('error', isError);
+    },
 
-        openMakerBtn.addEventListener('click', () => {
-            document.getElementById('expression-picker').classList.add('hidden');
-            document.getElementById('modal-gif-creator').classList.remove('hidden');
-        });
-
-        framesInput.addEventListener('change', (e) => {
-            const files = Array.from(e.target.files || []).slice(0, 8);
-            if (files.length < 2) {
-                alert('Sélectionnez au moins 2 images pour animer un GIF.');
-                return;
-            }
-            this.loadGifFrames(files);
-        });
-
-        generateBtn.addEventListener('click', () => this.buildAnimatedGif());
-        sendGifBtn.addEventListener('click', () => this.sendCreatedGif());
+    async searchGifs(query) {
+        const requestId = ++this.gifSearchRequestId;
+        try {
+            const { data, error } = await supabaseClient.functions.invoke('giphy-search', {
+                body: { query }
+            });
+            if (requestId !== this.gifSearchRequestId) return;
+            if (error) throw error;
+            this.gifSearchResults = Array.isArray(data?.results) ? data.results : [];
+            this.setGifSearchStatus(this.gifSearchResults.length ? 'Powered by GIPHY' : 'Aucun GIF trouvé. Essaie un autre mot.');
+            this.renderGifList();
+        } catch (error) {
+            if (requestId !== this.gifSearchRequestId) return;
+            console.error('Recherche GIF :', error);
+            this.setGifSearchStatus('Recherche indisponible. Vérifie la connexion au service GIF.', true);
+            this.gifSearchResults = [];
+            this.renderGifList();
+        }
     },
 
     renderGifList() {
@@ -707,21 +784,20 @@ const MediaModule = {
         if (!list) return;
         list.innerHTML = '';
 
+        const input = document.getElementById('gif-search-input');
+        const isSearching = Boolean(input?.value.trim());
         const seenUrls = new Set();
         const combined = [];
 
-        this.favoriteGifs.forEach((fav) => {
-            if (!seenUrls.has(fav.media_url)) {
-                seenUrls.add(fav.media_url);
-                combined.push({ url: fav.media_url, title: fav.label || 'GIF favori' });
-            }
-        });
+        const source = isSearching ? this.gifSearchResults : [
+            ...this.favoriteGifs.map(fav => ({ url: fav.media_url, title: fav.label || 'GIF favori' })),
+            ...this.starterGifs
+        ];
 
-        this.starterGifs.forEach((gif) => {
-            if (!seenUrls.has(gif.url)) {
-                seenUrls.add(gif.url);
-                combined.push({ url: gif.url, title: gif.title });
-            }
+        source.forEach(gif => {
+            if (!gif.url || seenUrls.has(gif.url) || !/^https:\/\/media[0-9]*\.giphy\.com\//i.test(gif.url)) return;
+            seenUrls.add(gif.url);
+            combined.push(gif);
         });
 
         combined.forEach((gif) => {
@@ -729,197 +805,22 @@ const MediaModule = {
             btn.type = 'button';
             btn.className = 'media-tile-btn gif-tile';
             btn.title = gif.title;
-            btn.innerHTML = `<img src="${gif.url}" alt="${UsersModule.escapeHtml(gif.title)}">`;
+            const img = document.createElement('img');
+            img.src = gif.url;
+            img.alt = gif.title || 'GIF animé';
+            img.loading = 'lazy';
+            btn.appendChild(img);
 
             btn.addEventListener('click', async () => {
                 document.getElementById('expression-picker').classList.add('hidden');
                 await MessagesModule.sendMediaMessage({
                     type: 'gif',
                     mediaUrl: gif.url,
-                    meta: { title: gif.title }
+                    meta: { title: gif.title || 'GIF' }
                 });
             });
-
             list.appendChild(btn);
         });
     },
 
-    async loadGifFrames(files) {
-        this.gifFrames = [];
-        for (const file of files) {
-            const dataUrl = await new Promise((resolve) => {
-                const reader = new FileReader();
-                reader.onload = (ev) => resolve(ev.target.result);
-                reader.readAsDataURL(file);
-            });
-            const img = await new Promise((resolve) => {
-                const image = new Image();
-                image.onload = () => resolve(image);
-                image.src = dataUrl;
-            });
-            this.gifFrames.push(img);
-        }
-
-        document.getElementById('gif-frames-count').textContent = `${this.gifFrames.length} images prêtes`;
-        document.getElementById('btn-generate-gif').disabled = false;
-    },
-
-    buildAnimatedGif() {
-        if (this.gifFrames.length < 2) return;
-
-        const delayMs = Number(document.getElementById('gif-speed-select').value || 250);
-        const size = 240;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-
-        const encoder = new TinyGifEncoder(size, size);
-        encoder.setDelay(delayMs);
-
-        for (const img of this.gifFrames) {
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, size, size);
-            const scale = Math.max(size / img.width, size / img.height);
-            const w = img.width * scale;
-            const h = img.height * scale;
-            ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-            encoder.addFrame(ctx.getImageData(0, 0, size, size).data);
-        }
-
-        if (this.createdGifPreviewUrl) {
-            URL.revokeObjectURL(this.createdGifPreviewUrl);
-        }
-
-        this.createdGifBlob = encoder.finish();
-        this.createdGifPreviewUrl = URL.createObjectURL(this.createdGifBlob);
-
-        const previewImg = document.getElementById('gif-result-preview');
-        previewImg.src = this.createdGifPreviewUrl;
-        previewImg.classList.remove('hidden');
-        document.getElementById('btn-send-created-gif').classList.remove('hidden');
-    },
-
-    async sendCreatedGif() {
-        if (!this.createdGifBlob || !MessagesModule.activeConversationId) return;
-
-        const sendBtn = document.getElementById('btn-send-created-gif');
-        sendBtn.disabled = true;
-
-        try {
-            const path = `${this.currentUserId}/custom_gif_${Date.now()}.gif`;
-            const { error: upErr } = await supabaseClient.storage
-                .from('chat-media')
-                .upload(path, this.createdGifBlob, { contentType: 'image/gif' });
-
-            if (upErr) throw upErr;
-
-            const { data: pub } = supabaseClient.storage
-                .from('chat-media')
-                .getPublicUrl(path);
-
-            await this.addToFavorites('gif', pub.publicUrl, 'Mon GIF');
-
-            await MessagesModule.sendMediaMessage({
-                type: 'gif',
-                mediaUrl: pub.publicUrl,
-                meta: { title: 'GIF créé par moi', custom: true }
-            });
-
-            if (this.createdGifPreviewUrl) {
-                URL.revokeObjectURL(this.createdGifPreviewUrl);
-                this.createdGifPreviewUrl = null;
-            }
-
-            document.getElementById('modal-gif-creator').classList.add('hidden');
-            document.getElementById('gif-result-preview').classList.add('hidden');
-            sendBtn.classList.add('hidden');
-            this.createdGifBlob = null;
-            this.gifFrames = [];
-        } catch (err) {
-            alert("Impossible d'envoyer le GIF créé.");
-        } finally {
-            sendBtn.disabled = false;
-        }
-    }
 };
-
-class TinyGifEncoder {
-    constructor(width, height) {
-        this.width = width;
-        this.height = height;
-        this.delayCentisecs = 25;
-        this.frames = [];
-        this.out = [];
-    }
-    setDelay(ms) { this.delayCentisecs = Math.max(2, Math.round(ms / 10)); }
-    _quantize(rgba) {
-        const pixels = new Uint8Array(this.width * this.height);
-        for (let i = 0, p = 0; i < rgba.length; i += 4, p++) {
-            const r = Math.min(5, Math.round((rgba[i] / 255) * 5));
-            const g = Math.min(5, Math.round((rgba[i + 1] / 255) * 5));
-            const b = Math.min(5, Math.round((rgba[i + 2] / 255) * 5));
-            pixels[p] = r * 36 + g * 6 + b;
-        }
-        return pixels;
-    }
-    addFrame(rgba) { this.frames.push(this._quantize(rgba)); }
-    _writeStr(s) { for (let i = 0; i < s.length; i++) this.out.push(s.charCodeAt(i)); }
-    _writeShort(v) { this.out.push(v & 0xff, (v >> 8) & 0xff); }
-    _encodeLzwUncompressed(indices) {
-        const bytes = [8];
-        let bitBuf = 0, bitCount = 0, stream = [];
-        const emit = (code) => {
-            bitBuf |= code << bitCount;
-            bitCount += 9;
-            while (bitCount >= 8) {
-                stream.push(bitBuf & 0xff);
-                bitBuf >>= 8;
-                bitCount -= 8;
-            }
-        };
-        emit(256);
-        for (let i = 0; i < indices.length; i++) {
-            emit(indices[i]);
-            if (stream.length > 3500) emit(256);
-        }
-        emit(257);
-        if (bitCount > 0) stream.push(bitBuf & 0xff);
-        for (let offset = 0; offset < stream.length; offset += 255) {
-            const chunk = stream.slice(offset, offset + 255);
-            bytes.push(chunk.length, ...chunk);
-        }
-        bytes.push(0x00);
-        return bytes;
-    }
-    finish() {
-        this.out = [];
-        this._writeStr('GIF89a');
-        this._writeShort(this.width);
-        this._writeShort(this.height);
-        this.out.push(0xf7, 0x00, 0x00);
-        for (let idx = 0; idx < 256; idx++) {
-            if (idx < 216) {
-                const r = Math.floor(idx / 36), g = Math.floor((idx % 36) / 6), b = idx % 6;
-                this.out.push(Math.round((r / 5) * 255), Math.round((g / 5) * 255), Math.round((b / 5) * 255));
-            } else this.out.push(0, 0, 0);
-        }
-        this.out.push(0x21, 0xff, 0x0b);
-        this._writeStr('NETSCAPE2.0');
-        this.out.push(0x03, 0x01);
-        this._writeShort(0);
-        this.out.push(0x00);
-        for (const frameIndices of this.frames) {
-            this.out.push(0x21, 0xf9, 0x04, 0x04);
-            this._writeShort(this.delayCentisecs);
-            this.out.push(0x00, 0x00, 0x2c);
-            this._writeShort(0);
-            this._writeShort(0);
-            this._writeShort(this.width);
-            this._writeShort(this.height);
-            this.out.push(0x00, ...this._encodeLzwUncompressed(frameIndices));
-        }
-        this.out.push(0x3b);
-        return new Blob([new Uint8Array(this.out)], { type: 'image/gif' });
-    }
-}
