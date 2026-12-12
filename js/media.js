@@ -18,6 +18,7 @@ const MediaModule = {
     favoriteStickers: [],
     stickerLibraryFilter: 'all',
     favoriteGifs: [],
+    gifLibraryFilter: 'all',
     gifSearchResults: [],
     gifSearchTimer: null,
     gifSearchRequestId: 0,
@@ -731,6 +732,19 @@ const MediaModule = {
     // 6. GIF (BIBLIOTHÈQUE + FAVORIS + CRÉATEUR)
     // =========================================================================
     bindGifEvents() {
+        const filterButtons = document.querySelectorAll('[data-gif-filter]');
+        filterButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                this.gifLibraryFilter = button.dataset.gifFilter || 'all';
+                filterButtons.forEach((item) => {
+                    const active = item === button;
+                    item.classList.toggle('active', active);
+                    item.setAttribute('aria-pressed', String(active));
+                });
+                this.renderGifList();
+            });
+        });
+
         // Recherche de vrais GIF via une Edge Function : la clé GIPHY reste côté serveur.
         const input = document.getElementById('gif-search-input');
         if (input && !input.dataset.bound) {
@@ -786,19 +800,42 @@ const MediaModule = {
 
         const input = document.getElementById('gif-search-input');
         const isSearching = Boolean(input?.value.trim());
+        const filters = document.getElementById('gif-library-filters');
+        if (filters) filters.classList.toggle('hidden', isSearching);
+
         const seenUrls = new Set();
         const combined = [];
+        const favorites = this.favoriteGifs.map(fav => ({
+            url: fav.media_url,
+            title: fav.label || 'GIF favori'
+        }));
 
-        const source = isSearching ? this.gifSearchResults : [
-            ...this.favoriteGifs.map(fav => ({ url: fav.media_url, title: fav.label || 'GIF favori' })),
-            ...this.starterGifs
-        ];
+        let source;
+        if (isSearching) {
+            source = this.gifSearchResults;
+        } else if (this.gifLibraryFilter === 'popular') {
+            source = this.starterGifs;
+        } else if (this.gifLibraryFilter === 'favorites') {
+            source = favorites;
+        } else {
+            source = [...favorites, ...this.starterGifs];
+        }
 
         source.forEach(gif => {
             if (!gif.url || seenUrls.has(gif.url) || !/^https:\/\/media[0-9]*\.giphy\.com\//i.test(gif.url)) return;
             seenUrls.add(gif.url);
             combined.push(gif);
         });
+
+        if (!combined.length && !isSearching) {
+            const empty = document.createElement('p');
+            empty.className = 'gif-library-empty';
+            empty.textContent = this.gifLibraryFilter === 'favorites'
+                ? 'Aucun GIF favori pour le moment.'
+                : 'Aucun GIF disponible pour le moment.';
+            list.appendChild(empty);
+            return;
+        }
 
         combined.forEach((gif) => {
             const btn = document.createElement('button');
