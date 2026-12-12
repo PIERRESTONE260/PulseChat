@@ -344,12 +344,13 @@ const MediaModule = {
         this.audioTimerInterval = setInterval(() => {
             if (this.mediaRecorder?.state === 'recording') {
                 this.audioSeconds += 1;
-                const mins = Math.floor(this.audioSeconds / 60);
+                const hours = Math.floor(this.audioSeconds / 3600);
+                const mins = Math.floor((this.audioSeconds % 3600) / 60);
                 const secs = String(this.audioSeconds % 60).padStart(2, '0');
-                document.getElementById('audio-timer').textContent = `${mins}:${secs}`;
-                if (this.audioSeconds >= 180) {
-                    this.finishAndSendMessengerAudio();
-                }
+                const timeLabel = hours > 0
+                    ? `${hours}:${String(mins).padStart(2, '0')}:${secs}`
+                    : `${mins}:${secs}`;
+                document.getElementById('audio-timer').textContent = timeLabel;
             }
         }, 1000);
     },
