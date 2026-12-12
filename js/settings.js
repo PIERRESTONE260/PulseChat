@@ -31,6 +31,8 @@ const SettingsModule = {
 
     NOTIFICATIONS_KEY: 'pulsechat_notifications_v1',
     notificationPrefs: { enabled: true, sound: true, browser: true },
+    // À renseigner avec la clé publique VAPID du projet. Ne jamais mettre la clé privée ici.
+    PUSH_VAPID_PUBLIC_KEY: '',
 
     CONTACTS_KEY: 'pulsechat_contacts_v1',
     LEGACY_DIGITS_KEY: 'pulsechat_phone_contacts_v23',
@@ -278,6 +280,12 @@ const SettingsModule = {
                 break;
             case 'notification-test-sound':
                 MessagesModule?.playIncomingMessageSound?.();
+                break;
+            case 'push-enable':
+                this.enablePushNotifications();
+                break;
+            case 'push-disable':
+                this.disablePushNotifications();
                 break;
             case 'unblock':
                 this.unblock(el.dataset.userId);
@@ -738,6 +746,65 @@ const SettingsModule = {
         return granted;
     },
 
+    async getPushRegistration() {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) return null;
+        return await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.register('./sw.js');
+    },
+
+    urlBase64ToUint8Array(value) {
+        const padding = '='.repeat((4 - value.length % 4) % 4);
+        const raw = atob((value + padding).replace(/-/g, '+').replace(/_/g, '/'));
+        return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+    },
+
+    async enablePushNotifications() {
+        try {
+            if (!this.PUSH_VAPID_PUBLIC_KEY) {
+                alert('La clé publique VAPID doit être configurée dans js/settings.js après sa génération. La clé privée reste uniquement dans Supabase Secrets.');
+                return;
+            }
+            if (!('Notification' in window) || await Notification.requestPermission() !== 'granted') {
+                alert('Autorisez les notifications dans votre navigateur pour continuer.');
+                return;
+            }
+            const registration = await this.getPushRegistration();
+            if (!registration) throw new Error('Les notifications Push ne sont pas prises en charge par ce navigateur.');
+            const subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: this.urlBase64ToUint8Array(this.PUSH_VAPID_PUBLIC_KEY)
+            });
+            const { error } = await supabaseClient.from('push_subscriptions').upsert({
+                user_id: this.currentUserId,
+                endpoint: subscription.endpoint,
+                subscription: subscription.toJSON(),
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'endpoint' });
+            if (error) throw error;
+            alert('Notifications en arrière-plan enregistrées pour cet appareil.');
+        } catch (error) {
+            console.error('Activation Web Push impossible :', error);
+            alert('Activation impossible : ' + (error.message || 'erreur inconnue'));
+        }
+        this.rerenderSection('notifications');
+    },
+
+    async disablePushNotifications() {
+        try {
+            const registration = await this.getPushRegistration();
+            const subscription = await registration?.pushManager.getSubscription();
+            if (subscription) {
+                const { error } = await supabaseClient.from('push_subscriptions')
+                    .delete().eq('endpoint', subscription.endpoint).eq('user_id', this.currentUserId);
+                if (error) throw error;
+                await subscription.unsubscribe();
+            }
+        } catch (error) {
+            console.error('Désactivation Web Push impossible :', error);
+            alert('Impossible de désactiver le Push sur cet appareil.');
+        }
+        this.rerenderSection('notifications');
+    },
+
     renderNotifications(body) {
         const rows = [
             ['enabled', 'Notifications de messages', 'Recevoir les alertes lors des nouveaux messages.'],
@@ -753,6 +820,11 @@ const SettingsModule = {
             </div>`;
         }).join('') + `
             <p class="settings-sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Autorisation du navigateur accordée.' : Notification.permission === 'denied' ? 'Notifications bloquées par le navigateur.' : 'Le navigateur demandera votre autorisation.') : 'Notifications du navigateur non prises en charge.'}</p>
+            <p class="settings-help">Push en arrière-plan : recevez une alerte même lorsque PulseChat est fermé, après configuration des clés VAPID et de Supabase.</p>
+            <div class="settings-actions">
+                <button type="button" class="btn-primary-sm" data-act="push-enable">Activer sur cet appareil</button>
+                <button type="button" class="btn-secondary-sm" data-act="push-disable">Désactiver sur cet appareil</button>
+            </div>
             <div class="settings-actions">
                 <button type="button" class="btn-secondary-sm" data-act="notification-test-sound">Tester le son</button>
                 <button type="button" class="btn-secondary-sm" data-act="notification-permission">Autoriser les notifications</button>
