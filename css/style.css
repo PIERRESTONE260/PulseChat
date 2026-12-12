@@ -2458,10 +2458,6 @@ html, body {
     transition: opacity 120ms ease;
 }
 
-.audio-waveform span:nth-child(-n+0) {
-    opacity: 1;
-}
-
 .custom-audio-player .audio-seek-slider {
     position: absolute;
     inset: 0 0 18px;
@@ -2474,7 +2470,12 @@ html, body {
 }
 
 .custom-audio-player .audio-waveform span {
-    background: linear-gradient(to right, currentColor 0 var(--audio-progress), currentColor var(--audio-progress) 100%);
+    background: linear-gradient(
+        to right,
+        currentColor 0 var(--audio-progress),
+        color-mix(in srgb, currentColor 38%, transparent) var(--audio-progress) 100%
+    );
+    opacity: 1;
 }
 
 .custom-audio-player:focus-within .audio-seek-slider {
