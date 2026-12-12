@@ -16,3 +16,5 @@ create policy "Users manage their own push subscriptions"
 on public.push_subscriptions for all to authenticated
 using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, update, delete on public.push_subscriptions to authenticated;
+
+ALTER TABLE public.push_subscriptions ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT TRUE;
