@@ -300,9 +300,6 @@
                     </div>
 
                     <div id="expr-panel-gifs" class="expr-panel hidden">
-                        <div class="expr-panel-toolbar">
-                            <button type="button" id="btn-open-gif-creator" class="btn-secondary-sm">+ Créer un GIF</button>
-                        </div>
                         <div id="gifs-grid" class="media-tiles-grid"></div>
                     </div>
 
@@ -538,31 +535,6 @@
                     <span>Bordure blanche façon sticker</span>
                 </label>
                 <button type="button" id="btn-save-sticker" class="btn-primary">Enregistrer et envoyer</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modale 5 : Créateur de GIF animé -->
-    <div id="modal-gif-creator" class="modal-backdrop hidden">
-        <div class="modal-card">
-            <div class="modal-header">
-                <h3>Créer un GIF animé</h3>
-                <button type="button" class="modal-close" data-close="modal-gif-creator">&times;</button>
-            </div>
-            <div class="modal-body stacked-form">
-                <input type="file" id="gif-frames-input" accept="image/*" multiple>
-                <small id="gif-frames-count">Sélectionnez 2 à 8 images</small>
-                <label>
-                    <span>Vitesse d'animation</span>
-                    <select id="gif-speed-select">
-                        <option value="150">Rapide (150 ms)</option>
-                        <option value="250" selected>Normale (250 ms)</option>
-                        <option value="450">Lente (450 ms)</option>
-                    </select>
-                </label>
-                <button type="button" id="btn-generate-gif" class="btn-secondary-sm" disabled>Générer l'aperçu</button>
-                <img id="gif-result-preview" class="hidden gif-result-img" alt="Aperçu GIF">
-                <button type="button" id="btn-send-created-gif" class="btn-primary hidden">Envoyer le GIF</button>
             </div>
         </div>
     </div>
