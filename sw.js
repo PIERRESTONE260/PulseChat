@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v2.4-cache';
+const CACHE_NAME = 'pulsechat-v2.5-cache';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -84,4 +84,40 @@ self.addEventListener('fetch', (event) => {
         })
       )
   );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (_) {
+    payload = { body: event.data ? event.data.text() : 'Vous avez reçu un nouveau message.' };
+  }
+  event.waitUntil(self.registration.showNotification(
+    String(payload.title || 'PulseChat').slice(0, 80),
+    {
+      body: String(payload.body || 'Vous avez reçu un nouveau message.').slice(0, 180),
+      icon: './assets/icons/logo.svg',
+      badge: './assets/icons/logo.svg',
+      tag: payload.tag || 'pulsechat-message',
+      renotify: true,
+      vibrate: [120, 60, 120],
+      data: { url: payload.url || './', conversationId: payload.conversationId || null }
+    }
+  ));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin)) {
+        await client.focus();
+        if (event.notification.data?.conversationId) {
+          client.postMessage({ type: 'PULSECHAT_OPEN_CONVERSATION', conversationId: event.notification.data.conversationId });
+        }
+        return;
+      }
+    }
+    await self.clients.openWindow(event.notification.data?.url || './');
+  })());
 });
