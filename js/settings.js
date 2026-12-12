@@ -31,6 +31,7 @@ const SettingsModule = {
 
     NOTIFICATIONS_KEY: 'pulsechat_notifications_v1',
     notificationPrefs: { enabled: true, sound: true, browser: true },
+    pushBusy: false,
     // À renseigner avec la clé publique VAPID du projet. Ne jamais mettre la clé privée ici.
     PUSH_VAPID_PUBLIC_KEY: '',
 
@@ -280,6 +281,12 @@ const SettingsModule = {
                 break;
             case 'notification-test-sound':
                 MessagesModule?.playIncomingMessageSound?.();
+                break;
+            case 'push-enable':
+                this.enablePushNotifications();
+                break;
+            case 'push-disable':
+                this.disablePushNotifications();
                 break;
             case 'push-enable':
                 this.enablePushNotifications();
@@ -723,6 +730,7 @@ const SettingsModule = {
         }
         this.notificationPrefs[key] = !this.notificationPrefs[key];
         this.saveNotificationPrefs();
+        if (key === 'enabled' || key === 'browser') this.syncPushPreference();
         this.rerenderSection('notifications');
     },
 
@@ -805,6 +813,75 @@ const SettingsModule = {
         this.rerenderSection('notifications');
     },
 
+    urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(base64);
+        return Uint8Array.from([...raw].map((char) => char.charCodeAt(0)));
+    },
+
+    async enablePushNotifications() {
+        if (this.pushBusy) return;
+        this.pushBusy = true;
+        try {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+                alert('Les notifications Push ne sont pas prises en charge par ce navigateur.');
+                return;
+            }
+            if (!PULSECHAT_VAPID_PUBLIC_KEY || PULSECHAT_VAPID_PUBLIC_KEY.includes('VOTRE_CLE')) {
+                alert('La clé publique VAPID doit d’abord être configurée dans js/push-config.js.');
+                return;
+            }
+            let permission = Notification.permission;
+            if (permission !== 'granted') permission = await Notification.requestPermission();
+            if (permission !== 'granted') { alert('Autorisez les notifications PulseChat dans les paramètres du navigateur.'); return; }
+            const registration = await navigator.serviceWorker.ready;
+            let subscription = await registration.pushManager.getSubscription();
+            if (!subscription) subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: this.urlBase64ToUint8Array(PULSECHAT_VAPID_PUBLIC_KEY)
+            });
+            const { error } = await supabaseClient.from('push_subscriptions').upsert({
+                user_id: this.currentUserId, endpoint: subscription.endpoint,
+                subscription: subscription.toJSON(),
+                enabled: this.notificationPrefs.enabled && this.notificationPrefs.browser,
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'endpoint' });
+            if (error) throw error;
+            alert('Notifications Push activées sur cet appareil.');
+            this.rerenderSection('notifications');
+        } catch (error) {
+            console.error('Activation Web Push impossible :', error);
+            alert('Impossible d’activer les notifications Push. Vérifiez la configuration Supabase et réessayez.');
+        } finally { this.pushBusy = false; }
+    },
+
+    async disablePushNotifications() {
+        if (this.pushBusy) return;
+        this.pushBusy = true;
+        try {
+            const registration = await navigator.serviceWorker.ready;
+            const subscription = await registration.pushManager.getSubscription();
+            if (!subscription) { this.rerenderSection('notifications'); return; }
+            const { error } = await supabaseClient.from('push_subscriptions').delete()
+                .eq('user_id', this.currentUserId).eq('endpoint', subscription.endpoint);
+            if (error) throw error;
+            await subscription.unsubscribe();
+            alert('Notifications Push désactivées sur cet appareil.');
+            this.rerenderSection('notifications');
+        } catch (error) {
+            console.error('Désactivation Web Push impossible :', error);
+            alert('Impossible de désactiver les notifications Push pour le moment.');
+        } finally { this.pushBusy = false; }
+    },
+
+    async syncPushPreference() {
+        try {
+            const enabled = this.notificationPrefs.enabled && this.notificationPrefs.browser;
+            await supabaseClient.from('push_subscriptions').update({ enabled, updated_at: new Date().toISOString() }).eq('user_id', this.currentUserId);
+        } catch (error) { console.warn('Synchronisation des préférences Push impossible :', error); }
+    },
+
     renderNotifications(body) {
         const rows = [
             ['enabled', 'Notifications de messages', 'Recevoir les alertes lors des nouveaux messages.'],
@@ -828,6 +905,14 @@ const SettingsModule = {
             <div class="settings-actions">
                 <button type="button" class="btn-secondary-sm" data-act="notification-test-sound">Tester le son</button>
                 <button type="button" class="btn-secondary-sm" data-act="notification-permission">Autoriser les notifications</button>
+            </div>
+        ` + `
+            <div class="settings-row settings-notification-row">
+                <div class="settings-row-text"><strong>Notifications même application fermée</strong><span class="settings-sub">Recevoir les messages grâce au service Push du navigateur, même après avoir fermé PulseChat.</span></div>
+                <div class="settings-actions">
+                    <button type="button" class="btn-primary-sm" data-act="push-enable">Activer sur cet appareil</button>
+                    <button type="button" class="btn-secondary-sm" data-act="push-disable">Désactiver</button>
+                </div>
             </div>
         `;
     },
