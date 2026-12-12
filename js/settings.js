@@ -851,15 +851,6 @@ const SettingsModule = {
                 <button type="button" class="btn-secondary-sm" data-act="notification-test-sound">Tester le son</button>
                 <button type="button" class="btn-secondary-sm" data-act="notification-permission">Autoriser les notifications</button>
             </div>
-        ` + `
-            <div class="settings-row settings-notification-row">
-                <div class="settings-row-text"><strong>Notifications même application fermée</strong><span class="settings-sub">Recevoir les messages grâce au service Push du navigateur, même après avoir fermé PulseChat.</span></div>
-                <div class="settings-actions">
-                    <button type="button" class="btn-primary-sm" data-act="push-enable">Activer sur cet appareil</button>
-                    <button type="button" class="btn-secondary-sm" data-act="push-disable">Désactiver</button>
-                </div>
-            </div>
-        `;
     },
 
     renderAppearance(body) {
