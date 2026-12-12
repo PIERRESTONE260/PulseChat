@@ -8,6 +8,92 @@
 
 const MessagesModule = {
     currentUserId: null,
+    incomingNotificationsChannel: null,
+    notificationAudioContext: null,
+    notificationAudioUnlocked: false,
+
+    unlockNotificationAudio() {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        try {
+            if (!this.notificationAudioContext) this.notificationAudioContext = new AudioContextClass();
+            if (this.notificationAudioContext.state === 'suspended') this.notificationAudioContext.resume();
+            this.notificationAudioUnlocked = true;
+        } catch (err) {
+            console.warn('Audio notifications indisponible :', err);
+        }
+    },
+
+    playIncomingMessageSound() {
+        const prefs = typeof SettingsModule !== 'undefined' ? SettingsModule.notificationPrefs : null;
+        if (prefs && (!prefs.enabled || !prefs.sound)) return;
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        try {
+            if (!this.notificationAudioContext) this.notificationAudioContext = new AudioContextClass();
+            const ctx = this.notificationAudioContext;
+            if (ctx.state === 'suspended') return;
+            const oscillator = ctx.createOscillator();
+            const gain = ctx.createGain();
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(880, ctx.currentTime);
+            oscillator.frequency.exponentialRampToValueAtTime(660, ctx.currentTime + 0.16);
+            gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.24);
+            oscillator.connect(gain);
+            gain.connect(ctx.destination);
+            oscillator.start();
+            oscillator.stop(ctx.currentTime + 0.25);
+        } catch (err) {
+            console.warn('Lecture du son de notification impossible :', err);
+        }
+    },
+
+    showIncomingBrowserNotification(message, conversation) {
+        const prefs = typeof SettingsModule !== 'undefined' ? SettingsModule.notificationPrefs : null;
+        if (prefs && (!prefs.enabled || !prefs.browser)) return;
+        if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
+        const sender = conversation?.peer?.full_name || 'Nouveau message';
+        const body = message.type === 'text'
+            ? (message.content || 'Vous avez reçu un message.')
+            : message.type === 'audio' ? 'Message vocal'
+                : message.type === 'image' ? 'Photo reçue'
+                    : message.type === 'video' ? 'Vidéo reçue'
+                        : message.type === 'file' ? 'Document reçu'
+                            : 'Vous avez reçu un média.';
+        try {
+            const notification = new Notification(sender, { body, icon: './assets/icons/icon-192.png', tag: `pulsechat-${message.conversation_id}` });
+            notification.onclick = () => {
+                window.focus();
+                notification.close();
+                document.dispatchEvent(new CustomEvent('pulsechat:open-conversation', { detail: { conversationId: message.conversation_id } }));
+            };
+        } catch (err) {
+            console.warn('Notification navigateur impossible :', err);
+        }
+    },
+
+    subscribeToIncomingNotifications() {
+        if (this.incomingNotificationsChannel) {
+            supabaseClient.removeChannel(this.incomingNotificationsChannel);
+        }
+        this.incomingNotificationsChannel = supabaseClient
+            .channel(`incoming-notifications-${this.currentUserId}`)
+            .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
+                const message = payload.new;
+                if (!message || message.sender_id === this.currentUserId) return;
+                const conversation = ConversationsModule.conversations.find((item) => item.id === message.conversation_id);
+                if (!conversation) return;
+                const isViewingConversation = this.activeConversationId === message.conversation_id && !document.hidden;
+                if (!isViewingConversation) {
+                    this.playIncomingMessageSound();
+                    this.showIncomingBrowserNotification(message, conversation);
+                }
+            })
+            .subscribe();
+    },
+
     activeConversationId: null,
     messagesChannel: null,
     messages: [],
@@ -28,6 +114,9 @@ const MessagesModule = {
 
     init(userId) {
         this.currentUserId = userId;
+        document.addEventListener('pointerdown', () => this.unlockNotificationAudio(), { once: true, passive: true });
+        document.addEventListener('keydown', () => this.unlockNotificationAudio(), { once: true });
+        this.subscribeToIncomingNotifications();
         const form = document.getElementById('message-form');
         const input = document.getElementById('message-input');
         const sendBtn = document.getElementById('btn-send-message');
@@ -1233,5 +1322,11 @@ const MessagesModule = {
             supabaseClient.removeChannel(this.messagesChannel);
             this.messagesChannel = null;
         }
+        if (this.incomingNotificationsChannel) {
+            supabaseClient.removeChannel(this.incomingNotificationsChannel);
+            this.incomingNotificationsChannel = null;
+        }
+        this.notificationAudioContext?.close?.();
+        this.notificationAudioContext = null;
     }
 };
