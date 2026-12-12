@@ -473,6 +473,12 @@ const MediaModule = {
         const textInput = document.getElementById('sticker-caption-input');
         const borderToggle = document.getElementById('sticker-white-border');
         const saveBtn = document.getElementById('btn-save-sticker');
+        const searchInput = document.getElementById('sticker-search-input');
+
+        if (searchInput && !searchInput.dataset.bound) {
+            searchInput.dataset.bound = 'true';
+            searchInput.addEventListener('input', () => this.renderStickersGrid());
+        }
 
         if (!openStudioBtn) return;
 
@@ -650,12 +656,25 @@ const MediaModule = {
             }
         });
 
-        if (combined.length === 0) {
-            grid.innerHTML = '<p class="picker-empty">Aucun sticker. Créez le vôtre ou ajoutez un sticker reçu en favori.</p>';
+        const searchInput = document.getElementById('sticker-search-input');
+        const query = (searchInput?.value || '').trim().toLocaleLowerCase('fr');
+        const filtered = query
+            ? combined.filter((item) => (item.label || '').toLocaleLowerCase('fr').includes(query))
+            : combined;
+
+        if (filtered.length === 0) {
+            const emptyMessage = combined.length === 0
+                ? 'Aucun sticker. Créez le vôtre ou ajoutez un sticker reçu en favori.'
+                : 'Aucun sticker ne correspond à votre recherche.';
+            grid.innerHTML = '';
+            const empty = document.createElement('p');
+            empty.className = 'picker-empty';
+            empty.textContent = emptyMessage;
+            grid.appendChild(empty);
             return;
         }
 
-        combined.forEach((item) => {
+        filtered.forEach((item) => {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'media-tile-btn';
