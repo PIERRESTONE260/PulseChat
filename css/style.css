@@ -2605,3 +2605,42 @@ html, body {
         padding: 5px 8px;
     }
 }
+
+
+/* Bibliothèque de stickers : recherche locale */
+.sticker-library-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+}
+
+.sticker-library-toolbar input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full);
+    background: var(--bg-gray-50);
+    color: var(--text-main);
+    font: inherit;
+    font-size: 0.86rem;
+}
+
+.sticker-library-toolbar input:focus {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
+@media (max-width: 480px) {
+    .sticker-library-toolbar {
+        gap: 6px;
+        padding: 7px 8px;
+    }
+
+    .sticker-library-toolbar .btn-secondary-sm {
+        white-space: nowrap;
+        font-size: 0.78rem;
+    }
+}
