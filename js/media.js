@@ -725,7 +725,7 @@ const MediaModule = {
 
             grid.appendChild(btn);
         });
-    }
+    },
 
     // =========================================================================
     // 6. GIF (BIBLIOTHÈQUE + FAVORIS + CRÉATEUR)
