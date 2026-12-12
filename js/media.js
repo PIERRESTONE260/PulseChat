@@ -656,6 +656,46 @@ const MediaModule = {
         }
     },
 
+    async deleteOwnSticker(stickerId, imageUrl) {
+        if (!stickerId || !this.currentUserId) return false;
+        if (!confirm('Supprimer définitivement ce sticker personnel ?')) return false;
+
+        const { error } = await supabaseClient
+            .from('user_stickers')
+            .delete()
+            .eq('id', stickerId)
+            .eq('owner_id', this.currentUserId);
+
+        if (error) {
+            console.error('Suppression du sticker personnel :', error);
+            alert('Impossible de supprimer ce sticker. Réessaie.');
+            return false;
+        }
+
+        this.userStickers = this.userStickers.filter((sticker) => sticker.id !== stickerId);
+
+        // Nettoyage du fichier associé, uniquement dans le dossier de l'utilisateur.
+        try {
+            const marker = '/chat-media/';
+            const url = new URL(imageUrl);
+            const markerIndex = url.pathname.indexOf(marker);
+            if (markerIndex !== -1) {
+                const storagePath = decodeURIComponent(url.pathname.slice(markerIndex + marker.length));
+                if (storagePath.startsWith(`${this.currentUserId}/`)) {
+                    const { error: storageError } = await supabaseClient.storage
+                        .from('chat-media')
+                        .remove([storagePath]);
+                    if (storageError) console.warn('Nettoyage du fichier sticker :', storageError);
+                }
+            }
+        } catch (cleanupError) {
+            console.warn('Nettoyage du fichier sticker impossible :', cleanupError);
+        }
+
+        this.renderStickersGrid();
+        return true;
+    },
+
     async loadUserStickers() {
         const { data, error } = await supabaseClient
             .from('user_stickers')
@@ -683,6 +723,7 @@ const MediaModule = {
         if (filter === 'all' || filter === 'mine') {
             this.userStickers.forEach((st) => {
                 sources.push({
+                    id: st.id,
                     url: st.image_url,
                     label: st.label || 'Mon sticker',
                     source: 'mine'
@@ -746,6 +787,20 @@ const MediaModule = {
                 });
             });
             tile.appendChild(btn);
+
+            if (item.source === 'mine' && item.id) {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'media-favorite-remove';
+                removeBtn.textContent = '×';
+                removeBtn.title = 'Supprimer mon sticker';
+                removeBtn.setAttribute('aria-label', 'Supprimer ce sticker personnel');
+                removeBtn.addEventListener('click', async (event) => {
+                    event.stopPropagation();
+                    await this.deleteOwnSticker(item.id, item.url);
+                });
+                tile.appendChild(removeBtn);
+            }
 
             if (item.favoriteId) {
                 const removeBtn = document.createElement('button');
