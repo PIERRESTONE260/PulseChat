@@ -2677,3 +2677,44 @@ html, body {
     color: var(--primary);
     font-weight: 600;
 }
+
+
+/* Catégories de la bibliothèque de GIF */
+.gif-library-filters {
+    display: flex;
+    gap: 6px;
+    padding: 0 10px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.gif-library-filters::-webkit-scrollbar {
+    display: none;
+}
+
+.gif-filter-btn {
+    flex: 0 0 auto;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full);
+    padding: 6px 12px;
+    background: var(--bg-gray-50);
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+}
+
+.gif-filter-btn.active {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.gif-library-empty {
+    grid-column: 1 / -1;
+    margin: 12px;
+    color: var(--text-muted);
+    font-size: 0.86rem;
+    text-align: center;
+}
