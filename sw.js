@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v2.5-cache';
+const CACHE_NAME = 'pulsechat-v2.6-cache';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,7 @@ const STATIC_ASSETS = [
   './js/conversations.js',
   './js/messages.js',
   './js/settings.js',
+  './js/push-config.js',
   './js/media.js',
   './js/statuses-pages.js',
   './js/whatsapp-pro.js',
