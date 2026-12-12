@@ -2496,3 +2496,78 @@ html, body {
         height: 32px;
     }
 }
+
+
+/* Bulles vocales compactes : la taille suit le lecteur, pas la largeur du chat */
+.message-row.audio-only {
+    width: auto;
+    max-width: 85%;
+    align-self: flex-end;
+}
+
+.message-row.audio-only.received {
+    align-self: flex-start;
+}
+
+.message-row.audio-only .message-bubble-wrap {
+    width: auto;
+    max-width: 100%;
+    flex-wrap: nowrap;
+}
+
+.message-row.audio-only .message-bubble {
+    display: inline-flex;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    padding: 6px 9px;
+    line-height: 1;
+    white-space: normal;
+}
+
+.message-row.audio-only .custom-audio-player {
+    width: 248px;
+    min-width: 0;
+    max-width: min(248px, 68vw);
+    gap: 9px;
+    padding: 0;
+}
+
+.message-row.audio-only .audio-play-toggle {
+    width: 34px;
+    height: 34px;
+}
+
+.message-row.audio-only .audio-progress-wrap {
+    min-width: 0;
+    gap: 2px;
+}
+
+.message-row.audio-only .audio-waveform {
+    height: 22px;
+}
+
+.message-row.audio-only .audio-time-row {
+    font-size: 0.68rem;
+    line-height: 1.1;
+}
+
+.message-row.audio-only .audio-seek-slider {
+    height: 22px;
+}
+
+@media (max-width: 480px) {
+    .message-row.audio-only {
+        max-width: 90%;
+    }
+
+    .message-row.audio-only .custom-audio-player {
+        width: 218px;
+        max-width: 66vw;
+        gap: 7px;
+    }
+
+    .message-row.audio-only .message-bubble {
+        padding: 5px 8px;
+    }
+}
