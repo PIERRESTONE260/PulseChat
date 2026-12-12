@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
     const conv = convs?.[0] || {};
     const sender = senders?.[0]?.full_name || "Nouveau message";
     const title = conv.is_group && conv.title ? conv.title : sender;
-    const type = message.message_type;
+    const type = message.type;
     const body = type === "audio" ? "Message vocal" :
       ["image", "gif"].includes(type) ? "Photo" :
       type === "video" ? "Vidéo" :
