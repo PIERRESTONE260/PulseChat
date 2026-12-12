@@ -830,7 +830,7 @@ const MessagesModule = {
         const isMine = msg.sender_id === this.currentUserId;
         const row = document.createElement('div');
         const isMediaOnly = msg.type === 'sticker' || (msg.type === 'gif' && !msg.content);
-        row.className = `message-row ${isMine ? 'sent' : 'received'} ${isMediaOnly ? 'media-only' : ''}`;
+        row.className = `message-row ${isMine ? 'sent' : 'received'} ${isMediaOnly ? 'media-only' : ''} ${msg.type === 'audio' ? 'audio-only' : ''}`;
         row.dataset.messageId = msg.id;
 
         const readHtml = isMine
