@@ -208,9 +208,12 @@ const MessagesModule = {
     _formatAudioTime(seconds) {
         if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
         const total = Math.floor(seconds);
-        const mins = Math.floor(total / 60);
+        const hours = Math.floor(total / 3600);
+        const mins = Math.floor((total % 3600) / 60);
         const secs = String(total % 60).padStart(2, '0');
-        return `${mins}:${secs}`;
+        return hours > 0
+            ? `${hours}:${String(mins).padStart(2, '0')}:${secs}`
+            : `${mins}:${secs}`;
     },
 
     _buildAudioPlayerHtml(msg) {
@@ -230,7 +233,10 @@ const MessagesModule = {
                     </svg>
                 </button>
                 <div class="audio-progress-wrap">
-                    <input type="range" class="audio-seek-slider" min="0" max="100" value="0" step="0.5" aria-label="Progression audio">
+                    <div class="audio-waveform" aria-hidden="true">
+                        ${[18, 32, 24, 46, 62, 38, 72, 52, 30, 58, 78, 42, 66, 34, 54, 76, 44, 26, 60, 38, 70, 48, 30, 56, 40, 64, 28, 46].map((height) => `<span style="--bar-height:${height}%"></span>`).join('')}
+                    </div>
+                    <input type="range" class="audio-seek-slider" min="0" max="100" value="0" step="0.1" aria-label="Progression audio" aria-valuemin="0" aria-valuemax="100">
                     <div class="audio-time-row">
                         <span class="audio-current-time">0:00</span>
                         <span class="audio-total-time">${durationLabel}</span>
@@ -267,8 +273,10 @@ const MessagesModule = {
 
         audio.addEventListener('timeupdate', () => {
             if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
-            const pct = (audio.currentTime / audio.duration) * 100;
+            const pct = Math.min(100, Math.max(0, (audio.currentTime / audio.duration) * 100));
             slider.value = String(pct);
+            slider.setAttribute('aria-valuenow', String(Math.round(pct)));
+            player.style.setProperty('--audio-progress', `${pct}%`);
             currentEl.textContent = this._formatAudioTime(audio.currentTime);
         });
 
@@ -286,6 +294,8 @@ const MessagesModule = {
         audio.addEventListener('ended', () => {
             syncPlayState(false);
             slider.value = '0';
+            slider.setAttribute('aria-valuenow', '0');
+            player.style.setProperty('--audio-progress', '0%');
             currentEl.textContent = '0:00';
         });
 
@@ -301,6 +311,7 @@ const MessagesModule = {
             if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
             const targetTime = (Number(slider.value) / 100) * audio.duration;
             audio.currentTime = targetTime;
+            player.style.setProperty('--audio-progress', `${Number(slider.value)}%`);
             currentEl.textContent = this._formatAudioTime(targetTime);
         });
     },
