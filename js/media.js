@@ -17,6 +17,9 @@ const MediaModule = {
     userStickers: [],
     favoriteStickers: [],
     favoriteGifs: [],
+    gifSearchResults: [],
+    gifSearchTimer: null,
+    gifSearchRequestId: 0,
     createdGifBlob: null,
     createdGifPreviewUrl: null,
     gifFrames: [],
@@ -676,9 +679,52 @@ const MediaModule = {
     // 6. GIF (BIBLIOTHÈQUE + FAVORIS + CRÉATEUR)
     // =========================================================================
     bindGifEvents() {
-        // La bibliothèque affiche uniquement des GIF existants et les favoris.
-        // La création de GIF à partir de photos est volontairement désactivée.
+        // Recherche de vrais GIF via une Edge Function : la clé GIPHY reste côté serveur.
+        const input = document.getElementById('gif-search-input');
+        if (input && !input.dataset.bound) {
+            input.dataset.bound = 'true';
+            input.addEventListener('input', () => {
+                clearTimeout(this.gifSearchTimer);
+                const query = input.value.trim();
+                if (query.length < 2) {
+                    this.gifSearchRequestId++;
+                    this.gifSearchResults = [];
+                    this.setGifSearchStatus(query ? 'Tape au moins 2 caractères.' : '');
+                    this.renderGifList();
+                    return;
+                }
+                this.setGifSearchStatus('Recherche…');
+                this.gifSearchTimer = setTimeout(() => this.searchGifs(query), 450);
+            });
+        }
         this.renderGifList();
+    },
+
+    setGifSearchStatus(message, isError = false) {
+        const status = document.getElementById('gif-search-status');
+        if (!status) return;
+        status.textContent = message;
+        status.classList.toggle('error', isError);
+    },
+
+    async searchGifs(query) {
+        const requestId = ++this.gifSearchRequestId;
+        try {
+            const { data, error } = await supabaseClient.functions.invoke('giphy-search', {
+                body: { query }
+            });
+            if (requestId !== this.gifSearchRequestId) return;
+            if (error) throw error;
+            this.gifSearchResults = Array.isArray(data?.results) ? data.results : [];
+            this.setGifSearchStatus(this.gifSearchResults.length ? 'Powered by GIPHY' : 'Aucun GIF trouvé. Essaie un autre mot.');
+            this.renderGifList();
+        } catch (error) {
+            if (requestId !== this.gifSearchRequestId) return;
+            console.error('Recherche GIF :', error);
+            this.setGifSearchStatus('Recherche indisponible. Vérifie la connexion au service GIF.', true);
+            this.gifSearchResults = [];
+            this.renderGifList();
+        }
     },
 
     renderGifList() {
@@ -686,21 +732,20 @@ const MediaModule = {
         if (!list) return;
         list.innerHTML = '';
 
+        const input = document.getElementById('gif-search-input');
+        const isSearching = Boolean(input?.value.trim());
         const seenUrls = new Set();
         const combined = [];
 
-        this.favoriteGifs.forEach((fav) => {
-            if (!seenUrls.has(fav.media_url)) {
-                seenUrls.add(fav.media_url);
-                combined.push({ url: fav.media_url, title: fav.label || 'GIF favori' });
-            }
-        });
+        const source = isSearching ? this.gifSearchResults : [
+            ...this.favoriteGifs.map(fav => ({ url: fav.media_url, title: fav.label || 'GIF favori' })),
+            ...this.starterGifs
+        ];
 
-        this.starterGifs.forEach((gif) => {
-            if (!seenUrls.has(gif.url)) {
-                seenUrls.add(gif.url);
-                combined.push({ url: gif.url, title: gif.title });
-            }
+        source.forEach(gif => {
+            if (!gif.url || seenUrls.has(gif.url) || !/^https:\/\/media[0-9]*\.giphy\.com\//i.test(gif.url)) return;
+            seenUrls.add(gif.url);
+            combined.push(gif);
         });
 
         combined.forEach((gif) => {
@@ -708,17 +753,20 @@ const MediaModule = {
             btn.type = 'button';
             btn.className = 'media-tile-btn gif-tile';
             btn.title = gif.title;
-            btn.innerHTML = `<img src="${gif.url}" alt="${UsersModule.escapeHtml(gif.title)}">`;
+            const img = document.createElement('img');
+            img.src = gif.url;
+            img.alt = gif.title || 'GIF animé';
+            img.loading = 'lazy';
+            btn.appendChild(img);
 
             btn.addEventListener('click', async () => {
                 document.getElementById('expression-picker').classList.add('hidden');
                 await MessagesModule.sendMediaMessage({
                     type: 'gif',
                     mediaUrl: gif.url,
-                    meta: { title: gif.title }
+                    meta: { title: gif.title || 'GIF' }
                 });
             });
-
             list.appendChild(btn);
         });
     },
