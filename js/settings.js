@@ -33,7 +33,7 @@ const SettingsModule = {
     notificationPrefs: { enabled: true, sound: true, browser: true },
     pushBusy: false,
     // À renseigner avec la clé publique VAPID du projet. Ne jamais mettre la clé privée ici.
-    PUSH_VAPID_PUBLIC_KEY: '',
+    PUSH_VAPID_PUBLIC_KEY: PULSECHAT_VAPID_PUBLIC_KEY,
 
     CONTACTS_KEY: 'pulsechat_contacts_v1',
     LEGACY_DIGITS_KEY: 'pulsechat_phone_contacts_v23',
@@ -731,6 +731,7 @@ const SettingsModule = {
         this.notificationPrefs[key] = !this.notificationPrefs[key];
         this.saveNotificationPrefs();
         if (key === 'enabled' || key === 'browser') this.syncPushPreference();
+        if (key === 'enabled' || key === 'browser') this.syncPushPreference();
         this.rerenderSection('notifications');
     },
 
@@ -767,7 +768,7 @@ const SettingsModule = {
 
     async enablePushNotifications() {
         try {
-            if (!this.PUSH_VAPID_PUBLIC_KEY) {
+            if (!this.PUSH_VAPID_PUBLIC_KEY || this.PUSH_VAPID_PUBLIC_KEY.includes('VOTRE_CLE')) {
                 alert('La clé publique VAPID doit être configurée dans js/settings.js après sa génération. La clé privée reste uniquement dans Supabase Secrets.');
                 return;
             }
@@ -777,7 +778,8 @@ const SettingsModule = {
             }
             const registration = await this.getPushRegistration();
             if (!registration) throw new Error('Les notifications Push ne sont pas prises en charge par ce navigateur.');
-            const subscription = await registration.pushManager.subscribe({
+            let subscription = await registration.pushManager.getSubscription();
+            if (!subscription) subscription = await registration.pushManager.subscribe({
                 userVisibleOnly: true,
                 applicationServerKey: this.urlBase64ToUint8Array(this.PUSH_VAPID_PUBLIC_KEY)
             });
@@ -785,6 +787,7 @@ const SettingsModule = {
                 user_id: this.currentUserId,
                 endpoint: subscription.endpoint,
                 subscription: subscription.toJSON(),
+                enabled: this.notificationPrefs.enabled && this.notificationPrefs.browser,
                 updated_at: new Date().toISOString()
             }, { onConflict: 'endpoint' });
             if (error) throw error;
@@ -813,73 +816,15 @@ const SettingsModule = {
         this.rerenderSection('notifications');
     },
 
-    urlBase64ToUint8Array(base64String) {
-        const padding = '='.repeat((4 - base64String.length % 4) % 4);
-        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-        const raw = atob(base64);
-        return Uint8Array.from([...raw].map((char) => char.charCodeAt(0)));
-    },
-
-    async enablePushNotifications() {
-        if (this.pushBusy) return;
-        this.pushBusy = true;
-        try {
-            if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-                alert('Les notifications Push ne sont pas prises en charge par ce navigateur.');
-                return;
-            }
-            if (!PULSECHAT_VAPID_PUBLIC_KEY || PULSECHAT_VAPID_PUBLIC_KEY.includes('VOTRE_CLE')) {
-                alert('La clé publique VAPID doit d’abord être configurée dans js/push-config.js.');
-                return;
-            }
-            let permission = Notification.permission;
-            if (permission !== 'granted') permission = await Notification.requestPermission();
-            if (permission !== 'granted') { alert('Autorisez les notifications PulseChat dans les paramètres du navigateur.'); return; }
-            const registration = await navigator.serviceWorker.ready;
-            let subscription = await registration.pushManager.getSubscription();
-            if (!subscription) subscription = await registration.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: this.urlBase64ToUint8Array(PULSECHAT_VAPID_PUBLIC_KEY)
-            });
-            const { error } = await supabaseClient.from('push_subscriptions').upsert({
-                user_id: this.currentUserId, endpoint: subscription.endpoint,
-                subscription: subscription.toJSON(),
-                enabled: this.notificationPrefs.enabled && this.notificationPrefs.browser,
-                updated_at: new Date().toISOString()
-            }, { onConflict: 'endpoint' });
-            if (error) throw error;
-            alert('Notifications Push activées sur cet appareil.');
-            this.rerenderSection('notifications');
-        } catch (error) {
-            console.error('Activation Web Push impossible :', error);
-            alert('Impossible d’activer les notifications Push. Vérifiez la configuration Supabase et réessayez.');
-        } finally { this.pushBusy = false; }
-    },
-
-    async disablePushNotifications() {
-        if (this.pushBusy) return;
-        this.pushBusy = true;
-        try {
-            const registration = await navigator.serviceWorker.ready;
-            const subscription = await registration.pushManager.getSubscription();
-            if (!subscription) { this.rerenderSection('notifications'); return; }
-            const { error } = await supabaseClient.from('push_subscriptions').delete()
-                .eq('user_id', this.currentUserId).eq('endpoint', subscription.endpoint);
-            if (error) throw error;
-            await subscription.unsubscribe();
-            alert('Notifications Push désactivées sur cet appareil.');
-            this.rerenderSection('notifications');
-        } catch (error) {
-            console.error('Désactivation Web Push impossible :', error);
-            alert('Impossible de désactiver les notifications Push pour le moment.');
-        } finally { this.pushBusy = false; }
-    },
-
     async syncPushPreference() {
         try {
             const enabled = this.notificationPrefs.enabled && this.notificationPrefs.browser;
-            await supabaseClient.from('push_subscriptions').update({ enabled, updated_at: new Date().toISOString() }).eq('user_id', this.currentUserId);
-        } catch (error) { console.warn('Synchronisation des préférences Push impossible :', error); }
+            await supabaseClient.from('push_subscriptions')
+                .update({ enabled, updated_at: new Date().toISOString() })
+                .eq('user_id', this.currentUserId);
+        } catch (error) {
+            console.warn('Synchronisation des préférences Push impossible :', error);
+        }
     },
 
     renderNotifications(body) {
