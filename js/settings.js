@@ -708,6 +708,10 @@ const SettingsModule = {
                 this.rerenderSection('notifications');
                 return;
             }
+            this.notificationPrefs.browser = true;
+            this.saveNotificationPrefs();
+            this.rerenderSection('notifications');
+            return;
         }
         this.notificationPrefs[key] = !this.notificationPrefs[key];
         this.saveNotificationPrefs();
