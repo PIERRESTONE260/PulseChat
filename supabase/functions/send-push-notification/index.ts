@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
     ]);
     const ids = [...new Set((members || []).map((m: any) => m.user_id).filter(Boolean))];
     if (!ids.length) return json({ sent: 0 });
-    const subscriptions = await get("push_subscriptions?select=id,endpoint,subscription&user_id=in.(" + ids.join(",") + ")");
+    const subscriptions = await get("push_subscriptions?select=id,endpoint,subscription&enabled=eq.true&user_id=in.(" + ids.join(",") + ")");
     const conv = convs?.[0] || {};
     const sender = senders?.[0]?.full_name || "Nouveau message";
     const title = conv.is_group && conv.title ? conv.title : sender;
