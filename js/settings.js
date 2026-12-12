@@ -288,12 +288,6 @@ const SettingsModule = {
             case 'push-disable':
                 this.disablePushNotifications();
                 break;
-            case 'push-enable':
-                this.enablePushNotifications();
-                break;
-            case 'push-disable':
-                this.disablePushNotifications();
-                break;
             case 'unblock':
                 this.unblock(el.dataset.userId);
                 break;
@@ -725,12 +719,12 @@ const SettingsModule = {
             }
             this.notificationPrefs.browser = true;
             this.saveNotificationPrefs();
+            this.syncPushPreference();
             this.rerenderSection('notifications');
             return;
         }
         this.notificationPrefs[key] = !this.notificationPrefs[key];
         this.saveNotificationPrefs();
-        if (key === 'enabled' || key === 'browser') this.syncPushPreference();
         if (key === 'enabled' || key === 'browser') this.syncPushPreference();
         this.rerenderSection('notifications');
     },
