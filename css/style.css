@@ -1425,6 +1425,40 @@ html, body {
     background-color: var(--bg-gray-100);
 }
 
+.gif-search-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.gif-search-toolbar input {
+    min-width: 0;
+    flex: 1;
+    padding: 9px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full);
+    background: var(--bg-gray-100);
+    color: var(--text-main);
+    font: inherit;
+    font-size: 0.86rem;
+}
+.gif-search-toolbar input:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+.gif-search-attribution {
+    flex-shrink: 0;
+    color: var(--text-muted);
+    font-size: 0.65rem;
+}
+.gif-search-status {
+    min-height: 18px;
+    margin: 0 2px 6px;
+    color: var(--text-secondary);
+    font-size: 0.76rem;
+}
+.gif-search-status.error { color: var(--danger); }
+
 .media-tiles-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
