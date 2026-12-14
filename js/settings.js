@@ -845,6 +845,7 @@ const SettingsModule = {
                 <button type="button" class="btn-secondary-sm" data-act="notification-test-sound">Tester le son</button>
                 <button type="button" class="btn-secondary-sm" data-act="notification-permission">Autoriser les notifications</button>
             </div>
+        `;
     },
 
     renderAppearance(body) {
