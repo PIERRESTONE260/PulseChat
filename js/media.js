@@ -25,6 +25,10 @@ const MediaModule = {
     createdGifBlob: null,
     createdGifPreviewUrl: null,
     gifFrames: [],
+    userGifs: [],
+    gifCreatorFile: null,
+    gifCreatorBlob: null,
+    gifCreatorPreviewUrl: null,
     pendingPreviewFile: null,
     pendingPreviewObjectUrl: null,
 
@@ -67,7 +71,8 @@ const MediaModule = {
         this.bindGifEvents();
         await Promise.all([
             this.loadUserStickers(),
-            this.loadUserFavorites()
+            this.loadUserFavorites(),
+            this.loadUserGifs()
         ]);
     },
 
@@ -856,6 +861,156 @@ const MediaModule = {
             });
         }
         this.renderGifList();
+        this.ensureGifCreator();
+    },
+
+    ensureGifCreator() {
+        if (document.getElementById('modal-gif-creator')) return;
+        const modal = document.createElement('div');
+        modal.id = 'modal-gif-creator';
+        modal.className = 'modal-backdrop hidden';
+        modal.innerHTML = `
+            <div class="modal-card gif-creator-card" role="dialog" aria-modal="true" aria-labelledby="gif-creator-title">
+                <div class="modal-header">
+                    <h3 id="gif-creator-title">Créer mon GIF</h3>
+                    <button type="button" class="modal-close" data-gif-close aria-label="Fermer">&times;</button>
+                </div>
+                <div class="modal-body stacked-form">
+                    <p class="settings-sub">Choisis une photo : PulseChat lui ajoutera une animation en boucle.</p>
+                    <label class="btn-secondary-sm gif-source-label">Choisir une image
+                        <input id="gif-source-input" type="file" accept="image/*,.gif" hidden>
+                    </label>
+                    <input id="gif-title-input" type="text" maxlength="60" placeholder="Nom de mon GIF">
+                    <div class="gif-creator-preview"><img id="gif-creator-preview" alt="Aperçu de mon GIF" class="hidden"><p id="gif-creator-hint">L'aperçu apparaîtra ici.</p></div>
+                    <div class="settings-actions">
+                        <button type="button" class="btn-secondary-sm" id="btn-generate-gif">Créer l'animation</button>
+                        <button type="button" class="btn-primary-sm" id="btn-save-gif" disabled>Enregistrer</button>
+                    </div>
+                    <p id="gif-creator-status" class="settings-sub" role="status"></p>
+                </div>
+            </div>`;
+        document.body.appendChild(modal);
+        modal.querySelector('[data-gif-close]').addEventListener('click', () => this.closeGifCreator());
+        modal.addEventListener('click', (event) => { if (event.target === modal) this.closeGifCreator(); });
+        modal.querySelector('#gif-source-input').addEventListener('change', (event) => {
+            this.gifCreatorFile = event.target.files?.[0] || null;
+            this.gifCreatorBlob = null;
+            modal.querySelector('#btn-save-gif').disabled = true;
+            modal.querySelector('#gif-creator-status').textContent = this.gifCreatorFile ? 'Image sélectionnée. Crée maintenant ton animation.' : '';
+        });
+        modal.querySelector('#btn-generate-gif').addEventListener('click', () => this.generatePersonalGif());
+        modal.querySelector('#btn-save-gif').addEventListener('click', () => this.savePersonalGif());
+        document.getElementById('btn-create-personal-gif')?.addEventListener('click', () => this.openGifCreator());
+    },
+
+    openGifCreator() {
+        this.ensureGifCreator();
+        document.getElementById('modal-gif-creator')?.classList.remove('hidden');
+    },
+
+    closeGifCreator() {
+        document.getElementById('modal-gif-creator')?.classList.add('hidden');
+        if (this.gifCreatorPreviewUrl) URL.revokeObjectURL(this.gifCreatorPreviewUrl);
+        this.gifCreatorPreviewUrl = null;
+        this.gifCreatorBlob = null;
+        this.gifCreatorFile = null;
+    },
+
+    async generatePersonalGif() {
+        const modal = document.getElementById('modal-gif-creator');
+        const status = modal?.querySelector('#gif-creator-status');
+        const generateBtn = modal?.querySelector('#btn-generate-gif');
+        const saveBtn = modal?.querySelector('#btn-save-gif');
+        const file = this.gifCreatorFile;
+        if (!file) { if (status) status.textContent = 'Choisis d’abord une image.'; return; }
+        if (file.size > 8 * 1024 * 1024) { if (status) status.textContent = 'Image trop lourde : maximum 8 Mo.'; return; }
+        if (file.type === 'image/gif') {
+            this.gifCreatorBlob = file;
+        } else {
+            if (typeof GIF === 'undefined') { if (status) status.textContent = 'Le créateur GIF ne s’est pas chargé. Recharge la page et réessaie.'; return; }
+            generateBtn.disabled = true;
+            if (status) status.textContent = 'Création de l’animation…';
+            try {
+                const image = await new Promise((resolve, reject) => {
+                    const img = new Image();
+                    const url = URL.createObjectURL(file);
+                    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+                    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
+                    img.src = url;
+                });
+                const maxSide = 360;
+                const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+                const width = Math.max(1, Math.round(image.naturalWidth * scale));
+                const height = Math.max(1, Math.round(image.naturalHeight * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = width; canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                const encoder = new GIF({ workers: 2, quality: 12, width, height, workerScript: 'https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js' });
+                for (let frame = 0; frame < 16; frame++) {
+                    const phase = frame / 15;
+                    const zoom = 1 + (phase < 0.5 ? phase : 1 - phase) * 0.12;
+                    ctx.clearRect(0, 0, width, height);
+                    ctx.save();
+                    ctx.translate(width / 2, height / 2);
+                    ctx.scale(zoom, zoom);
+                    ctx.drawImage(image, -width / 2, -height / 2, width, height);
+                    ctx.restore();
+                    encoder.addFrame(canvas, { copy: true, delay: 90 });
+                }
+                this.gifCreatorBlob = await new Promise((resolve, reject) => {
+                    encoder.on('finished', resolve);
+                    encoder.on('abort', () => reject(new Error('Création annulée')));
+                    encoder.render();
+                });
+            } catch (error) {
+                console.error('Création GIF :', error);
+                if (status) status.textContent = 'Impossible de créer le GIF : ' + (error.message || 'erreur inconnue');
+                generateBtn.disabled = false;
+                return;
+            }
+            generateBtn.disabled = false;
+        }
+        if (this.gifCreatorPreviewUrl) URL.revokeObjectURL(this.gifCreatorPreviewUrl);
+        this.gifCreatorPreviewUrl = URL.createObjectURL(this.gifCreatorBlob);
+        const preview = modal.querySelector('#gif-creator-preview');
+        preview.src = this.gifCreatorPreviewUrl;
+        preview.classList.remove('hidden');
+        modal.querySelector('#gif-creator-hint').classList.add('hidden');
+        saveBtn.disabled = false;
+        if (status) status.textContent = 'GIF prêt ! Tu peux maintenant l’enregistrer dans ta bibliothèque.';
+    },
+
+    async loadUserGifs() {
+        const { data, error } = await supabaseClient.from('user_gifs').select('*').eq('owner_id', this.currentUserId).order('created_at', { ascending: false });
+        if (error) { console.warn('Bibliothèque GIF personnelle indisponible :', error.message); return; }
+        this.userGifs = data || [];
+        this.renderGifList();
+    },
+
+    async savePersonalGif() {
+        const modal = document.getElementById('modal-gif-creator');
+        if (!this.gifCreatorBlob || !this.currentUserId) return;
+        const button = modal.querySelector('#btn-save-gif');
+        const status = modal.querySelector('#gif-creator-status');
+        const title = modal.querySelector('#gif-title-input').value.trim() || 'Mon GIF';
+        button.disabled = true;
+        status.textContent = 'Enregistrement…';
+        try {
+            const path = `${this.currentUserId}/gif_${Date.now()}.gif`;
+            const { error: uploadError } = await supabaseClient.storage.from('chat-media').upload(path, this.gifCreatorBlob, { contentType: 'image/gif', upsert: false });
+            if (uploadError) throw uploadError;
+            const { data: pub } = supabaseClient.storage.from('chat-media').getPublicUrl(path);
+            const { data, error } = await supabaseClient.from('user_gifs').insert({ owner_id: this.currentUserId, label: title, media_url: pub.publicUrl, storage_path: path }).select().single();
+            if (error) throw error;
+            this.userGifs.unshift(data);
+            this.renderGifList();
+            status.textContent = 'GIF enregistré dans Mes GIF.';
+            setTimeout(() => this.closeGifCreator(), 500);
+        } catch (error) {
+            console.error('Enregistrement GIF personnel :', error);
+            status.textContent = 'Enregistrement impossible : ' + (error.message || 'vérifie la configuration SQL et le stockage.');
+            button.disabled = false;
+        }
     },
 
     setGifSearchStatus(message, isError = false) {
@@ -893,6 +1048,7 @@ const MediaModule = {
         const input = document.getElementById('gif-search-input');
         const isSearching = Boolean(input?.value.trim());
         const filters = document.getElementById('gif-library-filters');
+        const mine = this.userGifs.map(gif => ({ url: gif.media_url, title: gif.label || 'Mon GIF', ownGifId: gif.id }));
         if (filters) filters.classList.toggle('hidden', isSearching);
 
         const seenUrls = new Set();
@@ -908,14 +1064,16 @@ const MediaModule = {
             source = this.gifSearchResults;
         } else if (this.gifLibraryFilter === 'popular') {
             source = this.starterGifs;
+        } else if (this.gifLibraryFilter === 'mine') {
+            source = mine;
         } else if (this.gifLibraryFilter === 'favorites') {
             source = favorites;
         } else {
-            source = [...favorites, ...this.starterGifs];
+            source = [...mine, ...favorites, ...this.starterGifs];
         }
 
         source.forEach(gif => {
-            if (!gif.url || seenUrls.has(gif.url) || !/^https:\/\/media[0-9]*\.giphy\.com\//i.test(gif.url)) return;
+            if (!gif.url || seenUrls.has(gif.url) || (!/^https:\/\/media[0-9]*\.giphy\.com\//i.test(gif.url) && !gif.ownGifId)) return;
             seenUrls.add(gif.url);
             combined.push(gif);
         });
@@ -953,6 +1111,13 @@ const MediaModule = {
             });
             tile.appendChild(btn);
 
+            if (gif.ownGifId) {
+                const removeOwnBtn = document.createElement('button');
+                removeOwnBtn.type = 'button'; removeOwnBtn.className = 'media-favorite-remove'; removeOwnBtn.textContent = '×';
+                removeOwnBtn.title = 'Supprimer mon GIF'; removeOwnBtn.setAttribute('aria-label', 'Supprimer mon GIF');
+                removeOwnBtn.addEventListener('click', async (event) => { event.stopPropagation(); await this.deleteOwnGif(gif.ownGifId); });
+                tile.appendChild(removeOwnBtn);
+            }
             if (gif.favoriteId) {
                 const removeBtn = document.createElement('button');
                 removeBtn.type = 'button';
@@ -969,6 +1134,19 @@ const MediaModule = {
 
             list.appendChild(tile);
         });
+    },
+
+    async deleteOwnGif(gifId) {
+        const gif = this.userGifs.find(item => item.id === gifId);
+        if (!gif || !confirm('Supprimer ce GIF personnel ?')) return;
+        const { error } = await supabaseClient.from('user_gifs').delete().eq('id', gifId).eq('owner_id', this.currentUserId);
+        if (error) { alert('Impossible de supprimer ce GIF.'); return; }
+        this.userGifs = this.userGifs.filter(item => item.id !== gifId);
+        if (gif.storage_path) {
+            const { error: storageError } = await supabaseClient.storage.from('chat-media').remove([gif.storage_path]);
+            if (storageError) console.warn('Nettoyage du GIF :', storageError);
+        }
+        this.renderGifList();
     },
 
 };
