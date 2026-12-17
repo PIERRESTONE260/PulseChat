@@ -223,6 +223,42 @@ const AppController = {
             });
         }
 
+        // Ouvrir la bonne discussion depuis une notification navigateur ou Push.
+        const openConversationFromNotification = async (conversationId) => {
+            if (!conversationId) return;
+            try {
+                if (typeof ConversationsModule?.loadConversations === 'function') {
+                    await ConversationsModule.loadConversations();
+                }
+                const conversation = ConversationsModule?.conversations?.find((item) => item.id === conversationId);
+                if (!conversation) {
+                    console.warn('Discussion de la notification introuvable ou inaccessible.');
+                    return;
+                }
+                await this.openConversation(
+                    conversationId,
+                    conversation.is_group
+                        ? { ...conversation, full_name: conversation.title || 'Groupe' }
+                        : conversation.peer
+                );
+            } catch (err) {
+                console.error('Ouverture depuis notification impossible :', err);
+            }
+        };
+
+        document.addEventListener('pulsechat:open-conversation', (event) => {
+            openConversationFromNotification(event.detail?.conversationId);
+        });
+
+        if ('serviceWorker' in navigator && !navigator.serviceWorker.__pulsechatMessageBound) {
+            navigator.serviceWorker.__pulsechatMessageBound = true;
+            navigator.serviceWorker.addEventListener('message', (event) => {
+                if (event.data?.type === 'PULSECHAT_OPEN_CONVERSATION') {
+                    openConversationFromNotification(event.data.conversationId);
+                }
+            });
+        }
+
         // Déconnexion propre (la redirection est gérée par onAuthStateChange)
         document.getElementById('btn-logout')?.addEventListener('click', async () => {
             if (typeof PresenceModule !== 'undefined' && typeof PresenceModule.cleanup === 'function') {
