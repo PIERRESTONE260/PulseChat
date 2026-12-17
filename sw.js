@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v2.8-settings-avatar-fix-cache';
+const CACHE_NAME = 'pulsechat-v2.9-notification-tones-cache';
 const STATIC_ASSETS = [
   './',
   './index.html',
