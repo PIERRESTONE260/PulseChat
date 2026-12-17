@@ -544,8 +544,10 @@ const AppController = {
         if (peerNameEl) peerNameEl.textContent = peerProfile?.full_name || 'Contact';
         const statusDot = document.getElementById('peer-status-dot');
         const infoButton = document.getElementById('btn-peer-info');
+        const groupSettingsButton = document.getElementById('btn-group-settings');
         if (statusDot) statusDot.classList.toggle('hidden', isGroup);
         if (infoButton) infoButton.classList.toggle('hidden', isGroup);
+        if (groupSettingsButton) groupSettingsButton.classList.toggle('hidden', !isGroup);
         const statusText = document.getElementById('peer-status-text');
         if (isGroup) {
             document.getElementById('peer-avatar')?.classList.add('hidden');
