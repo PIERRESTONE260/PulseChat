@@ -643,13 +643,20 @@
         <div class="modal-card group-settings-card">
             <div class="modal-header"><div><h3 id="group-settings-title">Paramètres du groupe</h3><small>Gérez les permissions et les règles.</small></div><button type="button" class="modal-close" id="group-settings-close">&times;</button></div>
             <div class="modal-body stacked-form">
+                <div class="group-settings-section group-avatar-section">
+                    <strong>Photo du groupe</strong>
+                    <div class="group-avatar-editor"><img id="group-avatar-preview" class="hidden" alt="Photo actuelle du groupe"><label for="group-avatar-file" class="btn-secondary-sm">Choisir une photo</label><input id="group-avatar-file" type="file" accept="image/*" class="hidden"></div>
+                    <small>Le createur du groupe peut modifier cette photo.</small>
+                </div>
                 <div class="group-settings-section">
                     <strong>Autorisations</strong>
                     <label class="group-setting-toggle"><input type="checkbox" id="group-can-send" checked><span><b>Tout le monde peut écrire</b><small>Désactivez pour réserver l'envoi aux administrateurs.</small></span></label>
                     <label class="group-setting-toggle"><input type="checkbox" id="group-members-can-add"><span><b>Les membres peuvent ajouter des personnes</b><small>Sinon, seuls les administrateurs peuvent inviter.</small></span></label>
                     <label class="group-setting-toggle"><input type="checkbox" id="group-approval"><span><b>Approbation des nouveaux membres</b><small>Les demandes devront être validées par un administrateur.</small></span></label>
+                    <label class="group-setting-toggle group-lock-toggle"><input type="checkbox" id="group-discussions-locked"><span><b>Bloquer les discussions</b><small>Les membres ne pourront plus envoyer de messages. Le createur et les administrateurs gardent la parole.</small></span></label>
                 </div>
                 <label><span>Règles du groupe</span><textarea id="group-rules" rows="5" maxlength="3000" placeholder="Écrivez les règles que les membres doivent respecter…"></textarea></label>
+                <div id="group-owner-tools" class="group-settings-section hidden"><strong>Actions du createur</strong><small>Seul le createur peut nommer ou retirer les administrateurs et supprimer le groupe.</small><button type="button" id="btn-delete-group" class="btn-danger">Supprimer le groupe pour tous les membres</button></div>
                 <div class="group-settings-section"><strong>Gestion et modération des membres</strong><small>Un carton jaune enregistre un avertissement. Un carton rouge bloque l'envoi des messages de ce membre dans ce groupe.</small><div id="group-moderation-members" class="group-moderation-members"></div></div>
                 <button type="button" id="btn-save-group-settings" class="btn-primary">Enregistrer les paramètres</button>
             </div>
