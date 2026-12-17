@@ -92,6 +92,9 @@
                 <button type="button" class="tab-btn" data-tab="directory" role="tab">
                     Contacts
                 </button>
+                <button type="button" class="tab-btn" data-tab="groups" role="tab">
+                    Groupes
+                </button>
                 <button type="button" class="tab-btn" id="tab-btn-statuses" data-tab="statuses" role="tab">
                     Statuts
                 </button>
@@ -99,7 +102,6 @@
 
             <!-- Vue 1 : Liste des conversations -->
             <div id="conversations-view" class="sidebar-panel">
-                <div class="group-create-toolbar"><button type="button" id="btn-create-group" class="btn-primary-sm">＋ Nouveau groupe</button></div>
                 <div id="conversations-loading" class="panel-state hidden">Chargement…</div>
                 <div id="conversations-empty" class="panel-state hidden">
                     <p>Aucune discussion pour le moment.</p>
@@ -108,7 +110,17 @@
                 <ul id="conversations-list" class="item-list"></ul>
             </div>
 
-            <!-- Vue 2 : Annuaire / Recherche d'utilisateurs -->
+            <!-- Vue 2 : Groupes -->
+            <div id="groups-view" class="sidebar-panel hidden">
+                <div class="group-create-toolbar">
+                    <div class="group-create-copy"><strong>Vos groupes</strong><small>Échangez avec plusieurs amis au même endroit.</small></div>
+                    <button type="button" id="btn-create-group" class="btn-primary-sm">＋ Créer</button>
+                </div>
+                <div id="groups-empty" class="panel-state hidden"><p>Aucun groupe pour le moment.</p><small>Créez un groupe et ajoutez vos amis pour commencer.</small></div>
+                <ul id="groups-list" class="item-list"></ul>
+            </div>
+
+            <!-- Vue 3 : Annuaire / Recherche d'utilisateurs -->
             <div id="users-view" class="sidebar-panel hidden">
                 <div class="search-box">
                     <input type="search" id="user-search-input" placeholder="Rechercher par nom, @pseudo ou téléphone…" autocomplete="off">

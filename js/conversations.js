@@ -96,6 +96,7 @@ const ConversationsModule = {
             loadingEl.classList.add('hidden');
             emptyEl.classList.toggle('hidden', this.conversations.length > 0);
             this.renderConversationsList();
+            this.renderGroupList();
         } catch (err) {
             console.error('Erreur chargement conversations :', err);
             loadingEl.classList.add('hidden');
@@ -140,6 +141,28 @@ const ConversationsModule = {
         });
     },
 
+    renderGroupList() {
+        const listEl = document.getElementById('groups-list');
+        const emptyEl = document.getElementById('groups-empty');
+        if (!listEl || !emptyEl) return;
+        const groups = this.conversations.filter((conv) => !!conv.is_group);
+        listEl.innerHTML = '';
+        emptyEl.classList.toggle('hidden', groups.length > 0);
+        groups.forEach((conv) => {
+            const displayName = conv.title || 'Groupe';
+            const li = document.createElement('li');
+            li.className = 'list-item' + (conv.id === this.activeConversationId ? ' active' : '');
+            li.dataset.conversationId = conv.id;
+            const preview = conv.last_message_preview || 'Groupe créé';
+            const timeLabel = AppUtils.formatConversationTime(conv.last_message_at);
+            li.innerHTML = '<div class="avatar-wrapper"><div class="avatar-initials avatar-md">👥</div></div>' +
+                '<div class="item-content"><div class="item-top-row"><span class="item-title">' + UsersModule.escapeHtml(displayName) + '</span><span class="item-time">' + timeLabel + '</span></div>' +
+                '<div class="item-bottom-row"><span class="item-subtitle">' + (conv.members.length + 1) + ' membres · ' + UsersModule.escapeHtml(preview) + '</span>' +
+                (conv.unreadCount > 0 ? '<span class="unread-badge">' + conv.unreadCount + '</span>' : '') + '</div></div>';
+            li.addEventListener('click', () => AppController.openConversation(conv.id, { id: conv.id, is_group: true, full_name: displayName, members: conv.members }));
+            listEl.appendChild(li);
+        });
+    },
     setActiveConversation(conversationId) {
         this.activeConversationId = conversationId;
         const target = this.conversations.find((c) => c.id === conversationId);
@@ -147,6 +170,7 @@ const ConversationsModule = {
             target.unreadCount = 0;
         }
         this.renderConversationsList();
+        this.renderGroupList();
     },
 
     subscribeToConversationUpdates() {
