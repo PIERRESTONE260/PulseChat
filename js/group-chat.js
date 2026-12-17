@@ -163,6 +163,10 @@ const GroupChatModule = {
    const {error}=await supabaseClient.from('conversations').update({group_avatar_url:data.publicUrl}).eq('id',this.activeGroup.id);
    if(error)throw error;
    this.activeGroup.group_avatar_url=data.publicUrl;
+   if(AppController.activePeer?.is_group && AppController.activePeer.id===this.activeGroup.id){
+    AppController.activePeer.group_avatar_url=data.publicUrl;
+    AppUtils.renderAvatar(document.getElementById('peer-avatar'),document.getElementById('peer-initials'),data.publicUrl,this.activeGroup.title||'Groupe');
+   }
    const preview=document.getElementById('group-avatar-preview');preview.src=data.publicUrl;preview.classList.remove('hidden');
    await ConversationsModule.loadConversations();
    alert('Photo du groupe mise a jour.');
