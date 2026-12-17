@@ -242,6 +242,7 @@
                             </svg>
                         </button>
 
+                        <button type="button" id="btn-group-settings" class="icon-btn hidden" title="Paramètres du groupe" aria-label="Paramètres du groupe">⚙</button>
                         <button type="button" id="btn-peer-info" class="icon-btn" title="Infos du contact">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <circle cx="12" cy="12" r="10"></circle>
@@ -630,13 +631,29 @@
             <div class="modal-body stacked-form">
                 <label><span>Nom du groupe</span><input id="group-title-input" type="text" maxlength="60" placeholder="Ex. Amis, Famille…" required></label>
                 <label><span>Ajouter des amis</span><input id="group-member-search" type="search" placeholder="Rechercher un nom ou @pseudo…" autocomplete="off"></label>
-                <small id="group-selected-count">0 membre sélectionné</small>
+                <small id="group-selected-count">0 contact sélectionné</small>
+                <div id="group-selected-preview" class="group-selected-preview"></div>
                 <ul id="group-member-results" class="item-list group-member-results"></ul>
                 <button type="button" id="btn-confirm-create-group" class="btn-primary" disabled>Créer le groupe</button>
             </div>
         </div>
     </div>
 
+    <div id="group-settings-modal" class="modal-backdrop hidden">
+        <div class="modal-card group-settings-card">
+            <div class="modal-header"><div><h3 id="group-settings-title">Paramètres du groupe</h3><small>Gérez les permissions et les règles.</small></div><button type="button" class="modal-close" id="group-settings-close">&times;</button></div>
+            <div class="modal-body stacked-form">
+                <div class="group-settings-section">
+                    <strong>Autorisations</strong>
+                    <label class="group-setting-toggle"><input type="checkbox" id="group-can-send" checked><span><b>Tout le monde peut écrire</b><small>Désactivez pour réserver l'envoi aux administrateurs.</small></span></label>
+                    <label class="group-setting-toggle"><input type="checkbox" id="group-members-can-add"><span><b>Les membres peuvent ajouter des personnes</b><small>Sinon, seuls les administrateurs peuvent inviter.</small></span></label>
+                    <label class="group-setting-toggle"><input type="checkbox" id="group-approval"><span><b>Approbation des nouveaux membres</b><small>Les demandes devront être validées par un administrateur.</small></span></label>
+                </div>
+                <label><span>Règles du groupe</span><textarea id="group-rules" rows="5" maxlength="3000" placeholder="Écrivez les règles que les membres doivent respecter…"></textarea></label>
+                <button type="button" id="btn-save-group-settings" class="btn-primary">Enregistrer les paramètres</button>
+            </div>
+        </div>
+    </div>
     <!-- SCRIPTS SUPABASE & MODULES APPLICATIFS V2.3 -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="js/supabase-config.js"></script>
