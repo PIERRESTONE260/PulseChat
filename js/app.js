@@ -30,98 +30,50 @@ const AppController = {
                 }
             });
 
-            // Exécution isolée : si un sous-module échoue, l'application reste ouverte
+            // Afficher l'interface dès que la session locale est validée.
+            document.getElementById('global-loader')?.classList.add('hidden');
+            document.getElementById('app-shell')?.classList.remove('hidden');
+
+            // Brancher immédiatement les interactions, sans attendre les données réseau.
+            this.bindViewportKeyboard();
+            this.bindUIEvents();
+
+            // Mise à jour PWA non bloquante.
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('./sw.js').then((reg) => reg.update())
+                    .catch((err) => console.warn('Service Worker non enregistré :', err));
+            }
+
             const safeRun = async (label, fn) => {
-                try {
-                    return await fn();
-                } catch (moduleErr) {
+                try { return await fn(); }
+                catch (moduleErr) {
                     console.warn(`[${label}] ignoré pour ne pas bloquer l'app :`, moduleErr);
                     return null;
                 }
             };
 
-            // 3. Initialiser tous les modules disponibles
-            const loadedProfile = await safeRun('ProfileModule', async () => {
+            // Les modules indépendants démarrent en parallèle.
+            const profilePromise = safeRun('ProfileModule', async () => {
                 if (typeof ProfileModule !== 'undefined' && typeof ProfileModule.loadCurrentProfile === 'function') {
                     return await ProfileModule.loadCurrentProfile(this.currentUser);
                 }
                 return null;
             });
 
-            const activeProfile =
-                loadedProfile ||
-                (typeof ProfileModule !== 'undefined' ? ProfileModule.currentProfile : null) ||
-                this.currentUser;
+            const tasks = [
+                safeRun('PresenceModule', () => PresenceModule?.init?.(this.currentUser.id)),
+                safeRun('UsersModule', () => UsersModule?.init?.(this.currentUser.id)),
+                safeRun('ConversationsModule', () => ConversationsModule?.init?.(this.currentUser.id)),
+                safeRun('MessagesModule', () => MessagesModule?.init?.(this.currentUser.id)),
+                safeRun('MediaModule', () => MediaModule?.init?.(this.currentUser.id))
+            ];
 
-            await safeRun('PresenceModule', async () => {
-                if (typeof PresenceModule !== 'undefined' && typeof PresenceModule.init === 'function') {
-                    await PresenceModule.init(this.currentUser.id);
-                }
-            });
-
-            await safeRun('UsersModule', async () => {
-                if (typeof UsersModule !== 'undefined' && typeof UsersModule.init === 'function') {
-                    UsersModule.init(this.currentUser.id);
-                }
-            });
-
-            await safeRun('ConversationsModule', async () => {
-                if (typeof ConversationsModule !== 'undefined' && typeof ConversationsModule.init === 'function') {
-                    await ConversationsModule.init(this.currentUser.id);
-                }
-            });
-
-            await safeRun('MessagesModule', async () => {
-                if (typeof MessagesModule !== 'undefined' && typeof MessagesModule.init === 'function') {
-                    MessagesModule.init(this.currentUser.id);
-                }
-            });
-
-            await safeRun('MediaModule', async () => {
-                if (typeof MediaModule !== 'undefined' && typeof MediaModule.init === 'function') {
-                    await MediaModule.init(this.currentUser.id);
-                }
-            });
-
-            await safeRun('StatusesPageModule', async () => {
-                if (typeof StatusesPageModule !== 'undefined' && typeof StatusesPageModule.init === 'function') {
-                    await StatusesPageModule.init(this.currentUser.id, activeProfile);
-                }
-            });
-
-            await safeRun('WhatsAppPro', async () => {
-                if (typeof WhatsAppPro !== 'undefined' && typeof WhatsAppPro.init === 'function') {
-                    await WhatsAppPro.init(activeProfile);
-                }
-            });
-
-            // 4. Verrouiller le viewport mobile (clavier) & brancher les événements UI
-            await safeRun('ViewportAndUI', async () => {
-                this.bindViewportKeyboard();
-                this.bindUIEvents();
-            });
-
-            // 5. Enregistrer et mettre à jour le Service Worker v2.3 (PWA)
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('./sw.js').then((reg) => {
-                    if (reg && typeof reg.update === 'function') {
-                        reg.update();
-                    }
-                }).catch((err) => {
-                    console.warn('Service Worker non enregistré :', err);
-                });
-
-                navigator.serviceWorker.addEventListener('controllerchange', () => {
-                    if (!window.__pulsechatSwReloaded) {
-                        window.__pulsechatSwReloaded = true;
-                        window.location.reload();
-                    }
-                });
-            }
-
-            // 6. Afficher l'application
-            document.getElementById('global-loader')?.classList.add('hidden');
-            document.getElementById('app-shell')?.classList.remove('hidden');
+            const activeProfile = await profilePromise || ProfileModule?.currentProfile || this.currentUser;
+            tasks.push(
+                safeRun('StatusesPageModule', () => StatusesPageModule?.init?.(this.currentUser.id, activeProfile)),
+                safeRun('WhatsAppPro', () => WhatsAppPro?.init?.(activeProfile))
+            );
+            await Promise.allSettled(tasks);
         } catch (err) {
             console.error('Erreur initialisation :', err);
             document.getElementById('global-loader')?.classList.add('hidden');

@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v2.6-cache';
+const CACHE_NAME = 'pulsechat-v2.7-fast-start-cache';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -61,30 +61,26 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-
   const url = new URL(event.request.url);
+  if (url.hostname.includes('supabase.co') || url.origin !== self.location.origin) return;
 
-  // Ne jamais mettre en cache les requêtes vers l'API Supabase ou le Storage
-  if (url.hostname.includes('supabase.co')) return;
+  // Réponse du cache immédiatement, avec actualisation réseau en arrière-plan.
+  event.respondWith((async () => {
+    const cached = await caches.match(event.request, { ignoreSearch: true });
+    const refresh = fetch(event.request).then((response) => {
+      if (response && response.status === 200) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+      }
+      return response;
+    }).catch(() => null);
 
-  // Uniquement les fichiers de l'application (même origine)
-  if (url.origin !== self.location.origin) return;
-
-  event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const copy = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return networkResponse;
-      })
-      .catch(() =>
-        caches.match(event.request, { ignoreSearch: true }).then((cachedResponse) => {
-          return cachedResponse || caches.match('./index.html');
-        })
-      )
-  );
+    if (cached) {
+      event.waitUntil(refresh.then(() => undefined));
+      return cached;
+    }
+    return (await refresh) || caches.match('./index.html');
+  })());
 });
 
 self.addEventListener('push', (event) => {
