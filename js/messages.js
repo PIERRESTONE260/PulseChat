@@ -486,6 +486,46 @@ const MessagesModule = {
                 timeDisplay.textContent = 'Lecture impossible';
             }
         });
+        const waveformWrap = player.querySelector('.audio-waveform-wrap');
+        const seekFromPointer = (event) => {
+            const duration = getDuration();
+            if (!duration || !waveformWrap) return;
+            const rect = waveformWrap.getBoundingClientRect();
+            if (!rect.width) return;
+            const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+            const targetTime = ratio * duration;
+            slider.value = String(ratio * 100);
+            audio.currentTime = targetTime;
+            updateProgress(targetTime);
+        };
+
+        // Touch/pointer seeking on the visible waveform itself (reliable on Android).
+        if (waveformWrap) {
+            waveformWrap.addEventListener('pointerdown', (event) => {
+                if (event.pointerType === 'mouse' && event.button !== 0) return;
+                if (slider.disabled) return;
+                event.preventDefault();
+                waveformWrap.setPointerCapture?.(event.pointerId);
+                player.classList.add('is-seeking');
+                seekFromPointer(event);
+            });
+            waveformWrap.addEventListener('pointermove', (event) => {
+                if (!waveformWrap.hasPointerCapture?.(event.pointerId)) return;
+                event.preventDefault();
+                seekFromPointer(event);
+            });
+            const finishSeek = (event) => {
+                if (waveformWrap.hasPointerCapture?.(event.pointerId)) {
+                    waveformWrap.releasePointerCapture(event.pointerId);
+                }
+                player.classList.remove('is-seeking');
+            };
+            waveformWrap.addEventListener('pointerup', finishSeek);
+            waveformWrap.addEventListener('pointercancel', finishSeek);
+            waveformWrap.addEventListener('lostpointercapture', () => player.classList.remove('is-seeking'));
+        }
+
+        // Keep keyboard and assistive-technology access through the range control.
         slider.addEventListener('input', () => {
             const duration = getDuration();
             if (!duration) return;
