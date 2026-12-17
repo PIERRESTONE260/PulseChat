@@ -8,6 +8,9 @@ const GroupChatModule = {
   document.getElementById('btn-group-settings')?.addEventListener('click',()=>this.openSettings());
   document.getElementById('btn-save-group-settings')?.addEventListener('click',()=>this.saveSettings());
   document.getElementById('group-settings-close')?.addEventListener('click',()=>this.closeSettings());
+  document.getElementById('group-avatar-file')?.addEventListener('change',e=>{if(e.target.files?.[0])this.uploadGroupAvatar(e.target.files[0])});
+  document.getElementById('btn-delete-group')?.addEventListener('click',()=>this.deleteGroup());
+
  },
  avatar(user){
   const box=document.createElement('span');box.className='group-picker-avatar';
@@ -84,7 +87,14 @@ const GroupChatModule = {
   document.getElementById('group-can-send').checked=group.group_settings?.can_send_messages!==false;
   document.getElementById('group-members-can-add').checked=group.group_settings?.members_can_add===true;
   document.getElementById('group-approval').checked=group.group_settings?.require_admin_approval===true;
-  document.getElementById('group-rules').value=group.group_rules||'';document.getElementById('group-settings-modal').classList.remove('hidden');
+  document.getElementById('group-rules').value=group.group_rules||'';
+  document.getElementById('group-discussions-locked').checked=group.group_settings?.discussions_locked===true;
+  const creator=group.created_by===AppController.currentUser.id;
+  document.getElementById('group-owner-tools')?.classList.toggle('hidden',!creator);
+  document.getElementById('group-avatar-preview').src=group.group_avatar_url||'';
+  document.getElementById('group-avatar-preview').classList.toggle('hidden',!group.group_avatar_url);
+  document.getElementById('btn-delete-group').disabled=!creator;
+  document.getElementById('group-settings-modal').classList.remove('hidden');
  },
  renderModerationMembers(group){
   const host=document.getElementById('group-moderation-members');if(!host)return;host.innerHTML='';
@@ -96,6 +106,11 @@ const GroupChatModule = {
    const strong=document.createElement('strong');strong.textContent=member.full_name||member.username||'Membre';
    const role=document.createElement('small');role.textContent=member.role==='admin'?'Administrateur':'Membre';name.append(strong,role);row.append(name);
    const actions=document.createElement('div');actions.className='group-moderation-actions';
+   if(this.activeGroup.created_by===AppController.currentUser.id && member.role!=='admin'){
+    const promote=document.createElement('button');promote.type='button';promote.className='btn-secondary-sm';promote.textContent='Nommer admin';promote.title='Nommer administrateur';promote.onclick=()=>this.setAdmin(member,true);actions.append(promote);
+   } else if(this.activeGroup.created_by===AppController.currentUser.id && member.role==='admin'){
+    const demote=document.createElement('button');demote.type='button';demote.className='btn-secondary-sm';demote.textContent='Retirer admin';demote.title='Retirer le role administrateur';demote.onclick=()=>this.setAdmin(member,false);actions.append(demote);
+   }
    const yellow=document.createElement('button');yellow.type='button';yellow.className='btn-secondary-sm';yellow.textContent='🟨';yellow.title='Donner un carton jaune';yellow.onclick=()=>this.issueCard(member,'yellow_card');
    const red=document.createElement('button');red.type='button';red.className='btn-secondary-sm';red.textContent='🟥';red.title='Donner un carton rouge et bloquer';red.onclick=()=>this.issueCard(member,'red_card');
    const remove=document.createElement('button');remove.type='button';remove.className='btn-secondary-sm';remove.textContent='Retirer';remove.title='Retirer du groupe';remove.onclick=()=>this.removeMember(member);
@@ -122,11 +137,60 @@ const GroupChatModule = {
    this.activeGroup.members=this.activeGroup.members.filter(m=>m.id!==member.id);this.renderModerationMembers(this.activeGroup);await ConversationsModule.loadConversations();
   }catch(err){console.error(err);alert('Retrait impossible : '+(err.message||'erreur Supabase'))}
  },
+
+ async setAdmin(member,makeAdmin){
+  if(!this.activeGroup||this.activeGroup.created_by!==AppController.currentUser.id)return;
+  const verb=makeAdmin?'nommer administrateur':'retirer le role administrateur';
+  if(!confirm('Voulez-vous '+verb+' à '+(member.full_name||member.username||'ce membre')+' ?'))return;
+  try{
+   const {error}=await supabaseClient.from('conversation_members').update({role:makeAdmin?'admin':'member'}).eq('conversation_id',this.activeGroup.id).eq('user_id',member.id);
+   if(error)throw error;
+   member.role=makeAdmin?'admin':'member';this.renderModerationMembers(this.activeGroup);
+   await ConversationsModule.loadConversations();
+   alert(makeAdmin?'Administrateur nommé.':'Role administrateur retiré.');
+  }catch(err){console.error(err);alert('Modification du role impossible : '+(err.message||'erreur Supabase'))}
+ },
+ async uploadGroupAvatar(file){
+  if(!this.activeGroup||this.activeGroup.created_by!==AppController.currentUser.id)return alert('Seul le createur peut changer la photo du groupe.');
+  if(!file.type.startsWith('image/'))return alert('Choisissez une image.');
+  if(file.size>5*1024*1024)return alert('Image trop lourde (maximum 5 Mo).');
+  const ext=(file.name.split('.').pop()||'jpg').toLowerCase();
+  const path=AppController.currentUser.id+'/groups/'+this.activeGroup.id+'/avatar_'+Date.now()+'.'+ext;
+  try{
+   const {error:uploadError}=await supabaseClient.storage.from('avatars').upload(path,file,{upsert:true,contentType:file.type});
+   if(uploadError)throw uploadError;
+   const {data}=supabaseClient.storage.from('avatars').getPublicUrl(path);
+   const {error}=await supabaseClient.from('conversations').update({group_avatar_url:data.publicUrl}).eq('id',this.activeGroup.id);
+   if(error)throw error;
+   this.activeGroup.group_avatar_url=data.publicUrl;
+   const preview=document.getElementById('group-avatar-preview');preview.src=data.publicUrl;preview.classList.remove('hidden');
+   await ConversationsModule.loadConversations();
+   alert('Photo du groupe mise a jour.');
+  }catch(err){console.error(err);alert('Impossible de changer la photo : '+(err.message||'erreur Supabase'))}
+ },
+ async deleteGroup(){
+  const group=this.activeGroup;if(!group||group.created_by!==AppController.currentUser.id)return;
+  if(!confirm('Supprimer definitivement l acces au groupe pour tous ses membres ? Une annonce de suppression sera visible par tous.'))return;
+  try{
+   const now=new Date().toISOString();
+   const {error}=await supabaseClient.from('conversations').update({
+    group_deleted_at:now,group_deleted_by:AppController.currentUser.id,
+    last_message_at:now,last_message_preview:'Ce groupe a ete supprime par son createur.'
+   }).eq('id',group.id).is('group_deleted_at',null);
+   if(error)throw error;
+   this.closeSettings();
+   await ConversationsModule.loadConversations();
+   document.getElementById('message-input').disabled=true;
+   document.getElementById('btn-send-message').disabled=true;
+   alert('Le groupe est marque comme supprime. Tous les membres verront cette information dans leurs discussions.');
+   AppController.closeMobileChat();
+  }catch(err){console.error(err);alert('Suppression impossible : '+(err.message||'erreur Supabase'))}
+ },
  closeSettings(){document.getElementById('group-settings-modal').classList.add('hidden');this.activeGroup=null},
  async saveSettings(){
   if(!this.activeGroup)return;const btn=document.getElementById('btn-save-group-settings');btn.disabled=true;
   try{
-   const settings={can_send_messages:document.getElementById('group-can-send').checked,members_can_add:document.getElementById('group-members-can-add').checked,require_admin_approval:document.getElementById('group-approval').checked};
+   const settings={can_send_messages:document.getElementById('group-can-send').checked,members_can_add:document.getElementById('group-members-can-add').checked,require_admin_approval:document.getElementById('group-approval').checked,discussions_locked:document.getElementById('group-discussions-locked').checked};
    const rules=document.getElementById('group-rules').value.trim();
    const {error}=await supabaseClient.from('conversations').update({group_settings:settings,group_rules:rules}).eq('id',this.activeGroup.id);if(error)throw error;
    this.activeGroup.group_settings=settings;this.activeGroup.group_rules=rules;this.closeSettings();alert('Paramètres du groupe enregistrés.');
