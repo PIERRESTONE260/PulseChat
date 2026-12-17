@@ -3478,3 +3478,72 @@ html, body {
         font-size: .65rem;
     }
 }
+
+
+/* Live microphone spectrum — compact recording waveform */
+.messenger-audio-bar .audio-waveform {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+    padding: 0 9px;
+    overflow: hidden;
+}
+
+.messenger-audio-bar .audio-recording-bars {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    height: 22px;
+    gap: 3px;
+    overflow: hidden;
+}
+
+.messenger-audio-bar .audio-recording-bars span {
+    display: block;
+    flex: 1 1 0;
+    min-width: 2px;
+    max-width: 4px;
+    height: var(--live-bar-height, 7%);
+    min-height: 2px;
+    border-radius: 999px;
+    background: var(--primary, #2563eb);
+    opacity: .5;
+    transform-origin: center;
+    transition: height 70ms linear, opacity 100ms ease;
+}
+
+.messenger-audio-bar .audio-recording-bars span.active {
+    opacity: 1;
+}
+
+.messenger-audio-bar .audio-timer {
+    flex: 0 0 auto;
+    min-width: 34px;
+    text-align: right;
+    color: var(--primary, #2563eb);
+}
+
+.messenger-audio-bar:not(.hidden) .audio-waveform.recording .audio-recording-bars span {
+    will-change: height;
+}
+
+.messenger-audio-bar .audio-waveform:not(.recording) .audio-recording-bars span {
+    opacity: .38;
+    transition: height 160ms ease, opacity 160ms ease;
+}
+
+@media (max-width: 480px) {
+    .messenger-audio-bar {
+        gap: 5px;
+        padding: 4px 6px;
+    }
+    .messenger-audio-bar .audio-waveform {
+        gap: 6px;
+        padding: 0 7px;
+    }
+    .messenger-audio-bar .audio-recording-bars {
+        gap: 2px;
+    }
+}
