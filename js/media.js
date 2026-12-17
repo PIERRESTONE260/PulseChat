@@ -945,7 +945,7 @@ const MediaModule = {
                 const canvas = document.createElement('canvas');
                 canvas.width = width; canvas.height = height;
                 const ctx = canvas.getContext('2d');
-                const encoder = new GIF({ workers: 2, quality: 12, width, height, workerScript: 'https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js' });
+                const encoder = new GIF({ workers: 2, quality: 12, width, height, workerScript: 'js/vendor/gif.worker.js' });
                 for (let frame = 0; frame < 16; frame++) {
                     const phase = frame / 15;
                     const zoom = 1 + (phase < 0.5 ? phase : 1 - phase) * 0.12;
