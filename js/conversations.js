@@ -65,17 +65,31 @@ const ConversationsModule = {
 
             if (peersError) throw peersError;
 
-            // 4. Compter les messages non lus par conversation
-            const { data: unreadMessages } = await supabaseClient
+            // 4. Compter les messages non lus selon le dernier passage de CHAQUE membre.
+            // Ne pas se fier uniquement à messages.is_read : ce champ historique est partagé
+            // entre tous les participants et peut donc effacer le badge d'un autre appareil.
+            const membershipByConversation = new Map(
+                (myMemberships || []).map((membership) => [
+                    membership.conversation_id,
+                    membership.last_read_at ? new Date(membership.last_read_at).getTime() : 0
+                ])
+            );
+
+            const { data: unreadMessages, error: unreadError } = await supabaseClient
                 .from('messages')
-                .select('conversation_id')
+                .select('conversation_id, sender_id, created_at')
                 .in('conversation_id', convIds)
-                .neq('sender_id', this.currentUserId)
-                .eq('is_read', false);
+                .neq('sender_id', this.currentUserId);
+
+            if (unreadError) throw unreadError;
 
             const unreadMap = {};
             (unreadMessages || []).forEach((msg) => {
-                unreadMap[msg.conversation_id] = (unreadMap[msg.conversation_id] || 0) + 1;
+                const lastReadAt = membershipByConversation.get(msg.conversation_id) || 0;
+                const createdAt = new Date(msg.created_at).getTime();
+                if (Number.isFinite(createdAt) && createdAt > lastReadAt) {
+                    unreadMap[msg.conversation_id] = (unreadMap[msg.conversation_id] || 0) + 1;
+                }
             });
 
             const membersByConvId = {};
@@ -172,7 +186,7 @@ const ConversationsModule = {
             li.innerHTML = '<div class="avatar-wrapper"><div class="avatar-initials avatar-md">👥</div>' + (conv.group_avatar_url ? '<img src="' + UsersModule.escapeHtml(conv.group_avatar_url) + '" alt="" class="avatar-img avatar-md" onerror="this.remove()">' : '') + '</div>' +
                 '<div class="item-content"><div class="item-top-row"><span class="item-title">' + UsersModule.escapeHtml(displayName) + '</span><span class="item-time">' + timeLabel + '</span></div>' +
                 '<div class="item-bottom-row"><span class="item-subtitle">' + (conv.members.length + 1) + ' membres · ' + UsersModule.escapeHtml(preview) + '</span>' +
-                (conv.unreadCount > 0 ? '<span class="unread-badge">' + conv.unreadCount + '</span>' : '') + '</div></div>';
+                (conv.unreadCount > 0 ? '<span class="unread-badge">' + (conv.unreadCount > 99 ? '99+' : conv.unreadCount) + '</span>' : '') + '</div></div>';
             if (conv.group_deleted_at) {
                 const removeBtn = document.createElement('button');
                 removeBtn.type = 'button';
