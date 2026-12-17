@@ -158,6 +158,15 @@ const AppController = {
         }
 
         shell.classList.remove('mobile-chat-open');
+        const composerInput = document.getElementById('message-input');
+        const composerSend = document.getElementById('btn-send-message');
+        const composerMic = document.getElementById('btn-record-audio');
+        const groupUnavailable = isGroup && !!peerProfile.group_deleted_at;
+        if (composerInput) { composerInput.disabled = groupUnavailable; composerInput.placeholder = groupUnavailable ? 'Ce groupe a été supprimé.' : 'Écrire un message…'; }
+        if (composerSend) composerSend.disabled = groupUnavailable;
+        if (composerMic) composerMic.disabled = groupUnavailable;
+        document.getElementById('message-form')?.classList.toggle('group-deleted-form', groupUnavailable);
+
         if (typeof ConversationsModule !== 'undefined' && typeof ConversationsModule.setActiveConversation === 'function') {
             ConversationsModule.setActiveConversation(null);
         }
@@ -550,10 +559,12 @@ const AppController = {
         if (groupSettingsButton) groupSettingsButton.classList.toggle('hidden', !isGroup);
         const statusText = document.getElementById('peer-status-text');
         if (isGroup) {
-            document.getElementById('peer-avatar')?.classList.add('hidden');
+            AppUtils.renderAvatar(document.getElementById('peer-avatar'), document.getElementById('peer-initials'), peerProfile.group_avatar_url, peerProfile.full_name || 'Groupe');
             const initials = document.getElementById('peer-initials');
-            if (initials) { initials.textContent = '👥'; initials.classList.remove('hidden'); }
-            if (statusText) statusText.textContent = ((peerProfile.members || []).length + 1) + ' membres';
+            if (!peerProfile.group_avatar_url && initials) { initials.textContent = '👥'; initials.classList.remove('hidden'); }
+            if (statusText) statusText.textContent = peerProfile.group_deleted_at
+                ? 'Groupe supprimé par son créateur'
+                : ((peerProfile.members || []).length + 1) + ' membres';
         } else {
             if (typeof AppUtils !== 'undefined' && typeof AppUtils.renderAvatar === 'function') {
                 AppUtils.renderAvatar(document.getElementById('peer-avatar'), document.getElementById('peer-initials'), peerProfile.avatar_url, peerProfile.full_name || 'Contact');
