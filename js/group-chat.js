@@ -189,7 +189,10 @@ const GroupChatModule = {
    this.closeSettings();
    await ConversationsModule.loadConversations();
    document.getElementById('message-input').disabled=true;
+   document.getElementById('message-input').placeholder='Ce groupe a été supprimé.';
    document.getElementById('btn-send-message').disabled=true;
+   document.getElementById('btn-record-audio').disabled=true;
+   document.getElementById('peer-status-text').textContent='Groupe supprimé par son créateur';
    alert('Le groupe a été supprimé. Tous les membres verront l’annonce dans leurs discussions.');
    AppController.closeMobileChat();
   }catch(err){console.error(err);alert('Suppression impossible : '+(err.message||'erreur Supabase'))}
