@@ -173,11 +173,19 @@ const GroupChatModule = {
   if(!confirm('Supprimer le groupe pour tous ses membres ? Une annonce de suppression restera visible dans leurs discussions.'))return;
   try{
    const now=new Date().toISOString();
+   const noticeText='Ce groupe a été supprimé par son créateur. Les discussions sont désormais fermées.';
+   const {data:notice,error:noticeError}=await supabaseClient.from('messages').insert({
+    conversation_id:group.id,sender_id:AppController.currentUser.id,content:noticeText,type:'text'
+   }).select('id').single();
+   if(noticeError)throw noticeError;
    const {error}=await supabaseClient.from('conversations').update({
     group_deleted_at:now,group_deleted_by:AppController.currentUser.id,
-    last_message_at:now,last_message_preview:'Ce groupe a ete supprime par son createur.'
+    last_message_at:now,last_message_preview:noticeText
    }).eq('id',group.id).is('group_deleted_at',null);
-   if(error)throw error;
+   if(error){
+    await supabaseClient.from('messages').delete().eq('id',notice.id).eq('sender_id',AppController.currentUser.id);
+    throw error;
+   }
    this.closeSettings();
    await ConversationsModule.loadConversations();
    document.getElementById('message-input').disabled=true;
