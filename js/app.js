@@ -543,21 +543,25 @@ const AppController = {
             window.history.pushState({ chatOpen: true, conversationId }, '');
         }
 
+        const isGroup = !!peerProfile?.is_group;
         const peerNameEl = document.getElementById('peer-fullname');
-        if (peerNameEl) {
-            peerNameEl.textContent = peerProfile.full_name || 'Contact';
+        if (peerNameEl) peerNameEl.textContent = peerProfile?.full_name || 'Contact';
+        const statusDot = document.getElementById('peer-status-dot');
+        const infoButton = document.getElementById('btn-peer-info');
+        if (statusDot) statusDot.classList.toggle('hidden', isGroup);
+        if (infoButton) infoButton.classList.toggle('hidden', isGroup);
+        const statusText = document.getElementById('peer-status-text');
+        if (isGroup) {
+            document.getElementById('peer-avatar')?.classList.add('hidden');
+            const initials = document.getElementById('peer-initials');
+            if (initials) { initials.textContent = '👥'; initials.classList.remove('hidden'); }
+            if (statusText) statusText.textContent = ((peerProfile.members || []).length + 1) + ' membres';
+        } else {
+            if (typeof AppUtils !== 'undefined' && typeof AppUtils.renderAvatar === 'function') {
+                AppUtils.renderAvatar(document.getElementById('peer-avatar'), document.getElementById('peer-initials'), peerProfile.avatar_url, peerProfile.full_name || 'Contact');
+            }
+            this.updateActivePeerHeaderStatus();
         }
-
-        if (typeof AppUtils !== 'undefined' && typeof AppUtils.renderAvatar === 'function') {
-            AppUtils.renderAvatar(
-                document.getElementById('peer-avatar'),
-                document.getElementById('peer-initials'),
-                peerProfile.avatar_url,
-                peerProfile.full_name || 'Contact'
-            );
-        }
-
-        this.updateActivePeerHeaderStatus();
 
         if (typeof ConversationsModule !== 'undefined' && typeof ConversationsModule.setActiveConversation === 'function') {
             ConversationsModule.setActiveConversation(conversationId);
@@ -573,7 +577,7 @@ const AppController = {
     },
 
     updateActivePeerHeaderStatus() {
-        if (!this.activePeer) return;
+        if (!this.activePeer || this.activePeer.is_group) return;
         const isOnline = typeof PresenceModule !== 'undefined' && typeof PresenceModule.isOnline === 'function'
             ? PresenceModule.isOnline(this.activePeer.id)
             : false;

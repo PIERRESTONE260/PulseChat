@@ -77,18 +77,21 @@ const ConversationsModule = {
                 unreadMap[msg.conversation_id] = (unreadMap[msg.conversation_id] || 0) + 1;
             });
 
-            const peerByConvId = {};
+            const membersByConvId = {};
             (allMembers || []).forEach((row) => {
-                peerByConvId[row.conversation_id] = row.profiles;
+                if (!membersByConvId[row.conversation_id]) membersByConvId[row.conversation_id] = [];
+                if (row.profiles) membersByConvId[row.conversation_id].push(row.profiles);
             });
 
-            this.conversations = (convData || [])
-                .map((conv) => ({
+            this.conversations = (convData || []).map((conv) => {
+                const members = membersByConvId[conv.id] || [];
+                return {
                     ...conv,
-                    peer: peerByConvId[conv.id] || null,
+                    members,
+                    peer: conv.is_group ? null : (members[0] || null),
                     unreadCount: unreadMap[conv.id] || 0
-                }))
-                .filter((c) => c.peer !== null);
+                };
+            }).filter((c) => c.is_group || c.peer !== null);
 
             loadingEl.classList.add('hidden');
             emptyEl.classList.toggle('hidden', this.conversations.length > 0);
@@ -112,46 +115,27 @@ const ConversationsModule = {
 
         this.conversations.forEach((conv) => {
             const peer = conv.peer;
-            const isOnline = PresenceModule.isOnline(peer.id);
+            const isGroup = !!conv.is_group;
+            const isOnline = !isGroup && peer ? PresenceModule.isOnline(peer.id) : false;
             const isActive = conv.id === this.activeConversationId;
-            const preview = conv.last_message_preview || 'Nouvelle conversation';
+            const preview = conv.last_message_preview || (isGroup ? 'Groupe créé' : 'Nouvelle conversation');
             const timeLabel = AppUtils.formatConversationTime(conv.last_message_at);
-
+            const displayName = isGroup ? (conv.title || 'Groupe') : (peer?.full_name || 'Contact');
             const li = document.createElement('li');
             li.className = `list-item ${isActive ? 'active' : ''}`;
             li.dataset.conversationId = conv.id;
-
             li.innerHTML = `
                 <div class="avatar-wrapper">
-                    <img src="${peer.avatar_url || ''}" alt="" class="avatar avatar-md ${peer.avatar_url ? '' : 'hidden'}">
-                    <div class="avatar-initials avatar-md ${peer.avatar_url ? 'hidden' : ''}">${AppUtils.getInitials(peer.full_name)}</div>
-                    <span class="status-dot ${isOnline ? 'status-online' : 'status-offline'}" data-presence-dot="${peer.id}"></span>
+                    <div class="avatar-initials avatar-md">${isGroup ? '👥' : AppUtils.getInitials(displayName)}</div>
+                    ${!isGroup && peer?.avatar_url ? `<img src="${UsersModule.escapeHtml(peer.avatar_url)}" alt="" class="avatar avatar-md">` : ''}
+                    ${!isGroup && peer ? `<span class="status-dot ${isOnline ? 'status-online' : 'status-offline'}" data-presence-dot="${peer.id}"></span>` : ''}
                 </div>
                 <div class="item-content">
-                    <div class="item-top-row">
-                        <span class="item-title">${UsersModule.escapeHtml(peer.full_name)}</span>
-                        <span class="item-time">${timeLabel}</span>
-                    </div>
-                    <div class="item-bottom-row">
-                        <span class="item-subtitle">${UsersModule.escapeHtml(preview)}</span>
-                        ${conv.unreadCount > 0 ? `<span class="unread-badge">${conv.unreadCount}</span>` : ''}
-                    </div>
+                    <div class="item-top-row"><span class="item-title">${UsersModule.escapeHtml(displayName)}</span><span class="item-time">${timeLabel}</span></div>
+                    <div class="item-bottom-row"><span class="item-subtitle">${UsersModule.escapeHtml(isGroup ? (conv.members.length + 1) + ' membres · ' + preview : preview)}</span>${conv.unreadCount > 0 ? `<span class="unread-badge">${conv.unreadCount}</span>` : ''}</div>
                 </div>
             `;
-
-            const img = li.querySelector('img');
-            const initials = li.querySelector('.avatar-initials');
-            if (img && peer.avatar_url) {
-                img.onerror = () => {
-                    img.classList.add('hidden');
-                    initials.classList.remove('hidden');
-                };
-            }
-
-            li.addEventListener('click', () => {
-                AppController.openConversation(conv.id, peer);
-            });
-
+            li.addEventListener('click', () => AppController.openConversation(conv.id, isGroup ? { id: conv.id, is_group: true, full_name: displayName, members: conv.members } : peer));
             listEl.appendChild(li);
         });
     },

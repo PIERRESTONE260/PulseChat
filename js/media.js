@@ -180,9 +180,9 @@ const MediaModule = {
     },
 
     openFilePreviewModal(file) {
-        const maxBytes = 50 * 1024 * 1024; // 50 Mo max (adapté aux vidéos et documents)
+        const maxBytes = 200 * 1024 * 1024; // Limite applicative cible : 200 Mo (selon configuration Supabase)
         if (file.size > maxBytes) {
-            alert('Le fichier dépasse la limite de 50 Mo.');
+            alert('Le fichier dépasse la limite de 200 Mo.');
             return;
         }
 
@@ -238,19 +238,25 @@ const MediaModule = {
             const folder = msgType === 'video' ? 'videos' : msgType === 'file' ? 'docs' : 'images';
             const path = `${this.currentUserId}/${folder}_${Date.now()}.${rawExt}`;
 
-            const uploadOptions = {
-                cacheControl: '3600',
-                upsert: false
-            };
-            if (file.type) {
-                uploadOptions.contentType = file.type;
-            }
-
-            const { error: upErr } = await supabaseClient.storage
-                .from('chat-media')
-                .upload(path, file, uploadOptions);
-
-            if (upErr) throw upErr;
+            const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+            if (sessionError || !sessionData?.session?.access_token) throw sessionError || new Error('Session expirée. Reconnectez-vous.');
+            if (!window.tus || !window.tus.Upload) throw new Error('Le module de transfert reprenable est indisponible.');
+            await new Promise((resolve, reject) => {
+                const upload = new window.tus.Upload(file, {
+                    endpoint: SUPABASE_URL + '/storage/v1/upload/resumable',
+                    retryDelays: [0, 1000, 3000, 5000, 10000],
+                    chunkSize: 6 * 1024 * 1024,
+                    headers: { authorization: 'Bearer ' + sessionData.session.access_token, apikey: SUPABASE_ANON_KEY, 'x-upsert': 'false' },
+                    metadata: { bucketName: 'chat-media', objectName: path, contentType: file.type || 'application/octet-stream', cacheControl: '3600' },
+                    onError: reject,
+                    onProgress: (sent, total) => { confirmBtn.textContent = 'Envoi ' + Math.round(sent / total * 100) + '%'; },
+                    onSuccess: resolve
+                });
+                upload.findPreviousUploads().then((previous) => {
+                    if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+                    upload.start();
+                }).catch(reject);
+            });
 
             const { data: pub } = supabaseClient.storage
                 .from('chat-media')
