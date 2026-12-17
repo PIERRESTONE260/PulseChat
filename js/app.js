@@ -307,7 +307,7 @@ const AppController = {
 
         // Ouverture profil du correspondant actif
         document.getElementById('btn-view-peer-profile')?.addEventListener('click', () => {
-            if (this.activePeer && !this.activePeer.is_group) ProfileModule?.openPeerProfileModal?.(this.activePeer);
+            if (this.activePeer) ProfileModule?.openPeerProfileModal?.(this.activePeer);
         });
         document.getElementById('btn-peer-info')?.addEventListener('click', () => {
             if (this.activePeer) ProfileModule?.openPeerProfileModal?.(this.activePeer);
@@ -424,21 +424,17 @@ const AppController = {
             btn.classList.toggle('active', btn.getAttribute('data-tab') === tabName);
         });
 
-        const convView = document.getElementById('conversations-view');
-        const usersView = document.getElementById('users-view');
-
-        if (!convView || !usersView) return;
-
-        if (tabName === 'conversations') {
-            convView.classList.remove('hidden');
-            usersView.classList.add('hidden');
-        } else {
-            convView.classList.add('hidden');
-            usersView.classList.remove('hidden');
-            if (typeof UsersModule !== 'undefined' && Array.isArray(UsersModule.cachedUsers) && UsersModule.cachedUsers.length === 0) {
-                const q = document.getElementById('user-search-input')?.value.trim() || '';
-                UsersModule.searchUsers(q);
-            }
+        const panels = {
+            conversations: document.getElementById('conversations-view'),
+            groups: document.getElementById('groups-view'),
+            directory: document.getElementById('users-view')
+        };
+        if (!panels.conversations || !panels.groups || !panels.directory) return;
+        Object.entries(panels).forEach(([name, panel]) => panel.classList.toggle('hidden', name !== tabName));
+        if (tabName === 'directory' && typeof UsersModule !== 'undefined' &&
+            Array.isArray(UsersModule.cachedUsers) && UsersModule.cachedUsers.length === 0) {
+            const q = document.getElementById('user-search-input')?.value.trim() || '';
+            UsersModule.searchUsers(q);
         }
     },
 
