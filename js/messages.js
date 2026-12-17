@@ -439,6 +439,10 @@ const MessagesModule = {
             slider.setAttribute('aria-valuenow', String(Math.round(pct)));
             slider.setAttribute('aria-valuetext', `${this._formatAudioTime(safeTime)} sur ${this._formatAudioTime(duration)}`);
             player.style.setProperty('--audio-progress', `${pct}%`);
+            const bars = player.querySelectorAll('.audio-waveform span');
+            bars.forEach((bar, index) => {
+                bar.classList.toggle('played', index < (pct / 100) * bars.length);
+            });
             currentEl.textContent = this._formatAudioTime(safeTime);
         };
 
