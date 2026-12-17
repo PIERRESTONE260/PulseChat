@@ -307,7 +307,7 @@ const AppController = {
 
         // Ouverture profil du correspondant actif
         document.getElementById('btn-view-peer-profile')?.addEventListener('click', () => {
-            if (this.activePeer) ProfileModule?.openPeerProfileModal?.(this.activePeer);
+            if (this.activePeer && !this.activePeer.is_group) ProfileModule?.openPeerProfileModal?.(this.activePeer);
         });
         document.getElementById('btn-peer-info')?.addEventListener('click', () => {
             if (this.activePeer) ProfileModule?.openPeerProfileModal?.(this.activePeer);

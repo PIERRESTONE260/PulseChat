@@ -4,6 +4,7 @@ const GroupChatModule = {
     timer: null,
     init() {
         document.getElementById('btn-create-group')?.addEventListener('click', () => this.open());
+        document.getElementById('group-title-input')?.addEventListener('input', () => this.updateCount());
         document.getElementById('group-member-search')?.addEventListener('input', () => {
             clearTimeout(this.timer); this.timer = setTimeout(() => this.search(), 250);
         });
