@@ -3039,3 +3039,6 @@ html, body {
         min-height: 36px;
     }
 }
+
+.custom-audio-player .audio-waveform span { background: currentColor; opacity: 0.32; }
+.custom-audio-player .audio-waveform span.played { opacity: 1; }
