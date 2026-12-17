@@ -24,30 +24,60 @@ const MessagesModule = {
         }
     },
 
-    playIncomingMessageSound() {
-        const prefs = typeof SettingsModule !== 'undefined' ? SettingsModule.notificationPrefs : null;
-        if (prefs && (!prefs.enabled || !prefs.sound)) return;
+    notificationSoundPresets: [
+        { id: 'classic', name: '1. Classique', notes: [880, 660], wave: 'sine', gap: 0.17 },
+        { id: 'soft', name: '2. Doux', notes: [523, 659], wave: 'sine', gap: 0.22 },
+        { id: 'digital', name: '3. Digital', notes: [1047, 784, 1047], wave: 'square', gap: 0.09 },
+        { id: 'bell', name: '4. Clochette', notes: [784, 988, 1175], wave: 'sine', gap: 0.13 },
+        { id: 'drop', name: '5. Goutte', notes: [988, 740, 587], wave: 'triangle', gap: 0.12 },
+        { id: 'bright', name: '6. Lumineux', notes: [659, 831, 988], wave: 'triangle', gap: 0.15 },
+        { id: 'double', name: '7. Double appel', notes: [740, 740, 587, 587], wave: 'sine', gap: 0.11 },
+        { id: 'marimba', name: '8. Marimba', notes: [587, 784, 880], wave: 'triangle', gap: 0.18 },
+        { id: 'pulse', name: '9. Pulse', notes: [440, 660, 880], wave: 'sawtooth', gap: 0.12 },
+        { id: 'calm', name: '10. Élégant', notes: [698, 880, 698], wave: 'sine', gap: 0.2 }
+    ],
+
+    playNotificationSound(soundId) {
+        const preset = this.notificationSoundPresets.find((item) => item.id === soundId) || this.notificationSoundPresets[0];
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
+        if (!AudioContextClass) return false;
         try {
             if (!this.notificationAudioContext) this.notificationAudioContext = new AudioContextClass();
             const ctx = this.notificationAudioContext;
-            if (ctx.state === 'suspended') return;
-            const oscillator = ctx.createOscillator();
-            const gain = ctx.createGain();
-            oscillator.type = 'sine';
-            oscillator.frequency.setValueAtTime(880, ctx.currentTime);
-            oscillator.frequency.exponentialRampToValueAtTime(660, ctx.currentTime + 0.16);
-            gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.12, ctx.currentTime + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.24);
-            oscillator.connect(gain);
-            gain.connect(ctx.destination);
-            oscillator.start();
-            oscillator.stop(ctx.currentTime + 0.25);
+            const play = () => {
+                const startAt = ctx.currentTime + 0.025;
+                preset.notes.forEach((frequency, index) => {
+                    const start = startAt + index * preset.gap;
+                    const oscillator = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    oscillator.type = preset.wave;
+                    oscillator.frequency.setValueAtTime(frequency, start);
+                    gain.gain.setValueAtTime(0.0001, start);
+                    gain.gain.exponentialRampToValueAtTime(0.10, start + 0.018);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, start + Math.min(preset.gap * 0.82, 0.22));
+                    oscillator.connect(gain);
+                    gain.connect(ctx.destination);
+                    oscillator.start(start);
+                    oscillator.stop(start + Math.min(preset.gap * 0.85, 0.24));
+                });
+            };
+            if (ctx.state === 'suspended') {
+                ctx.resume().then(play).catch((err) => console.warn('Audio notification bloqué :', err));
+            } else {
+                play();
+            }
+            return true;
         } catch (err) {
             console.warn('Lecture du son de notification impossible :', err);
+            return false;
         }
+    },
+
+    playIncomingMessageSound() {
+        const prefs = typeof SettingsModule !== 'undefined' ? SettingsModule.notificationPrefs : null;
+        if (prefs && (!prefs.enabled || !prefs.sound)) return;
+        const soundId = prefs?.soundId || 'classic';
+        this.playNotificationSound(soundId);
     },
 
     showIncomingBrowserNotification(message, conversation) {
