@@ -368,7 +368,7 @@ const MessagesModule = {
 
     _bindAudioPlayers(row) {
         const player = row.querySelector('.custom-audio-player');
-        if (!player) return;
+        if (!player || player.dataset.audioBound === 'true') return;
 
         const audio = player.querySelector('audio');
         const toggleBtn = player.querySelector('.audio-play-toggle');
@@ -378,62 +378,103 @@ const MessagesModule = {
         const currentEl = player.querySelector('.audio-current-time');
         const totalEl = player.querySelector('.audio-total-time');
 
-        if (!audio || !toggleBtn || !slider) return;
+        if (!audio || !toggleBtn || !slider || !currentEl || !totalEl) return;
+        player.dataset.audioBound = 'true';
+        slider.disabled = true;
+
+        const getDuration = () => Number.isFinite(audio.duration) && audio.duration > 0
+            ? audio.duration
+            : 0;
+
+        const updateProgress = (time = audio.currentTime) => {
+            const duration = getDuration();
+            if (!duration) return;
+
+            const safeTime = Math.min(duration, Math.max(0, Number(time) || 0));
+            const pct = Math.min(100, Math.max(0, (safeTime / duration) * 100));
+            slider.value = String(pct);
+            slider.setAttribute('aria-valuenow', String(Math.round(pct)));
+            slider.setAttribute('aria-valuetext', `${this._formatAudioTime(safeTime)} sur ${this._formatAudioTime(duration)}`);
+            player.style.setProperty('--audio-progress', `${pct}%`);
+            currentEl.textContent = this._formatAudioTime(safeTime);
+        };
+
+        const syncDuration = () => {
+            const duration = getDuration();
+            if (!duration) return;
+            slider.disabled = false;
+            totalEl.textContent = this._formatAudioTime(duration);
+            slider.setAttribute('aria-valuetext', `0:00 sur ${this._formatAudioTime(duration)}`);
+            updateProgress();
+        };
 
         const syncPlayState = (playing) => {
             playIcon?.classList.toggle('hidden', playing);
             pauseIcon?.classList.toggle('hidden', !playing);
+            toggleBtn.setAttribute('aria-label', playing ? 'Mettre en pause' : 'Lire le message vocal');
+            player.classList.toggle('is-playing', playing);
         };
 
-        audio.addEventListener('loadedmetadata', () => {
-            if (Number.isFinite(audio.duration) && audio.duration > 0) {
-                totalEl.textContent = this._formatAudioTime(audio.duration);
-            }
-        });
-
-        audio.addEventListener('timeupdate', () => {
-            if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
-            const pct = Math.min(100, Math.max(0, (audio.currentTime / audio.duration) * 100));
-            slider.value = String(pct);
-            slider.setAttribute('aria-valuenow', String(Math.round(pct)));
-            player.style.setProperty('--audio-progress', `${pct}%`);
-            currentEl.textContent = this._formatAudioTime(audio.currentTime);
+        audio.addEventListener('loadedmetadata', syncDuration);
+        audio.addEventListener('durationchange', syncDuration);
+        audio.addEventListener('timeupdate', () => updateProgress());
+        audio.addEventListener('seeking', () => player.classList.add('is-seeking'));
+        audio.addEventListener('seeked', () => {
+            player.classList.remove('is-seeking');
+            updateProgress();
         });
 
         audio.addEventListener('play', () => {
             document.querySelectorAll('.custom-audio-player audio').forEach((other) => {
-                if (other !== audio && !other.paused) {
-                    other.pause();
-                }
+                if (other !== audio && !other.paused) other.pause();
             });
             syncPlayState(true);
         });
 
         audio.addEventListener('pause', () => syncPlayState(false));
-
         audio.addEventListener('ended', () => {
             syncPlayState(false);
-            slider.value = '0';
-            slider.setAttribute('aria-valuenow', '0');
-            player.style.setProperty('--audio-progress', '0%');
-            currentEl.textContent = '0:00';
+            updateProgress(0);
+        });
+        audio.addEventListener('error', () => {
+            syncPlayState(false);
+            slider.disabled = true;
+            totalEl.textContent = 'Audio indisponible';
+            player.classList.add('has-audio-error');
         });
 
-        toggleBtn.addEventListener('click', () => {
-            if (audio.paused) {
-                audio.play().catch(() => {});
-            } else {
+        toggleBtn.addEventListener('click', async () => {
+            if (!audio.paused) {
                 audio.pause();
+                return;
+            }
+            try {
+                await audio.play();
+                player.classList.remove('has-audio-error');
+            } catch (err) {
+                console.warn('Lecture du message vocal impossible :', err);
+                totalEl.textContent = 'Lecture impossible';
             }
         });
 
         slider.addEventListener('input', () => {
-            if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
-            const targetTime = (Number(slider.value) / 100) * audio.duration;
-            audio.currentTime = targetTime;
+            const duration = getDuration();
+            if (!duration) return;
+            const targetTime = (Number(slider.value) / 100) * duration;
             player.style.setProperty('--audio-progress', `${Number(slider.value)}%`);
             currentEl.textContent = this._formatAudioTime(targetTime);
+            slider.setAttribute('aria-valuenow', String(Math.round(Number(slider.value))));
+            slider.setAttribute('aria-valuetext', `${this._formatAudioTime(targetTime)} sur ${this._formatAudioTime(duration)}`);
         });
+
+        slider.addEventListener('change', () => {
+            const duration = getDuration();
+            if (!duration) return;
+            audio.currentTime = (Number(slider.value) / 100) * duration;
+            updateProgress(audio.currentTime);
+        });
+
+        if (audio.readyState >= 1) syncDuration();
     },
 
     // =========================================================================
