@@ -75,7 +75,7 @@ const GroupChatModule = {
    const {data,error}=await supabaseClient.rpc('create_group_conversation',{p_title:title,p_member_ids:[...this.selected.keys()]});if(error)throw error;
    document.getElementById('modal-create-group').classList.add('hidden');await ConversationsModule.loadConversations();
    const group=ConversationsModule.conversations.find(c=>c.id===data);
-   await AppController.openConversation(data,{id:data,is_group:true,full_name:title,members:group?.members||[...this.selected.values()]});
+   await AppController.openConversation(data,{...(group||{}),id:data,is_group:true,full_name:title,members:group?.members||[...this.selected.values()]});
   }catch(err){console.error(err);alert('Impossible de créer le groupe : '+(err.message||'erreur Supabase'))}
   finally{button.textContent='Créer le groupe';this.updateCount()}
  },
