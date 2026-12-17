@@ -1,63 +1,101 @@
-/* Création et sélection des membres d'un groupe PulseChat. */
 const GroupChatModule = {
-    selected: new Map(),
-    timer: null,
-    init() {
-        document.getElementById('btn-create-group')?.addEventListener('click', () => this.open());
-        document.getElementById('group-member-search')?.addEventListener('input', () => {
-            clearTimeout(this.timer); this.timer = setTimeout(() => this.search(), 250);
-        });
-        document.getElementById('btn-confirm-create-group')?.addEventListener('click', () => this.create());
-    },
-    open() {
-        this.selected.clear();
-        document.getElementById('group-title-input').value = '';
-        document.getElementById('group-member-search').value = '';
-        document.getElementById('group-member-results').innerHTML = '<li class="panel-state">Recherchez les amis à ajouter.</li>';
-        this.updateCount();
-        document.getElementById('modal-create-group').classList.remove('hidden');
-    },
-    updateCount() {
-        const n = this.selected.size;
-        document.getElementById('group-selected-count').textContent = n + ' ami(s) sélectionné(s)';
-        document.getElementById('btn-confirm-create-group').disabled = n < 1 || !document.getElementById('group-title-input').value.trim();
-    },
-    async search() {
-        const q = document.getElementById('group-member-search').value.trim();
-        const list = document.getElementById('group-member-results');
-        if (!q) { list.innerHTML = '<li class="panel-state">Recherchez les amis à ajouter.</li>'; return; }
-        list.innerHTML = '<li class="panel-state">Recherche…</li>';
-        const { data, error } = await supabaseClient.rpc('search_users', { search_query: q });
-        if (error) { list.innerHTML = '<li class="panel-state">Recherche impossible.</li>'; console.error(error); return; }
-        const users = (data || []).filter(u => u.id !== AppController.currentUser.id);
-        list.innerHTML = '';
-        if (!users.length) { list.innerHTML = '<li class="panel-state">Aucun utilisateur trouvé.</li>'; return; }
-        users.forEach(user => {
-            const li = document.createElement('li'); li.className = 'list-item group-member-row';
-            const label = document.createElement('label'); label.className = 'group-member-label';
-            const check = document.createElement('input'); check.type = 'checkbox'; check.checked = this.selected.has(user.id);
-            const name = document.createElement('span'); name.textContent = user.full_name || user.username || 'Utilisateur';
-            const handle = document.createElement('small'); handle.textContent = user.username ? '@' + user.username : '';
-            label.append(check, name, handle); li.append(label);
-            check.addEventListener('change', () => { if (check.checked) this.selected.set(user.id, user); else this.selected.delete(user.id); this.updateCount(); });
-            list.append(li);
-        });
-    },
-    async create() {
-        const title = document.getElementById('group-title-input').value.trim();
-        const button = document.getElementById('btn-confirm-create-group');
-        if (!title || !this.selected.size) return;
-        button.disabled = true; button.textContent = 'Création…';
-        try {
-            const { data, error } = await supabaseClient.rpc('create_group_conversation', { p_title: title, p_member_ids: Array.from(this.selected.keys()) });
-            if (error) throw error;
-            document.getElementById('modal-create-group').classList.add('hidden');
-            await ConversationsModule.loadConversations();
-            const group = ConversationsModule.conversations.find(c => c.id === data);
-            const members = group?.members || Array.from(this.selected.values());
-            await AppController.openConversation(data, { id: data, is_group: true, full_name: title, members });
-        } catch (err) { console.error('Création groupe:', err); alert('Impossible de créer le groupe : ' + (err.message || 'erreur Supabase')); }
-        finally { button.textContent = 'Créer le groupe'; this.updateCount(); }
-    }
+ selected:new Map(), timer:null, activeGroup:null,
+ init(){
+  document.getElementById('btn-create-group')?.addEventListener('click',()=>this.open());
+  document.getElementById('group-member-search')?.addEventListener('input',()=>{clearTimeout(this.timer);this.timer=setTimeout(()=>this.search(),250)});
+  document.getElementById('group-title-input')?.addEventListener('input',()=>this.updateCount());
+  document.getElementById('btn-confirm-create-group')?.addEventListener('click',()=>this.create());
+  document.getElementById('btn-group-settings')?.addEventListener('click',()=>this.openSettings());
+  document.getElementById('btn-save-group-settings')?.addEventListener('click',()=>this.saveSettings());
+  document.getElementById('group-settings-close')?.addEventListener('click',()=>this.closeSettings());
+ },
+ avatar(user){
+  const box=document.createElement('span');box.className='group-picker-avatar';
+  const name=user.full_name||user.username||'Utilisateur';
+  box.textContent=AppUtils.getInitials(name);
+  if(user.avatar_url){const img=document.createElement('img');img.src=user.avatar_url;img.alt='';img.onerror=()=>img.remove();box.append(img)}
+  return box;
+ },
+ async open(){
+  this.selected.clear();document.getElementById('group-title-input').value='';document.getElementById('group-member-search').value='';
+  document.getElementById('group-member-results').innerHTML='<li class="panel-state">Chargement de vos contacts…</li>';
+  this.updateCount();document.getElementById('modal-create-group').classList.remove('hidden');await this.loadRecentContacts();
+ },
+ updateCount(){
+  document.getElementById('group-selected-count').textContent=this.selected.size+' contact(s) sélectionné(s)';
+  document.getElementById('btn-confirm-create-group').disabled=!this.selected.size||!document.getElementById('group-title-input').value.trim();
+  const host=document.getElementById('group-selected-preview');host.innerHTML='';
+  this.selected.forEach(user=>{const chip=document.createElement('button');chip.type='button';chip.className='group-selected-chip';chip.append(this.avatar(user));const label=document.createElement('span');label.textContent=user.full_name||user.username||'Utilisateur';chip.append(label);chip.onclick=()=>{this.selected.delete(user.id);this.updateCount();this.refreshChecks()};host.append(chip)});
+ },
+ async loadRecentContacts(){
+  const list=document.getElementById('group-member-results');
+  try{
+   const {data:mine,error}=await supabaseClient.from('conversation_members').select('conversation_id').eq('user_id',AppController.currentUser.id);if(error)throw error;
+   const ids=(mine||[]).map(x=>x.conversation_id);if(!ids.length)return this.renderUsers([],'Vos contacts récents');
+   const {data:directs,error:e2}=await supabaseClient.from('conversations').select('id').in('id',ids).eq('is_group',false);if(e2)throw e2;
+   const directIds=(directs||[]).map(x=>x.id);if(!directIds.length)return this.renderUsers([],'Vos contacts récents');
+   const {data:rows,error:e3}=await supabaseClient.from('conversation_members').select('profiles:user_id (id,username,full_name,avatar_url,last_seen,is_online)').in('conversation_id',directIds).neq('user_id',AppController.currentUser.id);if(e3)throw e3;
+   const unique=new Map();(rows||[]).forEach(r=>{if(r.profiles?.id)unique.set(r.profiles.id,r.profiles)});
+   this.renderUsers([...unique.values()],'Contacts avec lesquels vous discutez');
+  }catch(err){console.error(err);list.innerHTML='<li class="panel-state">Contacts récents indisponibles. Utilisez la recherche.</li>'}
+ },
+ async search(){
+  const q=document.getElementById('group-member-search').value.trim();if(!q)return this.loadRecentContacts();
+  const list=document.getElementById('group-member-results');list.innerHTML='<li class="panel-state">Recherche…</li>';
+  const {data,error}=await supabaseClient.rpc('search_users',{search_query:q});
+  if(error){list.innerHTML='<li class="panel-state">Recherche impossible.</li>';console.error(error);return}
+  this.renderUsers((data||[]).filter(u=>u.id!==AppController.currentUser.id),'Résultats de recherche');
+ },
+ renderUsers(users,heading){
+  const list=document.getElementById('group-member-results');list.innerHTML='';
+  const h=document.createElement('li');h.className='group-picker-heading';h.textContent=heading;list.append(h);
+  if(!users.length){const e=document.createElement('li');e.className='panel-state';e.textContent='Aucun contact trouvé.';list.append(e);return}
+  users.forEach(user=>{
+   const li=document.createElement('li');li.className='list-item group-member-row';
+   const label=document.createElement('label');label.className='group-member-label';
+   const check=document.createElement('input');check.type='checkbox';check.checked=this.selected.has(user.id);
+   const identity=document.createElement('span');identity.className='group-picker-identity';identity.append(this.avatar(user));
+   const meta=document.createElement('span');meta.className='group-picker-name';
+   const name=document.createElement('strong');name.textContent=user.full_name||user.username||'Utilisateur';
+   const handle=document.createElement('small');handle.textContent=user.username?'@'+user.username:'';
+   meta.append(name,handle);identity.append(meta);
+   const presence=document.createElement('small');presence.className='group-picker-presence';presence.textContent=user.is_online?'En ligne':'Hors ligne';
+   label.append(check,identity,presence);li.append(label);list.append(li);
+   check.addEventListener('change',()=>{if(check.checked)this.selected.set(user.id,user);else this.selected.delete(user.id);this.updateCount()});
+  });
+ },
+ refreshChecks(){document.querySelectorAll('#group-member-results input[type=checkbox]').forEach(c=>{const label=c.closest('label');const name=label?.querySelector('.group-picker-name strong')?.textContent;c.checked=[...this.selected.values()].some(u=>(u.full_name||u.username||'Utilisateur')===name)})},
+ async create(){
+  const title=document.getElementById('group-title-input').value.trim(),button=document.getElementById('btn-confirm-create-group');if(!title||!this.selected.size)return;
+  button.disabled=true;button.textContent='Création…';
+  try{
+   const {data,error}=await supabaseClient.rpc('create_group_conversation',{p_title:title,p_member_ids:[...this.selected.keys()]});if(error)throw error;
+   document.getElementById('modal-create-group').classList.add('hidden');await ConversationsModule.loadConversations();
+   const group=ConversationsModule.conversations.find(c=>c.id===data);
+   await AppController.openConversation(data,{id:data,is_group:true,full_name:title,members:group?.members||[...this.selected.values()]});
+  }catch(err){console.error(err);alert('Impossible de créer le groupe : '+(err.message||'erreur Supabase'))}
+  finally{button.textContent='Créer le groupe';this.updateCount()}
+ },
+ async openSettings(){
+  const id=MessagesModule.activeConversationId,group=ConversationsModule.conversations.find(c=>c.id===id&&c.is_group);if(!group)return;
+  const admin=group.created_by===AppController.currentUser.id||group.members?.some(m=>m.id===AppController.currentUser.id&&['owner','admin'].includes(m.role));
+  if(!admin){alert('Seuls les administrateurs peuvent modifier les paramètres du groupe.');return}
+  this.activeGroup=group;document.getElementById('group-settings-title').textContent=group.title||'Paramètres du groupe';
+  document.getElementById('group-can-send').checked=group.group_settings?.can_send_messages!==false;
+  document.getElementById('group-members-can-add').checked=group.group_settings?.members_can_add===true;
+  document.getElementById('group-approval').checked=group.group_settings?.require_admin_approval===true;
+  document.getElementById('group-rules').value=group.group_rules||'';document.getElementById('group-settings-modal').classList.remove('hidden');
+ },
+ closeSettings(){document.getElementById('group-settings-modal').classList.add('hidden');this.activeGroup=null},
+ async saveSettings(){
+  if(!this.activeGroup)return;const btn=document.getElementById('btn-save-group-settings');btn.disabled=true;
+  try{
+   const settings={can_send_messages:document.getElementById('group-can-send').checked,members_can_add:document.getElementById('group-members-can-add').checked,require_admin_approval:document.getElementById('group-approval').checked};
+   const rules=document.getElementById('group-rules').value.trim();
+   const {error}=await supabaseClient.from('conversations').update({group_settings:settings,group_rules:rules}).eq('id',this.activeGroup.id);if(error)throw error;
+   this.activeGroup.group_settings=settings;this.activeGroup.group_rules=rules;this.closeSettings();alert('Paramètres du groupe enregistrés.');
+  }catch(err){console.error(err);alert('Enregistrement impossible : '+(err.message||'erreur Supabase'))}
+  finally{btn.disabled=false}
+ }
 };
-document.addEventListener('DOMContentLoaded', () => GroupChatModule.init());
+document.addEventListener('DOMContentLoaded',()=>GroupChatModule.init());
