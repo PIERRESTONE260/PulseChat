@@ -128,7 +128,7 @@ const ConversationsModule = {
             li.innerHTML = `
                 <div class="avatar-wrapper">
                     <div class="avatar-initials avatar-md">${isGroup ? '👥' : AppUtils.getInitials(displayName)}</div>
-                    ${!isGroup && peer?.avatar_url ? `<img src="${UsersModule.escapeHtml(peer.avatar_url)}" alt="" class="avatar avatar-md">` : ''}
+                    ${!isGroup && peer?.avatar_url ? `<img src="${UsersModule.escapeHtml(peer.avatar_url)}" alt="" class="avatar-img avatar-md" onerror="this.remove()">` : ''}
                     ${!isGroup && peer ? `<span class="status-dot ${isOnline ? 'status-online' : 'status-offline'}" data-presence-dot="${peer.id}"></span>` : ''}
                 </div>
                 <div class="item-content">
