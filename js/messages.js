@@ -1248,16 +1248,55 @@ const MessagesModule = {
     },
 
     async deleteMessage(messageId) {
+        if (!messageId || !this.currentUserId) return;
         if (!confirm('Supprimer ce message ?')) return;
 
-        const { error } = await supabaseClient
+        const message = this.messages.find((item) => item.id === messageId);
+        const { data: deletedMessage, error } = await supabaseClient
             .from('messages')
             .delete()
             .eq('id', messageId)
-            .eq('sender_id', this.currentUserId);
+            .eq('sender_id', this.currentUserId)
+            .select('id')
+            .maybeSingle();
 
         if (error) {
-            alert('Impossible de supprimer ce message.');
+            console.error('Suppression du message :', error);
+            alert(`Impossible de supprimer ce message : ${error.message || 'vérifiez les autorisations'}`);
+            return;
+        }
+
+        // Supabase peut ne renvoyer aucune erreur lorsqu'une règle RLS bloque la ligne.
+        if (!deletedMessage) {
+            console.warn('Aucun message supprimé. Vérifiez la règle RLS messages_delete_sender.');
+            alert("Le message n'a pas été supprimé. Vérifiez les autorisations de suppression dans Supabase.");
+            return;
+        }
+
+        // Mettre à jour immédiatement l'interface, même si Realtime n'émet pas l'événement DELETE.
+        this.messages = this.messages.filter((item) => item.id !== messageId);
+        document.querySelector(`#messages-list [data-message-id="${messageId}"]`)?.remove();
+
+        // Nettoyer le fichier vocal associé après la suppression de la ligne du message.
+        if (message?.type === 'audio' && message.media_url) {
+            try {
+                const mediaUrl = new URL(message.media_url);
+                const marker = '/storage/v1/object/public/chat-media/';
+                const markerIndex = mediaUrl.pathname.indexOf(marker);
+                if (markerIndex !== -1) {
+                    const storagePath = decodeURIComponent(mediaUrl.pathname.slice(markerIndex + marker.length));
+                    if (storagePath.startsWith(`${this.currentUserId}/`)) {
+                        const { error: storageError } = await supabaseClient.storage
+                            .from('chat-media')
+                            .remove([storagePath]);
+                        if (storageError) {
+                            console.warn('Message supprimé, mais le fichier audio n’a pas pu être nettoyé :', storageError);
+                        }
+                    }
+                }
+            } catch (cleanupError) {
+                console.warn('Nettoyage du fichier audio impossible :', cleanupError);
+            }
         }
     },
 
