@@ -2826,3 +2826,60 @@ html, body {
 .group-moderation-member>.group-picker-name{flex:1}
 .group-moderation-actions{display:flex;gap:4px;align-items:center}
 .group-moderation-actions button{min-width:38px;min-height:36px;padding:4px 7px}
+
+
+/* Parametres de groupe : panneau lisible, compact et adapte au mobile */
+.group-settings-card{
+  width:min(620px,calc(100vw - 24px));
+  max-width:620px;
+  max-height:min(88dvh,820px);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+#group-settings-modal .modal-body{
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:16px;
+  gap:14px;
+}
+#group-settings-modal .modal-header{
+  flex:0 0 auto;
+  gap:12px;
+  padding:15px 17px;
+}
+#group-settings-modal .modal-header h3{margin:0;font-size:1.05rem;line-height:1.3}
+#group-settings-modal .modal-header small{display:block;margin-top:3px;color:var(--text-muted);font-size:.78rem}
+.group-settings-section{
+  width:100%;
+  min-width:0;
+  background:var(--bg-white);
+  box-sizing:border-box;
+}
+.group-settings-section>strong{font-size:.9rem;color:var(--text-main)}
+.group-avatar-editor{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.group-avatar-editor img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:1px solid var(--border-color)}
+.group-avatar-section>small{color:var(--text-muted);font-size:.76rem}
+.group-lock-toggle{padding-top:10px;border-top:1px solid var(--border-color)}
+.group-settings-card textarea{width:100%;min-height:110px;resize:vertical;box-sizing:border-box}
+#group-owner-tools .btn-danger{
+  min-height:44px;padding:10px 14px;border:0;border-radius:10px;
+  background:#dc2626;color:#fff;font:600 .88rem inherit;cursor:pointer;
+}
+#group-owner-tools .btn-danger:disabled{opacity:.5;cursor:not-allowed}
+.group-moderation-member{flex-wrap:wrap}
+.group-moderation-actions{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}
+.group-moderation-actions button{min-height:40px}
+#group-settings-modal .btn-primary{min-height:46px}
+.group-deleted-form{opacity:.65}
+.avatar-wrapper .avatar-img.avatar-md{position:absolute;inset:0;z-index:1}
+@media(max-width:600px){
+  .group-settings-card{width:calc(100vw - 16px);max-height:90dvh;border-radius:16px}
+  #group-settings-modal .modal-body{padding:12px;gap:11px}
+  #group-settings-modal .modal-header{padding:13px}
+  .group-settings-section{padding:11px;border-radius:10px}
+  .group-moderation-member{align-items:flex-start}
+  .group-moderation-actions{width:100%;margin-left:51px}
+  .group-moderation-actions button{flex:1}
+}
