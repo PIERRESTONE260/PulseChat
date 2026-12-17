@@ -57,6 +57,7 @@ const ConversationsModule = {
                 .select(`
                     conversation_id,
                     user_id,
+                    role,
                     profiles:user_id (id, username, full_name, avatar_url, bio, last_seen, created_at)
                 `)
                 .in('conversation_id', convIds)
@@ -80,7 +81,7 @@ const ConversationsModule = {
             const membersByConvId = {};
             (allMembers || []).forEach((row) => {
                 if (!membersByConvId[row.conversation_id]) membersByConvId[row.conversation_id] = [];
-                if (row.profiles) membersByConvId[row.conversation_id].push(row.profiles);
+                if (row.profiles) membersByConvId[row.conversation_id].push({ ...row.profiles, role: row.role });
             });
 
             this.conversations = (convData || []).map((conv) => {
