@@ -97,6 +97,7 @@ const MessagesModule = {
     activeConversationId: null,
     messagesChannel: null,
     messages: [],
+    readReceipts: {},
     pageSize: 40,
     hasMoreOlder: false,
     isSending: false,
@@ -750,6 +751,7 @@ const MessagesModule = {
     async openConversationMessages(conversationId) {
         this.activeConversationId = conversationId;
         this.messages = [];
+        this.readReceipts = {};
         this.hasMoreOlder = false;
         this.lastRenderedDate = null;
         this.isPeerTyping = false;
@@ -791,6 +793,7 @@ const MessagesModule = {
 
             const fetched = (data || []).reverse();
             this.messages = fetched;
+            await this.loadReadReceipts(fetched);
             this.hasMoreOlder = fetched.length === this.pageSize;
 
             loadingEl.classList.add('hidden');
@@ -833,8 +836,33 @@ const MessagesModule = {
         document.getElementById('load-older-wrapper').classList.toggle('hidden', !this.hasMoreOlder);
 
         this.messages = [...older, ...this.messages];
+        await this.loadReadReceipts(older);
         this.renderAllMessages();
+        await this.markMessagesAsRead(this.activeConversationId, older);
         container.scrollTop = container.scrollHeight - previousScrollHeight;
+    },
+
+    async loadReadReceipts(messages = this.messages) {
+        const ids = (messages || []).map((m) => m.id).filter(Boolean);
+        if (!ids.length || !this.currentUserId) return;
+        const { data, error } = await supabaseClient.from('message_reads').select('message_id,user_id,read_at').in('message_id', ids);
+        if (error) { console.warn('Lecture des confirmations indisponible :', error.message); return; }
+        ids.forEach((id) => { this.readReceipts[id] = []; });
+        (data || []).forEach((receipt) => {
+            if (!this.readReceipts[receipt.message_id]) this.readReceipts[receipt.message_id] = [];
+            if (!this.readReceipts[receipt.message_id].some((r) => r.user_id === receipt.user_id)) this.readReceipts[receipt.message_id].push(receipt);
+        });
+    },
+
+    updateReadIndicator(messageId) {
+        const msg = this.messages.find((item) => item.id === messageId);
+        if (!msg || msg.sender_id !== this.currentUserId) return;
+        const receipts = (this.readReceipts[messageId] || []).filter((r) => r.user_id !== this.currentUserId);
+        const indicator = document.querySelector(`[data-read-id="${messageId}"]`);
+        if (!indicator) return;
+        indicator.textContent = receipts.length > 0 ? '✓✓' : '✓';
+        indicator.title = receipts.length > 0 ? `Lu par ${receipts.length} membre(s)` : 'Envoyé';
+        indicator.setAttribute('aria-label', indicator.title);
     },
 
     renderAllMessages() {
@@ -923,7 +951,7 @@ const MessagesModule = {
         row.dataset.messageId = msg.id;
 
         const readHtml = isMine
-            ? `<span class="read-indicator" data-read-id="${msg.id}">${msg.is_read ? '✓✓' : '✓'}</span>`
+            ? `<span class="read-indicator" data-read-id="${msg.id}" title="Envoyé" aria-label="Envoyé">${(this.readReceipts[msg.id] || []).some((r) => r.user_id !== this.currentUserId) ? '✓✓' : '✓'}</span>`
             : '';
 
         const editedLabel = msg.edited_at ? `<span class="edited-tag">modifié</span>` : '';
@@ -1035,6 +1063,7 @@ const MessagesModule = {
         row.querySelector('.delete-btn')?.addEventListener('click', () => this.deleteMessage(msg.id));
 
         listEl.appendChild(row);
+        if (isMine) this.updateReadIndicator(msg.id);
 
         const existingReactions = msg.media_meta?.reactions;
         if (existingReactions && Object.keys(existingReactions).length > 0) {
@@ -1198,14 +1227,13 @@ const MessagesModule = {
         }
     },
 
-    async markMessagesAsRead(conversationId) {
-        await supabaseClient
-            .from('messages')
-            .update({ is_read: true })
-            .eq('conversation_id', conversationId)
-            .neq('sender_id', this.currentUserId)
-            .eq('is_read', false);
-
+    async markMessagesAsRead(conversationId, messages = this.messages) {
+        const incomingIds = (messages || []).filter((message) => message.conversation_id === conversationId && message.sender_id !== this.currentUserId).map((message) => message.id).filter(Boolean);
+        if (incomingIds.length) {
+            const receipts = incomingIds.map((message_id) => ({ message_id, user_id: this.currentUserId }));
+            const { error } = await supabaseClient.from('message_reads').upsert(receipts, { onConflict: 'message_id,user_id', ignoreDuplicates: true });
+            if (error) console.warn('Confirmation de lecture non enregistrée :', error.message);
+        }
         await supabaseClient
             .from('conversation_members')
             .update({ last_read_at: new Date().toISOString() })
@@ -1241,6 +1269,15 @@ const MessagesModule = {
                     this.renderMessageReactions(payload.message_id, payload.reactions || {});
                 }
             )
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'message_reads' }, (payload) => {
+                const receipt = payload.new;
+                if (!receipt?.message_id) return;
+                if (!this.readReceipts[receipt.message_id]) this.readReceipts[receipt.message_id] = [];
+                const existing = this.readReceipts[receipt.message_id].find((r) => r.user_id === receipt.user_id);
+                if (existing) Object.assign(existing, receipt);
+                else this.readReceipts[receipt.message_id].push(receipt);
+                this.updateReadIndicator(receipt.message_id);
+            })
             .on(
                 'postgres_changes',
                 {
