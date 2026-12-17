@@ -27,7 +27,11 @@ Deno.serve(async (req) => {
   const headers = { apikey: key, Authorization: "Bearer " + key };
   const get = async (path: string) => {
     const response = await fetch(url + "/rest/v1/" + path, { headers });
-    if (!response.ok) {\n      const details = await response.text();\n      console.error("Supabase REST query failed:", response.status, path, details);\n      throw new Error("Supabase REST error " + response.status + " on " + path + ": " + details);\n    }
+    if (!response.ok) {
+      const details = await response.text();
+      console.error("Supabase REST query failed:", response.status, path, details);
+      throw new Error("Supabase REST error " + response.status + " on " + path + ": " + details);
+    }
     return await response.json();
   };
 
