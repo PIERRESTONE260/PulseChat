@@ -1,0 +1,1158 @@
+/**
+ * MODULE MULTIMÉDIA V2.2 :
+ * - Audio façon Facebook Messenger (Pause/Reprendre, onde animée, Corbeille, Envoi direct)
+ * - Émojis, Stickers & GIF avec mise en favoris des stickers/GIF reçus
+ * - Aperçu photo / vidéo / document avec message légende avant envoi
+ */
+
+const MediaModule = {
+    currentUserId: null,
+    mediaRecorder: null,
+    audioStream: null,
+    audioChunks: [],
+    audioTimerInterval: null,
+    audioSeconds: 0,
+    isAudioCancelled: false,
+
+    userStickers: [],
+    favoriteStickers: [],
+    stickerLibraryFilter: 'all',
+    favoriteGifs: [],
+    gifLibraryFilter: 'all',
+    gifSearchResults: [],
+    gifSearchTimer: null,
+    gifSearchRequestId: 0,
+    createdGifBlob: null,
+    createdGifPreviewUrl: null,
+    gifFrames: [],
+    userGifs: [],
+    gifCreatorFile: null,
+    gifCreatorBlob: null,
+    gifCreatorPreviewUrl: null,
+    pendingPreviewFile: null,
+    pendingPreviewObjectUrl: null,
+
+    commonEmojis: [
+        '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃',
+        '😉','😊','😇','🥰','😍','🤩','😘','😗','😚','😙',
+        '🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫',
+        '🤔','🤐','🤨','😐','😑','😶','😏','😒','🙄','😬',
+        '🤥','😌','😔','😪','🤤','😴','😷','🤒','🤕','🤢',
+        '🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸',
+        '😎','🤓','🧐','😕','😟','🙁','☹️','😮','😯','😲',
+        '😳','🥺','😦','😧','😨','😰','😥','😢','😭','😱',
+        '😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠',
+        '🤬','😈','👿','💀','☠️','💩','🤡','👹','👺','👻',
+        '👽','👾','🤖','😺','😸','😹','😻','😼','😽','🙀',
+        '😿','😾','🙈','🙉','🙊','👋','🤚','🖐️','✋','🖖',
+        '👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉',
+        '👆','🖕','👇','☝️','👍','👎','✊','👊','🤛','🤜',
+        '👏','🙌','👐','🤲','🤝','🙏','💪','❤️','🧡','💛',
+        '💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞',
+        '💓','💗','💖','💘','💝','🔥','✨','🎉','💯','✅',
+        '❌','⚡','💬','🎵','📷','🚀','🐶','🐱','🦁','🐯',
+        '🦊','🐻','🐼','🐨','🐸','🐵','🐔','🐧','🦅','🦉',
+        '🦋','🐝','🐢','🐍','🦖','🦈','🐬','🐳','🐘','🦒'
+    ],
+
+    starterGifs: [
+        { id: 'gif-1', title: 'Bravo', url: 'https://media.giphy.com/media/l0MYt5jPR6QX5pnqM/giphy.gif' },
+        { id: 'gif-2', title: 'Validé', url: 'https://media.giphy.com/media/111ebonMs90YLu/giphy.gif' },
+        { id: 'gif-3', title: 'Rire', url: 'https://media.giphy.com/media/ZqlvCTNHpqrio/giphy.gif' },
+        { id: 'gif-4', title: 'Salut', url: 'https://media.giphy.com/media/3o7abB06u9bNzA8lu8/giphy.gif' }
+    ],
+
+    async init(userId) {
+        this.currentUserId = userId;
+        this.renderEmojisGrid();
+        this.bindMessengerAudioEvents();
+        this.bindMediaPreviewEvents();
+        this.bindStickerStudioEvents();
+        this.bindGifEvents();
+        await Promise.all([
+            this.loadUserStickers(),
+            this.loadUserFavorites(),
+            this.loadUserGifs()
+        ]);
+    },
+
+    // =========================================================================
+    // 1. PANNEAU ÉMOJIS
+    // =========================================================================
+    renderEmojisGrid() {
+        const grid = document.getElementById('emojis-grid');
+        if (!grid) return;
+        grid.innerHTML = '';
+
+        this.commonEmojis.forEach((emoji) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'emoji-item-btn';
+            btn.textContent = emoji;
+            btn.addEventListener('click', () => {
+                const input = document.getElementById('message-input');
+                input.value += emoji;
+                input.dispatchEvent(new Event('input'));
+                input.focus();
+            });
+            grid.appendChild(btn);
+        });
+    },
+
+    // =========================================================================
+    // 2. APERÇU PHOTO / VIDÉO / DOCUMENT AVEC LÉGENDE AVANT ENVOI
+    // =========================================================================
+    bindMediaPreviewEvents() {
+        const fileInputs = [
+            document.getElementById('chat-gallery-input'),
+            document.getElementById('chat-camera-input'),
+            document.getElementById('chat-doc-input'),
+            document.getElementById('chat-quick-photo-input')
+        ];
+
+        fileInputs.forEach((inp) => {
+            if (!inp) return;
+            inp.addEventListener('change', (e) => {
+                const file = e.target.files?.[0];
+                if (file) {
+                    document.getElementById('attachment-drawer')?.classList.add('hidden');
+                    this.openFilePreviewModal(file);
+                    inp.value = '';
+                }
+            });
+        });
+
+        document.getElementById('btn-confirm-send-media')?.addEventListener('click', async () => {
+            await this.confirmAndSendPreviewFile();
+        });
+
+        document.getElementById('media-caption-input')?.addEventListener('keydown', async (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                await this.confirmAndSendPreviewFile();
+            }
+        });
+
+        const previewModal = document.getElementById('modal-media-preview');
+        previewModal?.querySelectorAll('.modal-close').forEach((btn) => {
+            btn.addEventListener('click', () => this.resetFilePreviewModal());
+        });
+        previewModal?.addEventListener('click', (e) => {
+            if (e.target === previewModal) {
+                this.resetFilePreviewModal();
+            }
+        });
+    },
+
+    resetFilePreviewModal() {
+        const vidEl = document.getElementById('preview-stage-video');
+        const imgEl = document.getElementById('preview-stage-img');
+        const captionInput = document.getElementById('media-caption-input');
+        if (vidEl) {
+            vidEl.pause();
+            vidEl.removeAttribute('src');
+            vidEl.load();
+        }
+        if (imgEl) {
+            imgEl.removeAttribute('src');
+        }
+        if (captionInput) {
+            captionInput.value = '';
+        }
+        if (this.pendingPreviewObjectUrl) {
+            URL.revokeObjectURL(this.pendingPreviewObjectUrl);
+            this.pendingPreviewObjectUrl = null;
+        }
+        this.pendingPreviewFile = null;
+    },
+
+    _detectMessageMediaType(file) {
+        const mime = (file.type || '').toLowerCase();
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+
+        if (mime.startsWith('image/') || ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(ext)) {
+            return 'image';
+        }
+        if (mime.startsWith('video/') || ['mp4', 'webm', 'mov', 'avi', 'mkv', '3gp', 'm4v'].includes(ext)) {
+            return 'video';
+        }
+        return 'file';
+    },
+
+    openFilePreviewModal(file) {
+        const maxBytes = 200 * 1024 * 1024; // Limite applicative cible : 200 Mo (selon configuration Supabase)
+        if (file.size > maxBytes) {
+            alert('Le fichier dépasse la limite de 200 Mo.');
+            return;
+        }
+
+        this.resetFilePreviewModal();
+        this.pendingPreviewFile = file;
+
+        const imgEl = document.getElementById('preview-stage-img');
+        const vidEl = document.getElementById('preview-stage-video');
+        const docEl = document.getElementById('preview-stage-doc');
+        const captionInput = document.getElementById('media-caption-input');
+
+        imgEl.classList.add('hidden');
+        vidEl.classList.add('hidden');
+        docEl.classList.add('hidden');
+        captionInput.value = document.getElementById('message-input').value.trim();
+
+        const detectedType = this._detectMessageMediaType(file);
+
+        if (detectedType === 'image') {
+            this.pendingPreviewObjectUrl = URL.createObjectURL(file);
+            imgEl.src = this.pendingPreviewObjectUrl;
+            imgEl.classList.remove('hidden');
+        } else if (detectedType === 'video') {
+            this.pendingPreviewObjectUrl = URL.createObjectURL(file);
+            vidEl.src = this.pendingPreviewObjectUrl;
+            vidEl.classList.remove('hidden');
+        } else {
+            const sizeKb = file.size < 1024 * 1024
+                ? `${Math.max(1, Math.round(file.size / 1024))} Ko`
+                : `${(file.size / (1024 * 1024)).toFixed(1)} Mo`;
+            document.getElementById('preview-doc-name').textContent = `${file.name} (${sizeKb})`;
+            docEl.classList.remove('hidden');
+        }
+
+        document.getElementById('modal-media-preview').classList.remove('hidden');
+        captionInput.focus();
+    },
+
+    async confirmAndSendPreviewFile() {
+        if (!this.pendingPreviewFile || !MessagesModule.activeConversationId) return;
+
+        const file = this.pendingPreviewFile;
+        const caption = document.getElementById('media-caption-input').value.trim();
+        const confirmBtn = document.getElementById('btn-confirm-send-media');
+        const originalBtnText = confirmBtn.textContent;
+
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Envoi…';
+
+        try {
+            const rawExt = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+            const msgType = this._detectMessageMediaType(file);
+            const folder = msgType === 'video' ? 'videos' : msgType === 'file' ? 'docs' : 'images';
+            const path = `${this.currentUserId}/${folder}_${Date.now()}.${rawExt}`;
+
+            const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+            if (sessionError || !sessionData?.session?.access_token) throw sessionError || new Error('Session expirée. Reconnectez-vous.');
+            if (!window.tus || !window.tus.Upload) throw new Error('Le module de transfert reprenable est indisponible.');
+            await new Promise((resolve, reject) => {
+                const upload = new window.tus.Upload(file, {
+                    endpoint: SUPABASE_URL + '/storage/v1/upload/resumable',
+                    retryDelays: [0, 1000, 3000, 5000, 10000],
+                    chunkSize: 6 * 1024 * 1024,
+                    headers: { authorization: 'Bearer ' + sessionData.session.access_token, apikey: SUPABASE_ANON_KEY, 'x-upsert': 'false' },
+                    metadata: { bucketName: 'chat-media', objectName: path, contentType: file.type || 'application/octet-stream', cacheControl: '3600' },
+                    onError: reject,
+                    onProgress: (sent, total) => { confirmBtn.textContent = 'Envoi ' + Math.round(sent / total * 100) + '%'; },
+                    onSuccess: resolve
+                });
+                upload.findPreviousUploads().then((previous) => {
+                    if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+                    upload.start();
+                }).catch(reject);
+            });
+
+            const { data: pub } = supabaseClient.storage
+                .from('chat-media')
+                .getPublicUrl(path);
+
+            await MessagesModule.sendMediaMessage({
+                type: msgType,
+                mediaUrl: pub.publicUrl,
+                caption,
+                meta: {
+                    name: file.name,
+                    size: file.size,
+                    mime: file.type || 'application/octet-stream'
+                }
+            });
+
+            const mainInput = document.getElementById('message-input');
+            mainInput.value = '';
+            mainInput.dispatchEvent(new Event('input'));
+
+            this.resetFilePreviewModal();
+            document.getElementById('modal-media-preview').classList.add('hidden');
+        } catch (err) {
+            console.error('Erreur envoi fichier :', err);
+            alert(`Impossible d'envoyer le fichier (${err?.message || 'vérifiez la taille et le bucket chat-media'}).`);
+        } finally {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = originalBtnText;
+        }
+    },
+
+    // =========================================================================
+    // 3. AUDIO FAÇON FACEBOOK MESSENGER (PAUSE/REPRISE + ONDE + ENVOI DIRECT)
+    // =========================================================================
+    bindMessengerAudioEvents() {
+        const recordBtn = document.getElementById('btn-record-audio');
+        const cancelBtn = document.getElementById('btn-cancel-audio');
+        const pauseResumeBtn = document.getElementById('btn-pause-resume-audio');
+        const sendAudioBtn = document.getElementById('btn-send-audio');
+
+        if (!recordBtn) return;
+
+        recordBtn.addEventListener('click', () => this.startMessengerRecording());
+        cancelBtn.addEventListener('click', () => this.cancelMessengerRecording());
+        pauseResumeBtn.addEventListener('click', () => this.togglePauseMessengerRecording());
+        sendAudioBtn.addEventListener('click', () => this.finishAndSendMessengerAudio());
+    },
+
+    async startMessengerRecording() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            alert("L'enregistrement vocal n'est pas supporté par ce navigateur.");
+            return;
+        }
+
+        try {
+            this.audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+                ? 'audio/webm;codecs=opus'
+                : 'audio/webm';
+
+            this.mediaRecorder = new MediaRecorder(this.audioStream, { mimeType });
+            this.audioChunks = [];
+            this.audioSeconds = 0;
+            this.isAudioCancelled = false;
+
+            this.mediaRecorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) this.audioChunks.push(e.data);
+            };
+
+            this.mediaRecorder.onstop = async () => {
+                this.audioStream?.getTracks().forEach((t) => t.stop());
+                clearInterval(this.audioTimerInterval);
+
+                if (this.isAudioCancelled || this.audioChunks.length === 0) {
+                    this.resetMessengerAudioUI();
+                    return;
+                }
+
+                const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
+                await this.uploadAndSendAudioBlob(blob);
+                this.resetMessengerAudioUI();
+            };
+
+            this.mediaRecorder.start(250);
+
+            document.getElementById('chat-footer-bar').classList.add('hidden');
+            document.getElementById('messenger-audio-bar').classList.remove('hidden');
+            document.getElementById('audio-waveform').classList.add('recording');
+            document.getElementById('icon-audio-pause').classList.remove('hidden');
+            document.getElementById('icon-audio-play').classList.add('hidden');
+            document.getElementById('audio-timer').textContent = '0:00';
+
+            this.startAudioTimer();
+        } catch (err) {
+            alert("Autorisez l'accès au microphone pour envoyer un message vocal.");
+        }
+    },
+
+    startAudioTimer() {
+        clearInterval(this.audioTimerInterval);
+        this.audioTimerInterval = setInterval(() => {
+            if (this.mediaRecorder?.state === 'recording') {
+                this.audioSeconds += 1;
+                const hours = Math.floor(this.audioSeconds / 3600);
+                const mins = Math.floor((this.audioSeconds % 3600) / 60);
+                const secs = String(this.audioSeconds % 60).padStart(2, '0');
+                const timeLabel = hours > 0
+                    ? `${hours}:${String(mins).padStart(2, '0')}:${secs}`
+                    : `${mins}:${secs}`;
+                document.getElementById('audio-timer').textContent = timeLabel;
+            }
+        }, 1000);
+    },
+
+    togglePauseMessengerRecording() {
+        if (!this.mediaRecorder) return;
+        const waveEl = document.getElementById('audio-waveform');
+        const pauseIcon = document.getElementById('icon-audio-pause');
+        const playIcon = document.getElementById('icon-audio-play');
+
+        if (this.mediaRecorder.state === 'recording') {
+            this.mediaRecorder.pause();
+            waveEl.classList.remove('recording');
+            pauseIcon.classList.add('hidden');
+            playIcon.classList.remove('hidden');
+        } else if (this.mediaRecorder.state === 'paused') {
+            this.mediaRecorder.resume();
+            waveEl.classList.add('recording');
+            pauseIcon.classList.remove('hidden');
+            playIcon.classList.add('hidden');
+        }
+    },
+
+    cancelMessengerRecording() {
+        this.isAudioCancelled = true;
+        if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+            this.mediaRecorder.stop();
+        } else {
+            this.resetMessengerAudioUI();
+        }
+    },
+
+    finishAndSendMessengerAudio() {
+        this.isAudioCancelled = false;
+        if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
+            this.mediaRecorder.stop();
+        }
+    },
+
+    resetMessengerAudioUI() {
+        clearInterval(this.audioTimerInterval);
+        document.getElementById('messenger-audio-bar')?.classList.add('hidden');
+        document.getElementById('chat-footer-bar')?.classList.remove('hidden');
+        document.getElementById('audio-waveform')?.classList.remove('recording');
+    },
+
+    async uploadAndSendAudioBlob(blob) {
+        if (!MessagesModule.activeConversationId) return;
+        const path = `${this.currentUserId}/voice_${Date.now()}.webm`;
+
+        const { error: upErr } = await supabaseClient.storage
+            .from('chat-media')
+            .upload(path, blob, { contentType: 'audio/webm' });
+
+        if (upErr) {
+            alert("Échec de l'envoi du message vocal.");
+            return;
+        }
+
+        const { data: pub } = supabaseClient.storage
+            .from('chat-media')
+            .getPublicUrl(path);
+
+        await MessagesModule.sendMediaMessage({
+            type: 'audio',
+            mediaUrl: pub.publicUrl,
+            meta: { duration: this.audioSeconds }
+        });
+    },
+
+    // =========================================================================
+    // 4. FAVORIS STICKERS & GIF (AJOUT DEPUIS LES MESSAGES REÇUS)
+    // =========================================================================
+    async loadUserFavorites() {
+        const { data, error } = await supabaseClient
+            .from('user_favorites')
+            .select('*')
+            .eq('user_id', this.currentUserId)
+            .order('created_at', { ascending: false });
+
+        if (!error && data) {
+            this.favoriteStickers = data.filter((f) => f.item_type === 'sticker');
+            this.favoriteGifs = data.filter((f) => f.item_type === 'gif');
+            this.renderStickersGrid();
+            this.renderGifList();
+        }
+    },
+
+    async removeFromFavorites(favoriteId) {
+        if (!favoriteId || !this.currentUserId) return false;
+
+        const { error } = await supabaseClient
+            .from('user_favorites')
+            .delete()
+            .eq('id', favoriteId)
+            .eq('user_id', this.currentUserId);
+
+        if (error) {
+            console.error('Suppression du favori :', error);
+            alert('Impossible de supprimer ce favori. Réessaie.');
+            return false;
+        }
+
+        await this.loadUserFavorites();
+        return true;
+    },
+
+    async addToFavorites(itemType, mediaUrl, label = '') {
+        const { data, error } = await supabaseClient
+            .from('user_favorites')
+            .upsert(
+                {
+                    user_id: this.currentUserId,
+                    item_type: itemType,
+                    media_url: mediaUrl,
+                    label
+                },
+                { onConflict: 'user_id,item_type,media_url' }
+            )
+            .select()
+            .single();
+
+        if (!error && data) {
+            await this.loadUserFavorites();
+            return true;
+        }
+        return false;
+    },
+
+    // =========================================================================
+    // 5. STICKERS PERSONNALISÉS & CRÉATEUR
+    // =========================================================================
+    bindStickerStudioEvents() {
+        const openStudioBtn = document.getElementById('btn-open-sticker-creator');
+        const fileInput = document.getElementById('sticker-source-input');
+        const textInput = document.getElementById('sticker-caption-input');
+        const borderToggle = document.getElementById('sticker-white-border');
+        const saveBtn = document.getElementById('btn-save-sticker');
+        const searchInput = document.getElementById('sticker-search-input');
+        const filterButtons = document.querySelectorAll('[data-sticker-filter]');
+
+        if (searchInput && !searchInput.dataset.bound) {
+            searchInput.dataset.bound = 'true';
+            searchInput.addEventListener('input', () => this.renderStickersGrid());
+        }
+
+        filterButtons.forEach((button) => {
+            if (button.dataset.bound) return;
+            button.dataset.bound = 'true';
+            button.addEventListener('click', () => {
+                this.stickerLibraryFilter = button.dataset.stickerFilter || 'all';
+                filterButtons.forEach((item) => {
+                    const active = item === button;
+                    item.classList.toggle('active', active);
+                    item.setAttribute('aria-pressed', String(active));
+                });
+                this.renderStickersGrid();
+            });
+        });
+
+        if (!openStudioBtn) return;
+
+        openStudioBtn.addEventListener('click', () => {
+            document.getElementById('expression-picker').classList.add('hidden');
+            document.getElementById('modal-sticker-creator').classList.remove('hidden');
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    this._stickerSourceImg = img;
+                    this.renderStickerPreview();
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        textInput.addEventListener('input', () => this.renderStickerPreview());
+        borderToggle.addEventListener('change', () => this.renderStickerPreview());
+        saveBtn.addEventListener('click', () => this.saveCustomSticker());
+    },
+
+    renderStickerPreview() {
+        const canvas = document.getElementById('sticker-canvas');
+        if (!canvas || !this._stickerSourceImg) return;
+
+        const ctx = canvas.getContext('2d');
+        const size = 300;
+        canvas.width = size;
+        canvas.height = size;
+        ctx.clearRect(0, 0, size, size);
+
+        const withBorder = document.getElementById('sticker-white-border').checked;
+        const caption = document.getElementById('sticker-caption-input').value.trim();
+        const pad = withBorder ? 22 : 8;
+        const boxSize = size - pad * 2;
+
+        ctx.save();
+        this._roundRectPath(ctx, pad, pad, boxSize, boxSize, 36);
+        ctx.clip();
+
+        const img = this._stickerSourceImg;
+        const scale = Math.max(boxSize / img.width, boxSize / img.height);
+        const drawW = img.width * scale;
+        const drawH = img.height * scale;
+        ctx.drawImage(img, pad + (boxSize - drawW) / 2, pad + (boxSize - drawH) / 2, drawW, drawH);
+        ctx.restore();
+
+        if (withBorder) {
+            ctx.save();
+            this._roundRectPath(ctx, pad, pad, boxSize, boxSize, 36);
+            ctx.lineWidth = 10;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        if (caption) {
+            ctx.save();
+            ctx.font = 'bold 26px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = '#0f172a';
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeText(caption, size / 2, size - pad - 18);
+            ctx.fillText(caption, size / 2, size - pad - 18);
+            ctx.restore();
+        }
+    },
+
+    _roundRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    },
+
+    async saveCustomSticker() {
+        const canvas = document.getElementById('sticker-canvas');
+        if (!this._stickerSourceImg) {
+            alert("Choisissez d'abord une image pour créer votre sticker.");
+            return;
+        }
+
+        const label = document.getElementById('sticker-caption-input').value.trim() || 'Mon sticker';
+        const saveBtn = document.getElementById('btn-save-sticker');
+        saveBtn.disabled = true;
+
+        try {
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 0.92));
+            const path = `${this.currentUserId}/sticker_${Date.now()}.png`;
+
+            const { error: upErr } = await supabaseClient.storage
+                .from('chat-media')
+                .upload(path, blob, { contentType: 'image/png' });
+
+            if (upErr) throw upErr;
+
+            const { data: pub } = supabaseClient.storage
+                .from('chat-media')
+                .getPublicUrl(path);
+
+            const { data: inserted, error: dbErr } = await supabaseClient
+                .from('user_stickers')
+                .insert({ owner_id: this.currentUserId, label, image_url: pub.publicUrl })
+                .select()
+                .single();
+
+            if (dbErr) throw dbErr;
+
+            this.userStickers.unshift(inserted);
+            this.renderStickersGrid();
+
+            if (MessagesModule.activeConversationId) {
+                await MessagesModule.sendMediaMessage({
+                    type: 'sticker',
+                    mediaUrl: inserted.image_url,
+                    meta: { label }
+                });
+            }
+
+            document.getElementById('modal-sticker-creator').classList.add('hidden');
+            document.getElementById('sticker-caption-input').value = '';
+            this._stickerSourceImg = null;
+        } catch (err) {
+            alert("Impossible d'enregistrer le sticker.");
+        } finally {
+            saveBtn.disabled = false;
+        }
+    },
+
+    async deleteOwnSticker(stickerId, imageUrl) {
+        if (!stickerId || !this.currentUserId) return false;
+        if (!confirm('Supprimer définitivement ce sticker personnel ?')) return false;
+
+        const { error } = await supabaseClient
+            .from('user_stickers')
+            .delete()
+            .eq('id', stickerId)
+            .eq('owner_id', this.currentUserId);
+
+        if (error) {
+            console.error('Suppression du sticker personnel :', error);
+            alert('Impossible de supprimer ce sticker. Réessaie.');
+            return false;
+        }
+
+        this.userStickers = this.userStickers.filter((sticker) => sticker.id !== stickerId);
+
+        // Nettoyage du fichier associé, uniquement dans le dossier de l'utilisateur.
+        try {
+            const marker = '/chat-media/';
+            const url = new URL(imageUrl);
+            const markerIndex = url.pathname.indexOf(marker);
+            if (markerIndex !== -1) {
+                const storagePath = decodeURIComponent(url.pathname.slice(markerIndex + marker.length));
+                if (storagePath.startsWith(`${this.currentUserId}/`)) {
+                    const { error: storageError } = await supabaseClient.storage
+                        .from('chat-media')
+                        .remove([storagePath]);
+                    if (storageError) console.warn('Nettoyage du fichier sticker :', storageError);
+                }
+            }
+        } catch (cleanupError) {
+            console.warn('Nettoyage du fichier sticker impossible :', cleanupError);
+        }
+
+        this.renderStickersGrid();
+        return true;
+    },
+
+    async loadUserStickers() {
+        const { data, error } = await supabaseClient
+            .from('user_stickers')
+            .select('*')
+            .eq('owner_id', this.currentUserId)
+            .order('created_at', { ascending: false });
+
+        if (!error && data) {
+            this.userStickers = data;
+            this.renderStickersGrid();
+        }
+    },
+
+    renderStickersGrid() {
+        const grid = document.getElementById('stickers-grid');
+        if (!grid) return;
+
+        grid.innerHTML = '';
+
+        const searchInput = document.getElementById('sticker-search-input');
+        const query = (searchInput?.value || '').trim().toLocaleLowerCase('fr');
+        const filter = this.stickerLibraryFilter || 'all';
+        const sources = [];
+
+        if (filter === 'all' || filter === 'mine') {
+            this.userStickers.forEach((st) => {
+                sources.push({
+                    id: st.id,
+                    url: st.image_url,
+                    label: st.label || 'Mon sticker',
+                    source: 'mine'
+                });
+            });
+        }
+
+        if (filter === 'all' || filter === 'favorites') {
+            this.favoriteStickers.forEach((fav) => {
+                sources.push({
+                    url: fav.media_url,
+                    label: fav.label || 'Favori',
+                    source: 'favorites',
+                    favoriteId: fav.id
+                });
+            });
+        }
+
+        const seenUrls = new Set();
+        const filtered = sources.filter((item) => {
+            if (!item.url || seenUrls.has(item.url)) return false;
+            seenUrls.add(item.url);
+            return !query || item.label.toLocaleLowerCase('fr').includes(query);
+        });
+
+        if (filtered.length === 0) {
+            const hasAnyInCategory = sources.length > 0;
+            const emptyMessage = !hasAnyInCategory
+                ? (filter === 'mine'
+                    ? 'Vous n’avez pas encore créé de sticker.'
+                    : filter === 'favorites'
+                        ? 'Vous n’avez pas encore de stickers favoris.'
+                        : 'Aucun sticker. Créez le vôtre ou ajoutez un sticker reçu en favori.')
+                : 'Aucun sticker ne correspond à votre recherche.';
+            const empty = document.createElement('p');
+            empty.className = 'picker-empty';
+            empty.textContent = emptyMessage;
+            grid.appendChild(empty);
+            return;
+        }
+
+        filtered.forEach((item) => {
+            const tile = document.createElement('div');
+            tile.className = 'media-favorite-tile';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'media-tile-btn';
+            btn.title = item.label;
+            const img = document.createElement('img');
+            img.src = item.url;
+            img.alt = item.label;
+            img.loading = 'lazy';
+            btn.appendChild(img);
+
+            btn.addEventListener('click', async () => {
+                document.getElementById('expression-picker').classList.add('hidden');
+                await MessagesModule.sendMediaMessage({
+                    type: 'sticker',
+                    mediaUrl: item.url,
+                    meta: { label: item.label }
+                });
+            });
+            tile.appendChild(btn);
+
+            if (item.source === 'mine' && item.id) {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'media-favorite-remove';
+                removeBtn.textContent = '×';
+                removeBtn.title = 'Supprimer mon sticker';
+                removeBtn.setAttribute('aria-label', 'Supprimer ce sticker personnel');
+                removeBtn.addEventListener('click', async (event) => {
+                    event.stopPropagation();
+                    await this.deleteOwnSticker(item.id, item.url);
+                });
+                tile.appendChild(removeBtn);
+            }
+
+            if (item.favoriteId) {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'media-favorite-remove';
+                removeBtn.textContent = '×';
+                removeBtn.title = 'Retirer des favoris';
+                removeBtn.setAttribute('aria-label', 'Retirer ce sticker des favoris');
+                removeBtn.addEventListener('click', async (event) => {
+                    event.stopPropagation();
+                    await this.removeFromFavorites(item.favoriteId);
+                });
+                tile.appendChild(removeBtn);
+            }
+
+            grid.appendChild(tile);
+        });
+    },
+
+    // =========================================================================
+    // 6. GIF (BIBLIOTHÈQUE + FAVORIS + CRÉATEUR)
+    // =========================================================================
+    bindGifEvents() {
+        const filterButtons = document.querySelectorAll('[data-gif-filter]');
+        filterButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                this.gifLibraryFilter = button.dataset.gifFilter || 'all';
+                filterButtons.forEach((item) => {
+                    const active = item === button;
+                    item.classList.toggle('active', active);
+                    item.setAttribute('aria-pressed', String(active));
+                });
+                this.renderGifList();
+            });
+        });
+
+        // Recherche de vrais GIF via une Edge Function : la clé GIPHY reste côté serveur.
+        const input = document.getElementById('gif-search-input');
+        if (input && !input.dataset.bound) {
+            input.dataset.bound = 'true';
+            input.addEventListener('input', () => {
+                clearTimeout(this.gifSearchTimer);
+                const query = input.value.trim();
+                if (query.length < 2) {
+                    this.gifSearchRequestId++;
+                    this.gifSearchResults = [];
+                    this.setGifSearchStatus(query ? 'Tape au moins 2 caractères.' : '');
+                    this.renderGifList();
+                    return;
+                }
+                this.setGifSearchStatus('Recherche…');
+                this.gifSearchTimer = setTimeout(() => this.searchGifs(query), 450);
+            });
+        }
+        this.renderGifList();
+        this.ensureGifCreator();
+    },
+
+    ensureGifCreator() {
+        if (document.getElementById('modal-gif-creator')) return;
+        const modal = document.createElement('div');
+        modal.id = 'modal-gif-creator';
+        modal.className = 'modal-backdrop hidden';
+        modal.innerHTML = `
+            <div class="modal-card gif-creator-card" role="dialog" aria-modal="true" aria-labelledby="gif-creator-title">
+                <div class="modal-header">
+                    <h3 id="gif-creator-title">Créer mon GIF</h3>
+                    <button type="button" class="modal-close" data-gif-close aria-label="Fermer">&times;</button>
+                </div>
+                <div class="modal-body stacked-form">
+                    <p class="settings-sub">Choisis une photo : PulseChat lui ajoutera une animation en boucle.</p>
+                    <label class="btn-secondary-sm gif-source-label">Choisir une image
+                        <input id="gif-source-input" type="file" accept="image/*,.gif" hidden>
+                    </label>
+                    <input id="gif-title-input" type="text" maxlength="60" placeholder="Nom de mon GIF">
+                    <div class="gif-creator-preview"><img id="gif-creator-preview" alt="Aperçu de mon GIF" class="hidden"><p id="gif-creator-hint">L'aperçu apparaîtra ici.</p></div>
+                    <div class="settings-actions">
+                        <button type="button" class="btn-secondary-sm" id="btn-generate-gif">Créer l'animation</button>
+                        <button type="button" class="btn-primary-sm" id="btn-save-gif" disabled>Enregistrer</button>
+                    </div>
+                    <p id="gif-creator-status" class="settings-sub" role="status"></p>
+                </div>
+            </div>`;
+        document.body.appendChild(modal);
+        modal.querySelector('[data-gif-close]').addEventListener('click', () => this.closeGifCreator());
+        modal.addEventListener('click', (event) => { if (event.target === modal) this.closeGifCreator(); });
+        modal.querySelector('#gif-source-input').addEventListener('change', (event) => {
+            this.gifCreatorFile = event.target.files?.[0] || null;
+            this.gifCreatorBlob = null;
+            modal.querySelector('#btn-save-gif').disabled = true;
+            modal.querySelector('#gif-creator-status').textContent = this.gifCreatorFile ? 'Image sélectionnée. Crée maintenant ton animation.' : '';
+        });
+        modal.querySelector('#btn-generate-gif').addEventListener('click', () => this.generatePersonalGif());
+        modal.querySelector('#btn-save-gif').addEventListener('click', () => this.savePersonalGif());
+        document.getElementById('btn-create-personal-gif')?.addEventListener('click', () => this.openGifCreator());
+    },
+
+    openGifCreator() {
+        this.ensureGifCreator();
+        document.getElementById('modal-gif-creator')?.classList.remove('hidden');
+    },
+
+    closeGifCreator() {
+        document.getElementById('modal-gif-creator')?.classList.add('hidden');
+        if (this.gifCreatorPreviewUrl) URL.revokeObjectURL(this.gifCreatorPreviewUrl);
+        this.gifCreatorPreviewUrl = null;
+        this.gifCreatorBlob = null;
+        this.gifCreatorFile = null;
+    },
+
+    async generatePersonalGif() {
+        const modal = document.getElementById('modal-gif-creator');
+        const status = modal?.querySelector('#gif-creator-status');
+        const generateBtn = modal?.querySelector('#btn-generate-gif');
+        const saveBtn = modal?.querySelector('#btn-save-gif');
+        const file = this.gifCreatorFile;
+        if (!file) { if (status) status.textContent = 'Choisis d’abord une image.'; return; }
+        if (file.size > 8 * 1024 * 1024) { if (status) status.textContent = 'Image trop lourde : maximum 8 Mo.'; return; }
+        if (file.type === 'image/gif') {
+            this.gifCreatorBlob = file;
+        } else {
+            if (typeof GIF === 'undefined') { if (status) status.textContent = 'Le créateur GIF ne s’est pas chargé. Recharge la page et réessaie.'; return; }
+            generateBtn.disabled = true;
+            if (status) status.textContent = 'Création de l’animation…';
+            try {
+                const image = await new Promise((resolve, reject) => {
+                    const img = new Image();
+                    const url = URL.createObjectURL(file);
+                    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+                    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Image illisible')); };
+                    img.src = url;
+                });
+                const maxSide = 360;
+                const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+                const width = Math.max(1, Math.round(image.naturalWidth * scale));
+                const height = Math.max(1, Math.round(image.naturalHeight * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = width; canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                const encoder = new GIF({ workers: 2, quality: 12, width, height, workerScript: 'js/vendor/gif.worker.js' });
+                for (let frame = 0; frame < 16; frame++) {
+                    const phase = frame / 15;
+                    const zoom = 1 + (phase < 0.5 ? phase : 1 - phase) * 0.12;
+                    ctx.clearRect(0, 0, width, height);
+                    ctx.save();
+                    ctx.translate(width / 2, height / 2);
+                    ctx.scale(zoom, zoom);
+                    ctx.drawImage(image, -width / 2, -height / 2, width, height);
+                    ctx.restore();
+                    encoder.addFrame(canvas, { copy: true, delay: 90 });
+                }
+                this.gifCreatorBlob = await new Promise((resolve, reject) => {
+                    encoder.on('finished', resolve);
+                    encoder.on('abort', () => reject(new Error('Création annulée')));
+                    encoder.render();
+                });
+            } catch (error) {
+                console.error('Création GIF :', error);
+                if (status) status.textContent = 'Impossible de créer le GIF : ' + (error.message || 'erreur inconnue');
+                generateBtn.disabled = false;
+                return;
+            }
+            generateBtn.disabled = false;
+        }
+        if (this.gifCreatorPreviewUrl) URL.revokeObjectURL(this.gifCreatorPreviewUrl);
+        this.gifCreatorPreviewUrl = URL.createObjectURL(this.gifCreatorBlob);
+        const preview = modal.querySelector('#gif-creator-preview');
+        preview.src = this.gifCreatorPreviewUrl;
+        preview.classList.remove('hidden');
+        modal.querySelector('#gif-creator-hint').classList.add('hidden');
+        saveBtn.disabled = false;
+        if (status) status.textContent = 'GIF prêt ! Tu peux maintenant l’enregistrer dans ta bibliothèque.';
+    },
+
+    async loadUserGifs() {
+        const { data, error } = await supabaseClient.from('user_gifs').select('*').eq('owner_id', this.currentUserId).order('created_at', { ascending: false });
+        if (error) { console.warn('Bibliothèque GIF personnelle indisponible :', error.message); return; }
+        this.userGifs = data || [];
+        this.renderGifList();
+    },
+
+    async savePersonalGif() {
+        const modal = document.getElementById('modal-gif-creator');
+        if (!this.gifCreatorBlob || !this.currentUserId) return;
+        const button = modal.querySelector('#btn-save-gif');
+        const status = modal.querySelector('#gif-creator-status');
+        const title = modal.querySelector('#gif-title-input').value.trim() || 'Mon GIF';
+        button.disabled = true;
+        status.textContent = 'Enregistrement…';
+        try {
+            const path = `${this.currentUserId}/gif_${Date.now()}.gif`;
+            const { error: uploadError } = await supabaseClient.storage.from('chat-media').upload(path, this.gifCreatorBlob, { contentType: 'image/gif', upsert: false });
+            if (uploadError) throw uploadError;
+            const { data: pub } = supabaseClient.storage.from('chat-media').getPublicUrl(path);
+            const { data, error } = await supabaseClient.from('user_gifs').insert({ owner_id: this.currentUserId, label: title, media_url: pub.publicUrl, storage_path: path }).select().single();
+            if (error) throw error;
+            this.userGifs.unshift(data);
+            this.renderGifList();
+            status.textContent = 'GIF enregistré dans Mes GIF.';
+            setTimeout(() => this.closeGifCreator(), 500);
+        } catch (error) {
+            console.error('Enregistrement GIF personnel :', error);
+            status.textContent = 'Enregistrement impossible : ' + (error.message || 'vérifie la configuration SQL et le stockage.');
+            button.disabled = false;
+        }
+    },
+
+    setGifSearchStatus(message, isError = false) {
+        const status = document.getElementById('gif-search-status');
+        if (!status) return;
+        status.textContent = message;
+        status.classList.toggle('error', isError);
+    },
+
+    async searchGifs(query) {
+        const requestId = ++this.gifSearchRequestId;
+        try {
+            const { data, error } = await supabaseClient.functions.invoke('giphy-search', {
+                body: { query }
+            });
+            if (requestId !== this.gifSearchRequestId) return;
+            if (error) throw error;
+            this.gifSearchResults = Array.isArray(data?.results) ? data.results : [];
+            this.setGifSearchStatus(this.gifSearchResults.length ? 'Powered by GIPHY' : 'Aucun GIF trouvé. Essaie un autre mot.');
+            this.renderGifList();
+        } catch (error) {
+            if (requestId !== this.gifSearchRequestId) return;
+            console.error('Recherche GIF :', error);
+            this.setGifSearchStatus('Recherche indisponible. Vérifie la connexion au service GIF.', true);
+            this.gifSearchResults = [];
+            this.renderGifList();
+        }
+    },
+
+    renderGifList() {
+        const list = document.getElementById('gifs-grid');
+        if (!list) return;
+        list.innerHTML = '';
+
+        const input = document.getElementById('gif-search-input');
+        const isSearching = Boolean(input?.value.trim());
+        const filters = document.getElementById('gif-library-filters');
+        const mine = this.userGifs.map(gif => ({ url: gif.media_url, title: gif.label || 'Mon GIF', ownGifId: gif.id }));
+        if (filters) filters.classList.toggle('hidden', isSearching);
+
+        const seenUrls = new Set();
+        const combined = [];
+        const favorites = this.favoriteGifs.map(fav => ({
+            url: fav.media_url,
+            title: fav.label || 'GIF favori',
+            favoriteId: fav.id
+        }));
+
+        let source;
+        if (isSearching) {
+            source = this.gifSearchResults;
+        } else if (this.gifLibraryFilter === 'popular') {
+            source = this.starterGifs;
+        } else if (this.gifLibraryFilter === 'mine') {
+            source = mine;
+        } else if (this.gifLibraryFilter === 'favorites') {
+            source = favorites;
+        } else {
+            source = [...mine, ...favorites, ...this.starterGifs];
+        }
+
+        source.forEach(gif => {
+            if (!gif.url || seenUrls.has(gif.url) || (!/^https:\/\/media[0-9]*\.giphy\.com\//i.test(gif.url) && !gif.ownGifId)) return;
+            seenUrls.add(gif.url);
+            combined.push(gif);
+        });
+
+        if (!combined.length && !isSearching) {
+            const empty = document.createElement('p');
+            empty.className = 'gif-library-empty';
+            empty.textContent = this.gifLibraryFilter === 'favorites'
+                ? 'Aucun GIF favori pour le moment.'
+                : 'Aucun GIF disponible pour le moment.';
+            list.appendChild(empty);
+            return;
+        }
+
+        combined.forEach((gif) => {
+            const tile = document.createElement('div');
+            tile.className = 'media-favorite-tile';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'media-tile-btn gif-tile';
+            btn.title = gif.title;
+            const img = document.createElement('img');
+            img.src = gif.url;
+            img.alt = gif.title || 'GIF animé';
+            img.loading = 'lazy';
+            btn.appendChild(img);
+
+            btn.addEventListener('click', async () => {
+                document.getElementById('expression-picker').classList.add('hidden');
+                await MessagesModule.sendMediaMessage({
+                    type: 'gif',
+                    mediaUrl: gif.url,
+                    meta: { title: gif.title || 'GIF' }
+                });
+            });
+            tile.appendChild(btn);
+
+            if (gif.ownGifId) {
+                const removeOwnBtn = document.createElement('button');
+                removeOwnBtn.type = 'button'; removeOwnBtn.className = 'media-favorite-remove'; removeOwnBtn.textContent = '×';
+                removeOwnBtn.title = 'Supprimer mon GIF'; removeOwnBtn.setAttribute('aria-label', 'Supprimer mon GIF');
+                removeOwnBtn.addEventListener('click', async (event) => { event.stopPropagation(); await this.deleteOwnGif(gif.ownGifId); });
+                tile.appendChild(removeOwnBtn);
+            }
+            if (gif.favoriteId) {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'media-favorite-remove';
+                removeBtn.textContent = '×';
+                removeBtn.title = 'Retirer des favoris';
+                removeBtn.setAttribute('aria-label', 'Retirer ce GIF des favoris');
+                removeBtn.addEventListener('click', async (event) => {
+                    event.stopPropagation();
+                    await this.removeFromFavorites(gif.favoriteId);
+                });
+                tile.appendChild(removeBtn);
+            }
+
+            list.appendChild(tile);
+        });
+    },
+
+    async deleteOwnGif(gifId) {
+        const gif = this.userGifs.find(item => item.id === gifId);
+        if (!gif || !confirm('Supprimer ce GIF personnel ?')) return;
+        const { error } = await supabaseClient.from('user_gifs').delete().eq('id', gifId).eq('owner_id', this.currentUserId);
+        if (error) { alert('Impossible de supprimer ce GIF.'); return; }
+        this.userGifs = this.userGifs.filter(item => item.id !== gifId);
+        if (gif.storage_path) {
+            const { error: storageError } = await supabaseClient.storage.from('chat-media').remove([gif.storage_path]);
+            if (storageError) console.warn('Nettoyage du GIF :', storageError);
+        }
+        this.renderGifList();
+    },
+
+};

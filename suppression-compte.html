@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suppression de compte — PulseChat</title>
+    <meta name="theme-color" content="#1d4ed8">
+    <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
+    <style>
+        :root {
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #475569;
+            --accent: #1d4ed8;
+            --border: #e2e8f0;
+            --todo-bg: #fef08a;
+            --todo-text: #422006;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #0b1220;
+                --card: #111a2e;
+                --text: #e5e7eb;
+                --muted: #94a3b8;
+                --accent: #60a5fa;
+                --border: #1f2a44;
+                --todo-bg: #854d0e;
+                --todo-text: #fef9c3;
+            }
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+            line-height: 1.65;
+        }
+        .page { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+        header.top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+        header.top img { width: 44px; height: 44px; border-radius: 12px; }
+        header.top strong { font-size: 1.15rem; }
+        article { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px 20px; }
+        h1 { font-size: 1.6rem; margin: 0 0 4px; line-height: 1.25; }
+        h2 { font-size: 1.15rem; margin: 28px 0 8px; color: var(--accent); }
+        .meta { color: var(--muted); font-size: .9rem; margin: 0 0 12px; }
+        ol, ul { padding-left: 22px; margin: 8px 0; }
+        li { margin: 6px 0; }
+        a { color: var(--accent); }
+        mark.todo { background: var(--todo-bg); color: var(--todo-text); padding: 1px 6px; border-radius: 6px; font-weight: 600; }
+        footer { color: var(--muted); font-size: .88rem; text-align: center; margin-top: 18px; }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <header class="top">
+            <img src="assets/icons/icon-192.png" alt="Logo PulseChat">
+            <strong>PulseChat</strong>
+        </header>
+
+        <article>
+            <h1>Supprimer votre compte PulseChat</h1>
+            <p class="meta">Dernière mise à jour : 30 novembre 2026</p>
+
+            <h2>Option 1 : depuis l’application (immédiat)</h2>
+            <ol>
+                <li>Connectez-vous à PulseChat.</li>
+                <li>Ouvrez votre profil en touchant votre nom ou votre photo.</li>
+                <li>Faites défiler jusqu’en bas et touchez <strong>« Supprimer mon compte »</strong>.</li>
+                <li>Tapez <strong>SUPPRIMER</strong> pour confirmer, puis validez.</li>
+            </ol>
+            <p>La suppression est immédiate et <strong>définitive</strong>.</p>
+
+            <h2>Option 2 : si vous ne pouvez plus vous connecter</h2>
+            <p>
+                Envoyez-nous un e-mail à <mark class="todo">techstoneone@gmail.com</mark> avec pour objet « Suppression de compte PulseChat », en indiquant l’adresse e-mail et le nom d’utilisateur du compte concerné. Nous supprimons le compte dans un délai maximum de 30 jours, après avoir vérifié qu’il vous appartient.
+            </p>
+
+            <h2>Ce qui est supprimé</h2>
+            <ul>
+                <li>Votre profil : nom, nom d’utilisateur, adresse e-mail, photo, biographie, pays et numéro de téléphone.</li>
+                <li>Vos messages envoyés, vos conversations et vos fichiers (photos, vidéos, messages vocaux, documents).</li>
+                <li>Vos statuts, vos stickers et GIF favoris, vos blocages et vos signalements.</li>
+            </ul>
+
+            <h2>Ce qui peut subsister</h2>
+            <ul>
+                <li>Des copies de sauvegarde chez notre hébergeur, effacées automatiquement après un délai limité.</li>
+                <li>Les données que nous avons l’obligation légale de conserver, le cas échéant.</li>
+            </ul>
+
+            <p>Pour en savoir plus, consultez notre <a href="confidentialite.html">politique de confidentialité</a>.</p>
+        </article>
+
+        <footer>
+            <a href="login.html">Retour à PulseChat</a> · <a href="confidentialite.html">Politique de confidentialité</a>
+        </footer>
+    </div>
+</body>
+</html>
