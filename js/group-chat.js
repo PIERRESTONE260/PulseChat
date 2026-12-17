@@ -81,7 +81,7 @@ const GroupChatModule = {
  },
  async openSettings(){
   const id=MessagesModule.activeConversationId,group=ConversationsModule.conversations.find(c=>c.id===id&&c.is_group);if(!group)return;
-  const admin=group.created_by===AppController.currentUser.id||group.members?.some(m=>m.id===AppController.currentUser.id&&['owner','admin'].includes(m.role));
+  const admin=group.created_by===AppController.currentUser.id||group.myRole==='owner'||group.myRole==='admin';
   if(!admin){alert('Seuls les administrateurs peuvent modifier les paramètres du groupe.');return}
   this.activeGroup=group;this.renderModerationMembers(group);document.getElementById('group-settings-title').textContent=group.title||'Paramètres du groupe';
   document.getElementById('group-can-send').checked=group.group_settings?.can_send_messages!==false;
