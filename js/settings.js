@@ -30,7 +30,8 @@ const SettingsModule = {
     sections: [],
 
     NOTIFICATIONS_KEY: 'pulsechat_notifications_v1',
-    notificationPrefs: { enabled: true, sound: true, browser: true },
+    notificationPrefs: { enabled: true, sound: true, browser: true, soundId: 'classic' },
+    pendingNotificationSound: null,
     pushBusy: false,
     // À renseigner avec la clé publique VAPID du projet. Ne jamais mettre la clé privée ici.
     PUSH_VAPID_PUBLIC_KEY: PULSECHAT_VAPID_PUBLIC_KEY,
@@ -208,6 +209,9 @@ const SettingsModule = {
 
         const body = document.getElementById('settings-body');
         body?.addEventListener('click', (e) => this.handleClick(e));
+        body?.addEventListener('change', (e) => {
+            if (e.target.matches('[data-sound-select]')) this.pendingNotificationSound = e.target.value;
+        });
         body?.addEventListener('submit', (e) => this.handleSubmit(e));
 
         // Le numéro vient d'être enregistré ou modifié : on rafraîchit
@@ -280,7 +284,13 @@ const SettingsModule = {
                 this.requestNotificationPermission();
                 break;
             case 'notification-test-sound':
-                MessagesModule?.playIncomingMessageSound?.();
+                MessagesModule?.playNotificationSound?.(this.pendingNotificationSound || this.notificationPrefs.soundId || 'classic');
+                break;
+            case 'notification-apply-sound':
+                this.notificationPrefs.soundId = this.pendingNotificationSound || this.notificationPrefs.soundId || 'classic';
+                this.notificationPrefs.sound = true;
+                this.saveNotificationPrefs();
+                this.rerenderSection('notifications');
                 break;
             case 'push-enable':
                 this.enablePushNotifications();
@@ -698,10 +708,13 @@ const SettingsModule = {
             this.notificationPrefs = {
                 enabled: saved.enabled !== false,
                 sound: saved.sound !== false,
-                browser: saved.browser !== false
+                browser: saved.browser !== false,
+                soundId: saved.soundId || 'classic'
             };
+            this.pendingNotificationSound = this.notificationPrefs.soundId;
         } catch (_) {
-            this.notificationPrefs = { enabled: true, sound: true, browser: true };
+            this.notificationPrefs = { enabled: true, sound: true, browser: true, soundId: 'classic' };
+            this.pendingNotificationSound = 'classic';
         }
     },
 
@@ -824,9 +837,11 @@ const SettingsModule = {
     renderNotifications(body) {
         const rows = [
             ['enabled', 'Notifications de messages', 'Recevoir les alertes lors des nouveaux messages.'],
-            ['sound', 'Son des messages', 'Jouer le son PulseChat par défaut à la réception.'],
+            ['sound', 'Son des messages', 'Activer le son choisi lors de la réception.'],
             ['browser', 'Notifications du navigateur', 'Afficher une alerte même lorsque PulseChat est dans un autre onglet.']
         ];
+        const presets = MessagesModule?.notificationSoundPresets || [{ id: 'classic', name: '1. Classique' }];
+        const selectedSound = this.pendingNotificationSound || this.notificationPrefs.soundId || 'classic';
         body.innerHTML = rows.map(([key, title, description]) => {
             const checked = this.notificationPrefs[key] ? 'checked' : '';
             const disabled = key !== 'enabled' && !this.notificationPrefs.enabled ? 'disabled' : '';
@@ -835,6 +850,17 @@ const SettingsModule = {
                 <button type="button" class="settings-switch ${checked ? 'active' : ''}" role="switch" aria-checked="${!!this.notificationPrefs[key]}" aria-label="${title}" data-act="notification-toggle" data-key="${key}" ${disabled}><span></span></button>
             </div>`;
         }).join('') + `
+            <div class="settings-sound-picker">
+                <label for="pulsechat-notification-sound"><strong>Choisir une sonnerie</strong></label>
+                <select id="pulsechat-notification-sound" data-sound-select>
+                    ${presets.map((preset) => `<option value="${this.esc(preset.id)}" ${preset.id === selectedSound ? 'selected' : ''}>${this.esc(preset.name)}</option>`).join('')}
+                </select>
+                <p class="settings-sub">Écoutez la sonnerie avant de l'appliquer. La sonnerie appliquée sera utilisée pour les prochains messages.</p>
+                <div class="settings-actions">
+                    <button type="button" class="btn-secondary-sm" data-act="notification-test-sound">Écouter le son</button>
+                    <button type="button" class="btn-primary-sm" data-act="notification-apply-sound">Appliquer</button>
+                </div>
+            </div>
             <p class="settings-sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Autorisation du navigateur accordée.' : Notification.permission === 'denied' ? 'Notifications bloquées par le navigateur.' : 'Le navigateur demandera votre autorisation.') : 'Notifications du navigateur non prises en charge.'}</p>
             <p class="settings-help">Push en arrière-plan : recevez une alerte même lorsque PulseChat est fermé, après configuration des clés VAPID et de Supabase.</p>
             <div class="settings-actions">
@@ -842,7 +868,6 @@ const SettingsModule = {
                 <button type="button" class="btn-secondary-sm" data-act="push-disable">Désactiver sur cet appareil</button>
             </div>
             <div class="settings-actions">
-                <button type="button" class="btn-secondary-sm" data-act="notification-test-sound">Tester le son</button>
                 <button type="button" class="btn-secondary-sm" data-act="notification-permission">Autoriser les notifications</button>
             </div>
         `;
