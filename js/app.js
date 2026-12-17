@@ -158,15 +158,6 @@ const AppController = {
         }
 
         shell.classList.remove('mobile-chat-open');
-        const composerInput = document.getElementById('message-input');
-        const composerSend = document.getElementById('btn-send-message');
-        const composerMic = document.getElementById('btn-record-audio');
-        const groupUnavailable = isGroup && !!peerProfile.group_deleted_at;
-        if (composerInput) { composerInput.disabled = groupUnavailable; composerInput.placeholder = groupUnavailable ? 'Ce groupe a été supprimé.' : 'Écrire un message…'; }
-        if (composerSend) composerSend.disabled = groupUnavailable;
-        if (composerMic) composerMic.disabled = groupUnavailable;
-        document.getElementById('message-form')?.classList.toggle('group-deleted-form', groupUnavailable);
-
         if (typeof ConversationsModule !== 'undefined' && typeof ConversationsModule.setActiveConversation === 'function') {
             ConversationsModule.setActiveConversation(null);
         }
@@ -579,6 +570,15 @@ const AppController = {
         if (typeof MessagesModule !== 'undefined' && typeof MessagesModule.openConversationMessages === 'function') {
             await MessagesModule.openConversationMessages(conversationId);
         }
+
+        const composerInput = document.getElementById('message-input');
+        const composerSend = document.getElementById('btn-send-message');
+        const composerMic = document.getElementById('btn-record-audio');
+        const groupUnavailable = isGroup && !!peerProfile.group_deleted_at;
+        if (composerInput) { composerInput.disabled = groupUnavailable; composerInput.placeholder = groupUnavailable ? 'Ce groupe a été supprimé.' : 'Écrire un message…'; }
+        if (composerSend) composerSend.disabled = groupUnavailable;
+        if (composerMic) composerMic.disabled = groupUnavailable;
+        document.getElementById('message-form')?.classList.toggle('group-deleted-form', groupUnavailable);
 
         if (window.innerWidth > 768) {
             document.getElementById('message-input')?.focus();
