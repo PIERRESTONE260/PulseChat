@@ -59,3 +59,25 @@ with check(sender_id=(select auth.uid()) and exists(
  and not exists(select 1 from public.group_bans gb where gb.conversation_id=c.id and gb.user_id=(select auth.uid()))
  and (not c.is_group or coalesce((c.group_settings->>'can_send_messages')::boolean,true) or c.created_by=(select auth.uid()) or cm.role in ('owner','admin'))
 ));
+
+
+-- Les changements de rôle ne peuvent pas être auto-attribués par un membre.
+create or replace function private.guard_group_member_role()
+returns trigger language plpgsql security invoker set search_path=''
+as $$
+begin
+ if old.role is distinct from new.role and not (select private.is_group_admin(old.conversation_id)) then
+  raise exception 'Seul un administrateur peut modifier les rôles du groupe';
+ end if;
+ return new;
+end;
+$$;
+drop trigger if exists trg_guard_group_member_role on public.conversation_members;
+create trigger trg_guard_group_member_role before update on public.conversation_members
+for each row execute function private.guard_group_member_role();
+
+drop policy if exists conversation_members_admin_update on public.conversation_members;
+create policy conversation_members_admin_update on public.conversation_members
+for update to authenticated
+using ((select private.is_group_admin(conversation_id)))
+with check ((select private.is_group_admin(conversation_id)));
