@@ -2883,3 +2883,45 @@ html, body {
   .group-moderation-actions{width:100%;margin-left:51px}
   .group-moderation-actions button{flex:1}
 }
+
+
+/* Lecteur audio : progression fiable, navigation tactile et états accessibles */
+.custom-audio-player .audio-seek-slider {
+    min-height: 32px;
+    touch-action: pan-y;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.custom-audio-player .audio-seek-slider:focus-visible {
+    opacity: 0.12;
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+    border-radius: 8px;
+}
+
+.custom-audio-player .audio-waveform span {
+    transition: background 120ms linear, transform 160ms ease, opacity 160ms ease;
+}
+
+.custom-audio-player.is-playing .audio-waveform span {
+    opacity: 1;
+}
+
+.custom-audio-player.is-seeking .audio-waveform span {
+    transform: scaleY(1.08);
+}
+
+.custom-audio-player .audio-seek-slider:disabled {
+    cursor: wait;
+}
+
+.custom-audio-player.has-audio-error .audio-time-row {
+    color: var(--danger, #dc2626);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .custom-audio-player .audio-waveform span {
+        transition: none;
+    }
+}
