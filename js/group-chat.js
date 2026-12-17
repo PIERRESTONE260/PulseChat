@@ -151,7 +151,7 @@ const GroupChatModule = {
   }catch(err){console.error(err);alert('Modification du role impossible : '+(err.message||'erreur Supabase'))}
  },
  async uploadGroupAvatar(file){
-  if(!this.activeGroup||this.activeGroup.created_by!==AppController.currentUser.id)return alert('Seul le createur peut changer la photo du groupe.');
+  if(!this.activeGroup)return alert('Aucun groupe sélectionné.');
   if(!file.type.startsWith('image/'))return alert('Choisissez une image.');
   if(file.size>5*1024*1024)return alert('Image trop lourde (maximum 5 Mo).');
   const ext=(file.name.split('.').pop()||'jpg').toLowerCase();
@@ -170,7 +170,7 @@ const GroupChatModule = {
  },
  async deleteGroup(){
   const group=this.activeGroup;if(!group||group.created_by!==AppController.currentUser.id)return;
-  if(!confirm('Supprimer definitivement l acces au groupe pour tous ses membres ? Une annonce de suppression sera visible par tous.'))return;
+  if(!confirm('Supprimer le groupe pour tous ses membres ? Une annonce de suppression restera visible dans leurs discussions.'))return;
   try{
    const now=new Date().toISOString();
    const {error}=await supabaseClient.from('conversations').update({
@@ -182,7 +182,7 @@ const GroupChatModule = {
    await ConversationsModule.loadConversations();
    document.getElementById('message-input').disabled=true;
    document.getElementById('btn-send-message').disabled=true;
-   alert('Le groupe est marque comme supprime. Tous les membres verront cette information dans leurs discussions.');
+   alert('Le groupe a été supprimé. Tous les membres verront l’annonce dans leurs discussions.');
    AppController.closeMobileChat();
   }catch(err){console.error(err);alert('Suppression impossible : '+(err.message||'erreur Supabase'))}
  },
