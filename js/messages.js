@@ -338,16 +338,16 @@ const MessagesModule = {
 
     _buildAudioPlayerHtml(msg) {
         const knownDuration = Number(msg.media_meta?.duration) || 0;
-        const durationLabel = knownDuration > 0 ? this._formatAudioTime(knownDuration) : 'Chargement…';
+        const durationLabel = knownDuration > 0 ? this._formatAudioTime(knownDuration) : '0:00';
         const fallbackPeaks = [24, 42, 31, 58, 76, 45, 66, 35, 52, 83, 61, 39, 72, 48, 28, 57, 78, 43, 64, 34, 55, 88, 47, 69, 37, 59, 76, 44, 63, 30, 51, 81, 42, 67, 35, 56, 73, 46, 62, 28, 53, 79, 40, 65, 34, 57, 75, 45];
         return `
             <div class="custom-audio-player" data-audio-url="${UsersModule.escapeHtml(msg.media_url || '')}">
                 <audio preload="metadata" src="${UsersModule.escapeHtml(msg.media_url || '')}" class="hidden"></audio>
                 <button type="button" class="audio-play-toggle" title="Lire le message vocal" aria-label="Lire le message vocal">
-                    <svg class="icon-play" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <svg class="icon-play" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <polygon points="5 3 19 12 5 21 5 3"></polygon>
                     </svg>
-                    <svg class="icon-pause hidden" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <svg class="icon-pause hidden" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <rect x="6" y="4" width="4" height="16"></rect>
                         <rect x="14" y="4" width="4" height="16"></rect>
                     </svg>
@@ -359,8 +359,12 @@ const MessagesModule = {
                     <input type="range" class="audio-seek-slider" min="0" max="100" value="0" step="0.1"
                         aria-label="Déplacer la lecture du message vocal" aria-valuemin="0" aria-valuemax="100">
                     <div class="audio-time-row">
-                        <span class="audio-current-time">0:00</span>
-                        <span class="audio-total-time">${durationLabel}</span>
+                        <span class="audio-time-display">0:00 / ${durationLabel}</span>
+                    </div>
+                    <div class="audio-quick-controls">
+                        <button type="button" class="audio-skip-back" aria-label="Reculer de 10 secondes" title="Reculer de 10 secondes">↶ 10</button>
+                        <button type="button" class="audio-speed-toggle" aria-label="Vitesse de lecture" title="Vitesse de lecture">1×</button>
+                        <button type="button" class="audio-skip-forward" aria-label="Avancer de 10 secondes" title="Avancer de 10 secondes">10 ↷</button>
                     </div>
                 </div>
             </div>
@@ -417,22 +421,22 @@ const MessagesModule = {
         const playIcon = player.querySelector('.icon-play');
         const pauseIcon = player.querySelector('.icon-pause');
         const slider = player.querySelector('.audio-seek-slider');
-        const currentEl = player.querySelector('.audio-current-time');
-        const totalEl = player.querySelector('.audio-total-time');
+        const timeDisplay = player.querySelector('.audio-time-display');
+        const backBtn = player.querySelector('.audio-skip-back');
+        const forwardBtn = player.querySelector('.audio-skip-forward');
+        const speedBtn = player.querySelector('.audio-speed-toggle');
 
-        if (!audio || !toggleBtn || !slider || !currentEl || !totalEl) return;
+        if (!audio || !toggleBtn || !slider || !timeDisplay) return;
         player.dataset.audioBound = 'true';
         slider.disabled = true;
         this._loadAudioWaveform(player, audio);
 
-        const getDuration = () => Number.isFinite(audio.duration) && audio.duration > 0
-            ? audio.duration
-            : 0;
-
+        const speeds = [1, 1.25, 1.5, 1.75, 2];
+        let speedIndex = 0;
+        const getDuration = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
         const updateProgress = (time = audio.currentTime) => {
             const duration = getDuration();
             if (!duration) return;
-
             const safeTime = Math.min(duration, Math.max(0, Number(time) || 0));
             const pct = Math.min(100, Math.max(0, (safeTime / duration) * 100));
             slider.value = String(pct);
@@ -440,26 +444,26 @@ const MessagesModule = {
             slider.setAttribute('aria-valuetext', `${this._formatAudioTime(safeTime)} sur ${this._formatAudioTime(duration)}`);
             player.style.setProperty('--audio-progress', `${pct}%`);
             const bars = player.querySelectorAll('.audio-waveform span');
-            bars.forEach((bar, index) => {
-                bar.classList.toggle('played', index < (pct / 100) * bars.length);
-            });
-            currentEl.textContent = this._formatAudioTime(safeTime);
+            bars.forEach((bar, index) => bar.classList.toggle('played', index < (pct / 100) * bars.length));
+            timeDisplay.textContent = `${this._formatAudioTime(safeTime)} / ${this._formatAudioTime(duration)}`;
         };
-
         const syncDuration = () => {
             const duration = getDuration();
             if (!duration) return;
             slider.disabled = false;
-            totalEl.textContent = this._formatAudioTime(duration);
-            slider.setAttribute('aria-valuetext', `0:00 sur ${this._formatAudioTime(duration)}`);
             updateProgress();
         };
-
         const syncPlayState = (playing) => {
             playIcon?.classList.toggle('hidden', playing);
             pauseIcon?.classList.toggle('hidden', !playing);
             toggleBtn.setAttribute('aria-label', playing ? 'Mettre en pause' : 'Lire le message vocal');
             player.classList.toggle('is-playing', playing);
+        };
+        const seekBy = (seconds) => {
+            const duration = getDuration();
+            if (!duration) return;
+            audio.currentTime = Math.min(duration, Math.max(0, audio.currentTime + seconds));
+            updateProgress(audio.currentTime);
         };
 
         audio.addEventListener('loadedmetadata', syncDuration);
@@ -470,14 +474,12 @@ const MessagesModule = {
             player.classList.remove('is-seeking');
             updateProgress();
         });
-
         audio.addEventListener('play', () => {
             document.querySelectorAll('.custom-audio-player audio').forEach((other) => {
                 if (other !== audio && !other.paused) other.pause();
             });
             syncPlayState(true);
         });
-
         audio.addEventListener('pause', () => syncPlayState(false));
         audio.addEventListener('ended', () => {
             syncPlayState(false);
@@ -486,7 +488,7 @@ const MessagesModule = {
         audio.addEventListener('error', () => {
             syncPlayState(false);
             slider.disabled = true;
-            totalEl.textContent = 'Audio indisponible';
+            timeDisplay.textContent = 'Audio indisponible';
             player.classList.add('has-audio-error');
         });
 
@@ -500,27 +502,30 @@ const MessagesModule = {
                 player.classList.remove('has-audio-error');
             } catch (err) {
                 console.warn('Lecture du message vocal impossible :', err);
-                totalEl.textContent = 'Lecture impossible';
+                timeDisplay.textContent = 'Lecture impossible';
             }
         });
-
         slider.addEventListener('input', () => {
             const duration = getDuration();
             if (!duration) return;
             const targetTime = (Number(slider.value) / 100) * duration;
             player.style.setProperty('--audio-progress', `${Number(slider.value)}%`);
-            currentEl.textContent = this._formatAudioTime(targetTime);
-            slider.setAttribute('aria-valuenow', String(Math.round(Number(slider.value))));
-            slider.setAttribute('aria-valuetext', `${this._formatAudioTime(targetTime)} sur ${this._formatAudioTime(duration)}`);
+            timeDisplay.textContent = `${this._formatAudioTime(targetTime)} / ${this._formatAudioTime(duration)}`;
         });
-
         slider.addEventListener('change', () => {
             const duration = getDuration();
             if (!duration) return;
             audio.currentTime = (Number(slider.value) / 100) * duration;
             updateProgress(audio.currentTime);
         });
-
+        backBtn?.addEventListener('click', () => seekBy(-10));
+        forwardBtn?.addEventListener('click', () => seekBy(10));
+        speedBtn?.addEventListener('click', () => {
+            speedIndex = (speedIndex + 1) % speeds.length;
+            audio.playbackRate = speeds[speedIndex];
+            speedBtn.textContent = `${speeds[speedIndex]}×`;
+            speedBtn.setAttribute('aria-label', `Vitesse ${speeds[speedIndex]} fois`);
+        });
         if (audio.readyState >= 1) syncDuration();
     },
 
