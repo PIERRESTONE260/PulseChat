@@ -2820,3 +2820,9 @@ html, body {
 .group-setting-toggle span{display:flex;flex-direction:column;gap:3px}
 .group-setting-toggle b{font-size:.9rem}
 .group-setting-toggle small{color:var(--text-muted);font-size:.78rem;line-height:1.4}
+
+.group-moderation-members{display:flex;flex-direction:column;gap:8px;max-height:250px;overflow:auto}
+.group-moderation-member{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--border-color)}
+.group-moderation-member>.group-picker-name{flex:1}
+.group-moderation-actions{display:flex;gap:4px;align-items:center}
+.group-moderation-actions button{min-width:38px;min-height:36px;padding:4px 7px}
