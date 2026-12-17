@@ -344,29 +344,22 @@ const MessagesModule = {
             <div class="custom-audio-player" data-audio-url="${UsersModule.escapeHtml(msg.media_url || '')}">
                 <audio preload="metadata" src="${UsersModule.escapeHtml(msg.media_url || '')}" class="hidden"></audio>
                 <button type="button" class="audio-play-toggle" title="Lire le message vocal" aria-label="Lire le message vocal">
-                    <svg class="icon-play" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <polygon points="5 3 19 12 5 21 5 3"></polygon>
                     </svg>
-                    <svg class="icon-pause hidden" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <svg class="icon-pause hidden" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <rect x="6" y="4" width="4" height="16"></rect>
                         <rect x="14" y="4" width="4" height="16"></rect>
                     </svg>
                 </button>
-                <div class="audio-progress-wrap">
+                <div class="audio-waveform-wrap">
                     <div class="audio-waveform" role="presentation">
                         ${fallbackPeaks.map((height) => `<span style="--bar-height:${height}%"></span>`).join('')}
                     </div>
                     <input type="range" class="audio-seek-slider" min="0" max="100" value="0" step="0.1"
                         aria-label="Déplacer la lecture du message vocal" aria-valuemin="0" aria-valuemax="100">
-                    <div class="audio-time-row">
-                        <span class="audio-time-display">0:00 / ${durationLabel}</span>
-                    </div>
-                    <div class="audio-quick-controls">
-                        <button type="button" class="audio-skip-back" aria-label="Reculer de 10 secondes" title="Reculer de 10 secondes">↶ 10</button>
-                        <button type="button" class="audio-speed-toggle" aria-label="Vitesse de lecture" title="Vitesse de lecture">1×</button>
-                        <button type="button" class="audio-skip-forward" aria-label="Avancer de 10 secondes" title="Avancer de 10 secondes">10 ↷</button>
-                    </div>
                 </div>
+                <span class="audio-time-display">0:00 / ${durationLabel}</span>
             </div>
         `;
     },
@@ -422,17 +415,12 @@ const MessagesModule = {
         const pauseIcon = player.querySelector('.icon-pause');
         const slider = player.querySelector('.audio-seek-slider');
         const timeDisplay = player.querySelector('.audio-time-display');
-        const backBtn = player.querySelector('.audio-skip-back');
-        const forwardBtn = player.querySelector('.audio-skip-forward');
-        const speedBtn = player.querySelector('.audio-speed-toggle');
 
         if (!audio || !toggleBtn || !slider || !timeDisplay) return;
         player.dataset.audioBound = 'true';
         slider.disabled = true;
         this._loadAudioWaveform(player, audio);
 
-        const speeds = [1, 1.25, 1.5, 1.75, 2];
-        let speedIndex = 0;
         const getDuration = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
         const updateProgress = (time = audio.currentTime) => {
             const duration = getDuration();
@@ -448,8 +436,7 @@ const MessagesModule = {
             timeDisplay.textContent = `${this._formatAudioTime(safeTime)} / ${this._formatAudioTime(duration)}`;
         };
         const syncDuration = () => {
-            const duration = getDuration();
-            if (!duration) return;
+            if (!getDuration()) return;
             slider.disabled = false;
             updateProgress();
         };
@@ -458,12 +445,6 @@ const MessagesModule = {
             pauseIcon?.classList.toggle('hidden', !playing);
             toggleBtn.setAttribute('aria-label', playing ? 'Mettre en pause' : 'Lire le message vocal');
             player.classList.toggle('is-playing', playing);
-        };
-        const seekBy = (seconds) => {
-            const duration = getDuration();
-            if (!duration) return;
-            audio.currentTime = Math.min(duration, Math.max(0, audio.currentTime + seconds));
-            updateProgress(audio.currentTime);
         };
 
         audio.addEventListener('loadedmetadata', syncDuration);
@@ -509,22 +490,14 @@ const MessagesModule = {
             const duration = getDuration();
             if (!duration) return;
             const targetTime = (Number(slider.value) / 100) * duration;
-            player.style.setProperty('--audio-progress', `${Number(slider.value)}%`);
             timeDisplay.textContent = `${this._formatAudioTime(targetTime)} / ${this._formatAudioTime(duration)}`;
+            player.style.setProperty('--audio-progress', `${Number(slider.value)}%`);
         });
         slider.addEventListener('change', () => {
             const duration = getDuration();
             if (!duration) return;
             audio.currentTime = (Number(slider.value) / 100) * duration;
             updateProgress(audio.currentTime);
-        });
-        backBtn?.addEventListener('click', () => seekBy(-10));
-        forwardBtn?.addEventListener('click', () => seekBy(10));
-        speedBtn?.addEventListener('click', () => {
-            speedIndex = (speedIndex + 1) % speeds.length;
-            audio.playbackRate = speeds[speedIndex];
-            speedBtn.textContent = `${speeds[speedIndex]}×`;
-            speedBtn.setAttribute('aria-label', `Vitesse ${speeds[speedIndex]} fois`);
         });
         if (audio.readyState >= 1) syncDuration();
     },
