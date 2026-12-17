@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v3.1-waveform-audio-cache';
+const CACHE_NAME = 'pulsechat-v3.2-single-counter-waveform-cache';
 const STATIC_ASSETS = [
   './',
   './index.html',
