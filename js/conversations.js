@@ -139,6 +139,17 @@ const ConversationsModule = {
                     <div class="item-bottom-row"><span class="item-subtitle">${UsersModule.escapeHtml(isGroup ? (conv.members.length + 1) + ' membres · ' + preview : preview)}</span>${conv.unreadCount > 0 ? `<span class="unread-badge">${conv.unreadCount}</span>` : ''}</div>
                 </div>
             `;
+            if (isGroup && conv.group_deleted_at) {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'btn-secondary-sm group-remove-deleted';
+                removeBtn.textContent = 'Supprimer de mes discussions';
+                removeBtn.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    this.removeDeletedGroupForMe(conv);
+                });
+                li.appendChild(removeBtn);
+            }
             li.addEventListener('click', () => AppController.openConversation(conv.id, isGroup ? { ...conv, id: conv.id, is_group: true, full_name: displayName, members: conv.members } : peer));
             listEl.appendChild(li);
         });
@@ -162,10 +173,40 @@ const ConversationsModule = {
                 '<div class="item-content"><div class="item-top-row"><span class="item-title">' + UsersModule.escapeHtml(displayName) + '</span><span class="item-time">' + timeLabel + '</span></div>' +
                 '<div class="item-bottom-row"><span class="item-subtitle">' + (conv.members.length + 1) + ' membres · ' + UsersModule.escapeHtml(preview) + '</span>' +
                 (conv.unreadCount > 0 ? '<span class="unread-badge">' + conv.unreadCount + '</span>' : '') + '</div></div>';
+            if (conv.group_deleted_at) {
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'btn-secondary-sm group-remove-deleted';
+                removeBtn.textContent = 'Supprimer de mes discussions';
+                removeBtn.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    this.removeDeletedGroupForMe(conv);
+                });
+                li.appendChild(removeBtn);
+            }
             li.addEventListener('click', () => AppController.openConversation(conv.id, { ...conv, id: conv.id, is_group: true, full_name: displayName, members: conv.members }));
             listEl.appendChild(li);
         });
     },
+    async removeDeletedGroupForMe(conv) {
+        if (!conv?.is_group || !conv.group_deleted_at) return;
+        const name = conv.title || 'ce groupe';
+        if (!confirm('Retirer définitivement « ' + name + ' » de votre liste de discussions ? Cette action ne supprimera le groupe que pour vous.')) return;
+        try {
+            const { error } = await supabaseClient
+                .from('conversation_members')
+                .delete()
+                .eq('conversation_id', conv.id)
+                .eq('user_id', this.currentUserId);
+            if (error) throw error;
+            if (this.activeConversationId === conv.id) AppController.closeMobileChat();
+            await this.loadConversations();
+        } catch (err) {
+            console.error('Erreur suppression locale du groupe :', err);
+            alert('Impossible de retirer ce groupe : ' + (err.message || 'erreur Supabase'));
+        }
+    },
+
     setActiveConversation(conversationId) {
         this.activeConversationId = conversationId;
         const target = this.conversations.find((c) => c.id === conversationId);
