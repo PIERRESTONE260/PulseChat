@@ -35,10 +35,15 @@ grant execute on function private.is_group_admin(uuid) to authenticated;
 
 alter table public.group_bans enable row level security;
 alter table public.group_moderation enable row level security;
+drop policy if exists group_bans_select on public.group_bans;
 create policy group_bans_select on public.group_bans for select to authenticated using(user_id=(select auth.uid()) or (select private.is_group_admin(conversation_id)));
+drop policy if exists group_bans_insert on public.group_bans;
 create policy group_bans_insert on public.group_bans for insert to authenticated with check(banned_by=(select auth.uid()) and (select private.is_group_admin(conversation_id)) and user_id<>(select auth.uid()));
+drop policy if exists group_bans_delete on public.group_bans;
 create policy group_bans_delete on public.group_bans for delete to authenticated using((select private.is_group_admin(conversation_id)));
+drop policy if exists group_moderation_select on public.group_moderation;
 create policy group_moderation_select on public.group_moderation for select to authenticated using(target_user_id=(select auth.uid()) or (select private.is_group_admin(conversation_id)));
+drop policy if exists group_moderation_insert on public.group_moderation;
 create policy group_moderation_insert on public.group_moderation for insert to authenticated with check(moderator_id=(select auth.uid()) and (select private.is_group_admin(conversation_id)) and target_user_id<>(select auth.uid()));
 grant select,insert,delete on public.group_bans to authenticated;
 grant select,insert on public.group_moderation to authenticated;
@@ -48,6 +53,7 @@ create policy conversations_update_auth on public.conversations for update to au
 using((is_group and (select private.is_group_admin(id))) or (not is_group and exists(select 1 from public.conversation_members cm where cm.conversation_id=id and cm.user_id=(select auth.uid()))))
 with check((is_group and (select private.is_group_admin(id))) or (not is_group and exists(select 1 from public.conversation_members cm where cm.conversation_id=id and cm.user_id=(select auth.uid()))));
 
+drop policy if exists conversation_members_admin_delete on public.conversation_members;
 create policy conversation_members_admin_delete on public.conversation_members for delete to authenticated
 using(user_id<>(select auth.uid()) and (select private.is_group_admin(conversation_id)) and not exists(select 1 from public.conversations c where c.id=conversation_id and c.created_by=user_id));
 
