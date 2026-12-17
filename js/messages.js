@@ -423,6 +423,7 @@ const MessagesModule = {
         if (!audio || !toggleBtn || !slider || !currentEl || !totalEl) return;
         player.dataset.audioBound = 'true';
         slider.disabled = true;
+        this._loadAudioWaveform(player, audio);
 
         const getDuration = () => Number.isFinite(audio.duration) && audio.duration > 0
             ? audio.duration
