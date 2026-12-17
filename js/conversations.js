@@ -120,7 +120,7 @@ const ConversationsModule = {
             const isGroup = !!conv.is_group;
             const isOnline = !isGroup && peer ? PresenceModule.isOnline(peer.id) : false;
             const isActive = conv.id === this.activeConversationId;
-            const preview = conv.last_message_preview || (isGroup ? 'Groupe créé' : 'Nouvelle conversation');
+            const preview = conv.group_deleted_at ? 'Groupe supprimé par son créateur' : (conv.last_message_preview || (isGroup ? 'Groupe créé' : 'Nouvelle conversation'));
             const timeLabel = AppUtils.formatConversationTime(conv.last_message_at);
             const displayName = isGroup ? (conv.title || 'Groupe') : (peer?.full_name || 'Contact');
             const li = document.createElement('li');
@@ -129,6 +129,7 @@ const ConversationsModule = {
             li.innerHTML = `
                 <div class="avatar-wrapper">
                     <div class="avatar-initials avatar-md">${isGroup ? '👥' : AppUtils.getInitials(displayName)}</div>
+                    ${isGroup && conv.group_avatar_url ? `<img src="${UsersModule.escapeHtml(conv.group_avatar_url)}" alt="" class="avatar-img avatar-md" onerror="this.remove()">` : ''}
                     ${!isGroup && peer?.avatar_url ? `<img src="${UsersModule.escapeHtml(peer.avatar_url)}" alt="" class="avatar-img avatar-md" onerror="this.remove()">` : ''}
                     ${!isGroup && peer ? `<span class="status-dot ${isOnline ? 'status-online' : 'status-offline'}" data-presence-dot="${peer.id}"></span>` : ''}
                 </div>
@@ -137,7 +138,7 @@ const ConversationsModule = {
                     <div class="item-bottom-row"><span class="item-subtitle">${UsersModule.escapeHtml(isGroup ? (conv.members.length + 1) + ' membres · ' + preview : preview)}</span>${conv.unreadCount > 0 ? `<span class="unread-badge">${conv.unreadCount}</span>` : ''}</div>
                 </div>
             `;
-            li.addEventListener('click', () => AppController.openConversation(conv.id, isGroup ? { id: conv.id, is_group: true, full_name: displayName, members: conv.members } : peer));
+            li.addEventListener('click', () => AppController.openConversation(conv.id, isGroup ? { ...conv, id: conv.id, is_group: true, full_name: displayName, members: conv.members } : peer));
             listEl.appendChild(li);
         });
     },
@@ -154,13 +155,13 @@ const ConversationsModule = {
             const li = document.createElement('li');
             li.className = 'list-item' + (conv.id === this.activeConversationId ? ' active' : '');
             li.dataset.conversationId = conv.id;
-            const preview = conv.last_message_preview || 'Groupe créé';
+            const preview = conv.group_deleted_at ? 'Groupe supprimé par son créateur' : (conv.last_message_preview || 'Groupe créé');
             const timeLabel = AppUtils.formatConversationTime(conv.last_message_at);
-            li.innerHTML = '<div class="avatar-wrapper"><div class="avatar-initials avatar-md">👥</div></div>' +
+            li.innerHTML = '<div class="avatar-wrapper"><div class="avatar-initials avatar-md">👥</div>' + (conv.group_avatar_url ? '<img src="' + UsersModule.escapeHtml(conv.group_avatar_url) + '" alt="" class="avatar-img avatar-md" onerror="this.remove()">' : '') + '</div>' +
                 '<div class="item-content"><div class="item-top-row"><span class="item-title">' + UsersModule.escapeHtml(displayName) + '</span><span class="item-time">' + timeLabel + '</span></div>' +
                 '<div class="item-bottom-row"><span class="item-subtitle">' + (conv.members.length + 1) + ' membres · ' + UsersModule.escapeHtml(preview) + '</span>' +
                 (conv.unreadCount > 0 ? '<span class="unread-badge">' + conv.unreadCount + '</span>' : '') + '</div></div>';
-            li.addEventListener('click', () => AppController.openConversation(conv.id, { id: conv.id, is_group: true, full_name: displayName, members: conv.members }));
+            li.addEventListener('click', () => AppController.openConversation(conv.id, { ...conv, id: conv.id, is_group: true, full_name: displayName, members: conv.members }));
             listEl.appendChild(li);
         });
     },
