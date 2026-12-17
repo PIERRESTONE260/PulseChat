@@ -3189,3 +3189,164 @@ html, body {
         gap: 7px;
     }
 }
+
+/* Approved compact voice-note layout: play + waveform + one time counter */
+.message-row.audio-only .custom-audio-player {
+    display: flex;
+    align-items: center;
+    width: min(300px, 76vw);
+    min-width: 0;
+    max-width: min(300px, 76vw);
+    gap: 9px;
+    padding: 7px 10px;
+    box-sizing: border-box;
+}
+
+.custom-audio-player .audio-play-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+}
+
+.message-row.sent .custom-audio-player .audio-play-toggle {
+    color: #fff;
+    background: rgba(255,255,255,.22);
+}
+
+.message-row.received .custom-audio-player .audio-play-toggle {
+    color: var(--primary, #2563eb);
+    background: rgba(37,99,235,.12);
+}
+
+.custom-audio-player .audio-waveform-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 60px;
+    max-width: 170px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+}
+
+.custom-audio-player .audio-waveform {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 36px;
+    min-height: 36px;
+    gap: 2px;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    pointer-events: none;
+}
+
+.custom-audio-player .audio-waveform::before {
+    content: none;
+    display: none;
+}
+
+.custom-audio-player .audio-waveform span {
+    display: block;
+    flex: 1 1 0;
+    min-width: 1px;
+    max-width: 4px;
+    height: var(--bar-height, 30%);
+    border-radius: 999px;
+    background: currentColor;
+    opacity: .36;
+    transition: opacity .12s linear, height .16s ease;
+}
+
+.custom-audio-player .audio-waveform span.played {
+    opacity: 1;
+}
+
+.custom-audio-player .audio-seek-slider {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: block;
+    width: 100%;
+    height: 38px;
+    min-height: 38px;
+    margin: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+    touch-action: pan-y;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.custom-audio-player .audio-time-display {
+    flex: 0 0 auto;
+    min-width: 65px;
+    text-align: right;
+    white-space: nowrap;
+    font-size: .76rem;
+    line-height: 1;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+}
+
+.custom-audio-player .audio-seek-slider:disabled {
+    cursor: wait;
+}
+
+.custom-audio-player .audio-seek-slider:focus-visible {
+    opacity: .1;
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+    border-radius: 6px;
+}
+
+/* GIFs stay at a normal chat-preview size and preserve their proportions */
+.gif-bubble-img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(180px, 58vw);
+    max-height: 160px;
+    object-fit: contain;
+    border-radius: 12px;
+}
+
+@media (max-width: 480px) {
+    .message-row.audio-only .custom-audio-player {
+        width: min(285px, 76vw);
+        max-width: min(285px, 76vw);
+        gap: 7px;
+        padding: 6px 8px;
+    }
+    .custom-audio-player .audio-play-toggle {
+        flex-basis: 34px;
+        width: 34px;
+        height: 34px;
+    }
+    .custom-audio-player .audio-waveform-wrap {
+        min-width: 52px;
+        max-width: 145px;
+        height: 34px;
+    }
+    .custom-audio-player .audio-waveform,
+    .custom-audio-player .audio-seek-slider {
+        height: 34px;
+        min-height: 34px;
+    }
+    .custom-audio-player .audio-time-display {
+        min-width: 61px;
+        font-size: .7rem;
+    }
+}
