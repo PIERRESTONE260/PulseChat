@@ -25,6 +25,9 @@ begin
    if new.user_id = v_creator and new.role <> 'owner' then
      raise exception 'Le createur doit conserver le role proprietaire';
    end if;
+   if new.user_id <> v_creator and new.role = 'owner' then
+     raise exception 'Seul le createur conserve le role proprietaire';
+   end if;
  end if;
  return new;
 end;
