@@ -80,11 +80,47 @@ const GroupChatModule = {
   const id=MessagesModule.activeConversationId,group=ConversationsModule.conversations.find(c=>c.id===id&&c.is_group);if(!group)return;
   const admin=group.created_by===AppController.currentUser.id||group.members?.some(m=>m.id===AppController.currentUser.id&&['owner','admin'].includes(m.role));
   if(!admin){alert('Seuls les administrateurs peuvent modifier les paramètres du groupe.');return}
-  this.activeGroup=group;document.getElementById('group-settings-title').textContent=group.title||'Paramètres du groupe';
+  this.activeGroup=group;this.renderModerationMembers(group);document.getElementById('group-settings-title').textContent=group.title||'Paramètres du groupe';
   document.getElementById('group-can-send').checked=group.group_settings?.can_send_messages!==false;
   document.getElementById('group-members-can-add').checked=group.group_settings?.members_can_add===true;
   document.getElementById('group-approval').checked=group.group_settings?.require_admin_approval===true;
   document.getElementById('group-rules').value=group.group_rules||'';document.getElementById('group-settings-modal').classList.remove('hidden');
+ },
+ renderModerationMembers(group){
+  const host=document.getElementById('group-moderation-members');if(!host)return;host.innerHTML='';
+  (group.members||[]).forEach(member=>{
+   if(member.id===AppController.currentUser.id)return;
+   const row=document.createElement('div');row.className='group-moderation-member';
+   row.append(this.avatar(member));
+   const name=document.createElement('span');name.className='group-picker-name';
+   const strong=document.createElement('strong');strong.textContent=member.full_name||member.username||'Membre';
+   const role=document.createElement('small');role.textContent=member.role==='admin'?'Administrateur':'Membre';name.append(strong,role);row.append(name);
+   const actions=document.createElement('div');actions.className='group-moderation-actions';
+   const yellow=document.createElement('button');yellow.type='button';yellow.className='btn-secondary-sm';yellow.textContent='🟨';yellow.title='Donner un carton jaune';yellow.onclick=()=>this.issueCard(member,'yellow_card');
+   const red=document.createElement('button');red.type='button';red.className='btn-secondary-sm';red.textContent='🟥';red.title='Donner un carton rouge et bloquer';red.onclick=()=>this.issueCard(member,'red_card');
+   const remove=document.createElement('button');remove.type='button';remove.className='btn-secondary-sm';remove.textContent='Retirer';remove.title='Retirer du groupe';remove.onclick=()=>this.removeMember(member);
+   actions.append(yellow,red,remove);row.append(actions);host.append(row);
+  });
+  if(!host.children.length)host.textContent='Aucun autre membre à gérer.';
+ },
+ async issueCard(member,action){
+  if(!this.activeGroup)return;const reason=prompt(action==='yellow_card'?'Motif du carton jaune :':'Motif du carton rouge :');if(!reason?.trim())return;
+  const userId=member.id,groupId=this.activeGroup.id;
+  try{
+   const {error}=await supabaseClient.from('group_moderation').insert({conversation_id:groupId,target_user_id:userId,moderator_id:AppController.currentUser.id,action,reason:reason.trim()});if(error)throw error;
+   if(action==='red_card'){
+    const {error:banError}=await supabaseClient.from('group_bans').upsert({conversation_id:groupId,user_id:userId,banned_by:AppController.currentUser.id,reason:reason.trim()},{onConflict:'conversation_id,user_id'});if(banError)throw banError;
+   }
+   alert(action==='yellow_card'?'Carton jaune enregistré.':'Carton rouge enregistré : le membre ne peut plus envoyer de messages dans ce groupe.');
+  }catch(err){console.error(err);alert('Sanction impossible : '+(err.message||'erreur Supabase'))}
+ },
+ async removeMember(member){
+  if(!this.activeGroup||!confirm('Retirer '+(member.full_name||'ce membre')+' du groupe ?'))return;
+  try{
+   const {error}=await supabaseClient.from('conversation_members').delete().eq('conversation_id',this.activeGroup.id).eq('user_id',member.id);if(error)throw error;
+   await supabaseClient.from('group_moderation').insert({conversation_id:this.activeGroup.id,target_user_id:member.id,moderator_id:AppController.currentUser.id,action:'member_removed',reason:'Retrait décidé par un administrateur.'});
+   this.activeGroup.members=this.activeGroup.members.filter(m=>m.id!==member.id);this.renderModerationMembers(this.activeGroup);await ConversationsModule.loadConversations();
+  }catch(err){console.error(err);alert('Retrait impossible : '+(err.message||'erreur Supabase'))}
  },
  closeSettings(){document.getElementById('group-settings-modal').classList.add('hidden');this.activeGroup=null},
  async saveSettings(){
