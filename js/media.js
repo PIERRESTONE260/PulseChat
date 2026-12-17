@@ -13,6 +13,10 @@ const MediaModule = {
     audioTimerInterval: null,
     audioSeconds: 0,
     isAudioCancelled: false,
+    audioVisualContext: null,
+    audioVisualAnalyser: null,
+    audioVisualSource: null,
+    audioVisualFrame: null,
 
     userStickers: [],
     favoriteStickers: [],
@@ -327,7 +331,9 @@ const MediaModule = {
             };
 
             this.mediaRecorder.onstop = async () => {
+                await this.releaseAudioWaveform();
                 this.audioStream?.getTracks().forEach((t) => t.stop());
+                this.audioStream = null;
                 clearInterval(this.audioTimerInterval);
 
                 if (this.isAudioCancelled || this.audioChunks.length === 0) {
@@ -350,8 +356,86 @@ const MediaModule = {
             document.getElementById('audio-timer').textContent = '0:00';
 
             this.startAudioTimer();
+            this.startAudioWaveform();
         } catch (err) {
             alert("Autorisez l'accès au microphone pour envoyer un message vocal.");
+        }
+    },
+
+    async startAudioWaveform() {
+        const bars = document.querySelectorAll('#audio-recording-bars span');
+        if (!bars.length || this.mediaRecorder?.state !== 'recording') return;
+
+        try {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass || !this.audioStream) return;
+
+            if (!this.audioVisualContext) {
+                this.audioVisualContext = new AudioContextClass();
+                this.audioVisualAnalyser = this.audioVisualContext.createAnalyser();
+                this.audioVisualAnalyser.fftSize = 256;
+                this.audioVisualAnalyser.smoothingTimeConstant = 0.82;
+                this.audioVisualSource = this.audioVisualContext.createMediaStreamSource(this.audioStream);
+                this.audioVisualSource.connect(this.audioVisualAnalyser);
+            }
+
+            if (this.audioVisualContext.state === 'suspended') {
+                await this.audioVisualContext.resume();
+            }
+
+            this.stopAudioWaveform(false);
+            const bins = new Uint8Array(this.audioVisualAnalyser.frequencyBinCount);
+            const renderFrame = () => {
+                if (this.mediaRecorder?.state !== 'recording' || !this.audioVisualAnalyser) return;
+                this.audioVisualAnalyser.getByteFrequencyData(bins);
+                const count = bars.length;
+                const usableBins = Math.max(1, Math.floor(bins.length * 0.82));
+
+                bars.forEach((bar, index) => {
+                    const from = Math.floor((index / count) * usableBins);
+                    const to = Math.max(from + 1, Math.floor(((index + 1) / count) * usableBins));
+                    let peak = 0;
+                    for (let bin = from; bin < to; bin += 1) peak = Math.max(peak, bins[bin] || 0);
+                    const normalized = peak / 255;
+                    const height = Math.max(7, Math.min(100, 7 + Math.pow(normalized, 0.72) * 93));
+                    bar.style.setProperty('--live-bar-height', `${height.toFixed(1)}%`);
+                    bar.classList.toggle('active', normalized > 0.035);
+                });
+
+                this.audioVisualFrame = window.requestAnimationFrame(renderFrame);
+            };
+            this.audioVisualFrame = window.requestAnimationFrame(renderFrame);
+        } catch (error) {
+            console.info('Visualisation audio en direct indisponible :', error.message);
+        }
+    },
+
+    stopAudioWaveform(resetBars = false) {
+        if (this.audioVisualFrame !== null) {
+            window.cancelAnimationFrame(this.audioVisualFrame);
+            this.audioVisualFrame = null;
+        }
+        if (resetBars) {
+            document.querySelectorAll('#audio-recording-bars span').forEach((bar) => {
+                bar.style.removeProperty('--live-bar-height');
+                bar.classList.remove('active');
+            });
+        }
+    },
+
+    async releaseAudioWaveform() {
+        this.stopAudioWaveform(true);
+        try {
+            this.audioVisualSource?.disconnect();
+        } catch (_) {}
+        this.audioVisualSource = null;
+        this.audioVisualAnalyser = null;
+        if (this.audioVisualContext) {
+            const context = this.audioVisualContext;
+            this.audioVisualContext = null;
+            try {
+                await context.close();
+            } catch (_) {}
         }
     },
 
@@ -379,11 +463,13 @@ const MediaModule = {
 
         if (this.mediaRecorder.state === 'recording') {
             this.mediaRecorder.pause();
+            this.stopAudioWaveform(false);
             waveEl.classList.remove('recording');
             pauseIcon.classList.add('hidden');
             playIcon.classList.remove('hidden');
         } else if (this.mediaRecorder.state === 'paused') {
             this.mediaRecorder.resume();
+            this.startAudioWaveform();
             waveEl.classList.add('recording');
             pauseIcon.classList.remove('hidden');
             playIcon.classList.add('hidden');
@@ -408,6 +494,7 @@ const MediaModule = {
 
     resetMessengerAudioUI() {
         clearInterval(this.audioTimerInterval);
+        this.releaseAudioWaveform();
         document.getElementById('messenger-audio-bar')?.classList.add('hidden');
         document.getElementById('chat-footer-bar')?.classList.remove('hidden');
         document.getElementById('audio-waveform')?.classList.remove('recording');
