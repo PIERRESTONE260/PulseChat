@@ -27,7 +27,7 @@ const ConversationsModule = {
             // 1. Récupérer les participations de l'utilisateur courant
             const { data: myMemberships, error: memError } = await supabaseClient
                 .from('conversation_members')
-                .select('conversation_id, last_read_at')
+                .select('conversation_id, last_read_at, role')
                 .eq('user_id', this.currentUserId);
 
             if (memError) throw memError;
@@ -88,6 +88,7 @@ const ConversationsModule = {
                 const members = membersByConvId[conv.id] || [];
                 return {
                     ...conv,
+                    myRole: myMemberships.find((m) => m.conversation_id === conv.id)?.role || 'member',
                     members,
                     peer: conv.is_group ? null : (members[0] || null),
                     unreadCount: unreadMap[conv.id] || 0
