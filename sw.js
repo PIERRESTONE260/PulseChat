@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v3.3-compact-voice-gif-cache';
+const CACHE_NAME = 'pulsechat-v3.4-waveform-touch-fit-cache';
 const STATIC_ASSETS = [
   './',
   './index.html',
