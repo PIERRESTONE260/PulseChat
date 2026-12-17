@@ -66,7 +66,7 @@ La valeur de l'en-tête doit correspondre exactement au secret enregistré dans 
 
 ## 6. Ajouter la clé publique dans PulseChat
 
-Dans `js/settings.js`, remplacer la valeur vide de `PUSH_VAPID_PUBLIC_KEY` par la valeur de `VAPID_PUBLIC_KEY`. Seule la clé publique est destinée au frontend. Publier ensuite cette modification sur l'hébergement.
+Dans `js/push-config.js`, remplacer `VOTRE_CLE_PUBLIQUE_VAPID` par la valeur de `VAPID_PUBLIC_KEY`. Ce fichier est chargé par `js/settings.js`. Seule la clé publique est destinée au frontend. Publier ensuite cette modification sur l'hébergement.
 
 ## 7. Tester
 
