@@ -150,7 +150,7 @@ const ConversationsModule = {
                 </div>
                 <div class="item-content">
                     <div class="item-top-row"><span class="item-title">${UsersModule.escapeHtml(displayName)}</span><span class="item-time">${timeLabel}</span></div>
-                    <div class="item-bottom-row"><span class="item-subtitle">${UsersModule.escapeHtml(isGroup ? (conv.members.length + 1) + ' membres · ' + preview : preview)}</span>${conv.unreadCount > 0 ? `<span class="unread-badge">${conv.unreadCount}</span>` : ''}</div>
+                    <div class="item-bottom-row"><span class="item-subtitle">${UsersModule.escapeHtml(isGroup ? (conv.members.length + 1) + ' membres · ' + preview : preview)}</span>${conv.unreadCount > 0 ? `<span class="unread-badge">${conv.unreadCount > 99 ? "99+" : conv.unreadCount}</span>` : ''}</div>
                 </div>
             `;
             if (isGroup && conv.group_deleted_at) {
