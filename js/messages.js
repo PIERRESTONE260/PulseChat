@@ -338,25 +338,26 @@ const MessagesModule = {
 
     _buildAudioPlayerHtml(msg) {
         const knownDuration = Number(msg.media_meta?.duration) || 0;
-        const durationLabel = knownDuration > 0 ? this._formatAudioTime(knownDuration) : '0:00';
-
+        const durationLabel = knownDuration > 0 ? this._formatAudioTime(knownDuration) : 'Chargement…';
+        const fallbackPeaks = [24, 42, 31, 58, 76, 45, 66, 35, 52, 83, 61, 39, 72, 48, 28, 57, 78, 43, 64, 34, 55, 88, 47, 69, 37, 59, 76, 44, 63, 30, 51, 81, 42, 67, 35, 56, 73, 46, 62, 28, 53, 79, 40, 65, 34, 57, 75, 45];
         return `
             <div class="custom-audio-player" data-audio-url="${UsersModule.escapeHtml(msg.media_url || '')}">
                 <audio preload="metadata" src="${UsersModule.escapeHtml(msg.media_url || '')}" class="hidden"></audio>
-                <button type="button" class="audio-play-toggle" title="Lire / Mettre en pause">
-                    <svg class="icon-play" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <button type="button" class="audio-play-toggle" title="Lire le message vocal" aria-label="Lire le message vocal">
+                    <svg class="icon-play" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <polygon points="5 3 19 12 5 21 5 3"></polygon>
                     </svg>
-                    <svg class="icon-pause hidden" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                    <svg class="icon-pause hidden" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <rect x="6" y="4" width="4" height="16"></rect>
                         <rect x="14" y="4" width="4" height="16"></rect>
                     </svg>
                 </button>
                 <div class="audio-progress-wrap">
-                    <div class="audio-waveform" aria-hidden="true">
-                        ${[18, 32, 24, 46, 62, 38, 72, 52, 30, 58, 78, 42, 66, 34, 54, 76, 44, 26, 60, 38, 70, 48, 30, 56, 40, 64, 28, 46].map((height) => `<span style="--bar-height:${height}%"></span>`).join('')}
+                    <div class="audio-waveform" role="presentation">
+                        ${fallbackPeaks.map((height) => `<span style="--bar-height:${height}%"></span>`).join('')}
                     </div>
-                    <input type="range" class="audio-seek-slider" min="0" max="100" value="0" step="0.1" aria-label="Progression audio" aria-valuemin="0" aria-valuemax="100">
+                    <input type="range" class="audio-seek-slider" min="0" max="100" value="0" step="0.1"
+                        aria-label="Déplacer la lecture du message vocal" aria-valuemin="0" aria-valuemax="100">
                     <div class="audio-time-row">
                         <span class="audio-current-time">0:00</span>
                         <span class="audio-total-time">${durationLabel}</span>
@@ -364,6 +365,47 @@ const MessagesModule = {
                 </div>
             </div>
         `;
+    },
+
+    _loadAudioWaveform(player, audio) {
+        if (player.dataset.waveformLoading === 'true' || player.dataset.waveformReady === 'true') return;
+        const url = player.dataset.audioUrl;
+        const waveform = player.querySelector('.audio-waveform');
+        if (!url || !waveform) return;
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+
+        player.dataset.waveformLoading = 'true';
+        fetch(url).then((response) => {
+            if (!response.ok) throw new Error('Téléchargement audio impossible');
+            return response.arrayBuffer();
+        }).then((buffer) => {
+            const context = new AudioContextClass();
+            return context.decodeAudioData(buffer).then((decoded) => {
+                const channel = decoded.getChannelData(0);
+                const bars = 56;
+                const samplesPerBar = Math.max(1, Math.floor(channel.length / bars));
+                const peaks = [];
+                for (let bar = 0; bar < bars; bar += 1) {
+                    const from = bar * samplesPerBar;
+                    const to = Math.min(channel.length, from + samplesPerBar);
+                    let peak = 0;
+                    for (let i = from; i < to; i += 1) peak = Math.max(peak, Math.abs(channel[i]));
+                    peaks.push(peak);
+                }
+                const maxPeak = Math.max(...peaks, 0.001);
+                waveform.innerHTML = peaks.map((peak) => {
+                    const height = Math.max(8, Math.round((peak / maxPeak) * 100));
+                    return `<span style="--bar-height:${height}%"></span>`;
+                }).join('');
+                player.dataset.waveformReady = 'true';
+            }).finally(() => context.close());
+        }).catch((error) => {
+            // Keep the visible fallback waveform if storage blocks waveform analysis.
+            console.info('Forme d’onde de secours utilisée :', error.message);
+        }).finally(() => {
+            player.dataset.waveformLoading = 'false';
+        });
     },
 
     _bindAudioPlayers(row) {
