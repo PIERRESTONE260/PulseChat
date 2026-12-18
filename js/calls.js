@@ -117,9 +117,20 @@ const CallsModule = {
     }));
   },
   async createPeer(){
-    const configuredIce=Array.isArray(window.PULSECHAT_ICE_SERVERS)&&window.PULSECHAT_ICE_SERVERS.length
+    let configuredIce=Array.isArray(window.PULSECHAT_ICE_SERVERS)&&window.PULSECHAT_ICE_SERVERS.length
       ? window.PULSECHAT_ICE_SERVERS
-      : [{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+      : null;
+    if(!configuredIce){
+      try{
+        const {data,error}=await supabaseClient.functions.invoke('pulsechat-ice-config',{method:'GET'});
+        if(error)throw error;
+        if(!Array.isArray(data?.iceServers)||!data.iceServers.length)throw new Error('Configuration TURN invalide.');
+        configuredIce=data.iceServers;
+      }catch(err){
+        console.warn('Configuration TURN indisponible, utilisation du STUN de secours:',err);
+        configuredIce=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+      }
+    }
     this.pc=new RTCPeerConnection({iceServers:configuredIce});
     this.localStream?.getTracks().forEach(t=>this.pc.addTrack(t,this.localStream));
     this.pc.onicecandidate=e=>{if(e.candidate)this.sendSignal('ice',e.candidate.toJSON()).catch(console.warn);};
