@@ -134,7 +134,12 @@ const GroupChatModule = {
     p_reason:reason.trim()
    });
    if(error)throw error;
-   alert(action==='yellow_card'?'Carton jaune enregistré.':'Carton rouge enregistré : le membre ne peut plus envoyer de messages dans ce groupe.');
+   if(action==='red_card'){
+    this.activeGroup.members=this.activeGroup.members.filter(m=>m.id!==member.id);
+    this.renderModerationMembers(this.activeGroup);
+    await ConversationsModule.loadConversations();
+   }
+   alert(action==='yellow_card'?'Carton jaune enregistré.':'Carton rouge appliqué : membre retiré et accès au groupe bloqué.');
   }catch(err){console.error(err);alert('Sanction impossible : '+(err.message||'erreur Supabase'))}
  },
  async removeMember(member){
