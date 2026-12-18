@@ -1,6 +1,6 @@
 /* PulseChat WebRTC calls — appels audio/vidéo 1:1 */
 const CallsModule = {
-  userId:null, activeConversationId:null, activePeer:null, channel:null, pc:null,
+  userId:null, activeConversationId:null, activePeer:null, incomingPeer:null, channel:null, pc:null,
   localStream:null, currentCall:null, incomingCall:null, callType:'audio',
   queuedIce:[], muted:false, cameraOff:false, listener:null, ringTimer:null,
   historyFilter:'all', historyRequest:0,
@@ -155,7 +155,10 @@ const CallsModule = {
     const {data:member}=await supabaseClient.from('conversation_members').select('conversation_id').eq('conversation_id',row.conversation_id).eq('user_id',this.userId).maybeSingle();
     if(!member){this.incomingLookup=false;return;}
     this.incomingCall=row;this.callType=row.call_type;this.incomingLookup=false;
-    this.showUI(row.call_type==='video'?'Appel vidéo entrant':'Appel audio entrant','Votre correspondant vous appelle.');
+    const {data:caller}=await supabaseClient.from('profiles').select('id,full_name,username,avatar_url').eq('id',row.initiator_id).maybeSingle();
+    this.incomingPeer=caller||null;
+    const callerName=caller?.full_name||caller?.username||'Votre correspondant';
+    this.showUI(row.call_type==='video'?'Appel vidéo entrant':'Appel audio entrant',callerName+' vous appelle.');
     document.getElementById('call-incoming-actions')?.classList.remove('hidden');
     document.getElementById('btn-call-end')?.classList.add('hidden');
     document.getElementById('btn-call-camera')?.classList.toggle('hidden',row.call_type!=='video');
@@ -285,7 +288,14 @@ const CallsModule = {
     document.getElementById('call-modal')?.classList.remove('hidden');
     document.getElementById('call-title').textContent=title;this.updateText(subtitle);
     document.getElementById('call-state-label').textContent='PulseChat • Appel privé';
-    const avatar=document.getElementById('call-avatar');if(avatar)avatar.textContent=(this.activePeer?.full_name||'P').trim().charAt(0).toUpperCase();
+    const avatar=document.getElementById('call-avatar');
+    const displayPeer=this.incomingPeer||this.activePeer;
+    if(avatar){
+      const displayName=displayPeer?.full_name||displayPeer?.username||'PulseChat';
+      avatar.textContent=displayName.trim().charAt(0).toUpperCase();
+      avatar.style.backgroundImage=displayPeer?.avatar_url?'url("'+String(displayPeer.avatar_url).replace(/["\\\\]/g,'')+'")':'';
+      avatar.classList.toggle('has-photo',!!displayPeer?.avatar_url);
+    }
     document.getElementById('call-incoming-actions')?.classList.add('hidden');
     document.getElementById('btn-call-end')?.classList.remove('hidden');
   },
@@ -310,7 +320,7 @@ const CallsModule = {
   resetUI(){
     this.pc?.close();this.pc=null;this.localStream?.getTracks().forEach(t=>t.stop());this.localStream=null;
     if(this.channel){supabaseClient.removeChannel(this.channel);this.channel=null;}
-    this.queuedIce=[];this.muted=false;this.cameraOff=false;
+    this.queuedIce=[];this.muted=false;this.cameraOff=false;this.incomingPeer=null;
     if(this.ringTimer){clearTimeout(this.ringTimer);this.ringTimer=null;}
     document.getElementById('call-modal')?.classList.add('hidden');
     ['call-remote-video','call-local-video','call-remote-audio'].forEach(id=>{const el=document.getElementById(id);if(el)el.srcObject=null;});
