@@ -4,20 +4,28 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v3.8-themes-app-lock-cache';
+const CACHE_NAME = 'pulsechat-v3.9-complete-modules-cache';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './login.html',
   './register.html',
   './css/style.css',
+  './css/statuses-design.css',
   './css/settings.css',
+  './css/pulse-emoji.css',
+  './js/themes.js',
   './js/supabase-config.js',
   './js/presence.js',
   './js/profile.js',
   './js/users.js',
   './js/conversations.js',
+  './js/group-chat.js',
   './js/messages.js',
+  './js/classic-emojis.js',
+  './js/pulse-emoji.js',
+  './js/calls.js',
+  './js/safety.js',
   './js/settings.js',
   './js/push-config.js',
   './js/media.js',
