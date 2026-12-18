@@ -118,9 +118,10 @@ const CallsModule = {
       const meta=document.createElement('span');meta.className='call-history-meta';
       const kind=call.call_type==='video'?'Appel vidéo':'Appel audio';
       const outcome=missed?'Appel manqué':
+        call.status==='missed'?'Sans réponse':
         call.status==='rejected'?(incoming?'Refusé':'Refusé par le correspondant'):
         call.status==='cancelled'?'Annulé':
-        call.status==='ringing'?'Sans réponse':
+        call.status==='ringing'?'En attente':
         call.status==='active'?'En cours':'Terminé';
       meta.textContent=kind+' · '+outcome;
       if(missed)meta.classList.add('missed');
