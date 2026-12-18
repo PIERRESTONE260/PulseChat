@@ -1129,3 +1129,44 @@
     .statuses-page .status-contact-item { gap: 9px; }
     .statuses-page .status-row-preview { width: 46px; height: 46px; flex-basis: 46px; }
 }
+
+
+/* Statuts audio : lecteur clair, adapté au thème et au mobile */
+.statuses-page .status-audio-card {
+    width: min(100%, 420px);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 26px 20px;
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 22px;
+    background: linear-gradient(145deg, #172554, #1e40af);
+    color: #fff;
+    box-shadow: 0 14px 40px rgba(15,23,42,.24);
+}
+.statuses-page .status-audio-icon {
+    width: 76px;
+    height: 76px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(255,255,255,.3);
+    border-radius: 50%;
+    background: rgba(255,255,255,.14);
+    font-size: 2.4rem;
+}
+.statuses-page .status-viewer-audio {
+    width: 100%;
+    max-width: 340px;
+    min-height: 42px;
+}
+.statuses-page .status-audio-card .svp-caption {
+    width: 100%;
+    color: #fff;
+    text-align: center;
+}
+.statuses-page .status-row-preview-audio {
+    background: linear-gradient(145deg,#172554,#2563eb);
+    color: #fff;
+}
