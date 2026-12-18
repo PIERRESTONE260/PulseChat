@@ -3665,3 +3665,36 @@ html, body {
 .conversation-mini-action:active,.conversation-mini-action:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
 #conversations-list .list-item:has(.conversation-mini-action[aria-label="Désépingler"]){border-left:3px solid var(--primary)}
 .conversations-no-results{padding:24px 16px;text-align:center;color:var(--text-secondary)}
+
+
+/* Progression et reprise des messages vocaux */
+.audio-upload-status {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 72px;
+    color: var(--text-secondary, #64748b);
+    font-size: .72rem;
+    font-weight: 700;
+}
+.audio-upload-status progress {
+    width: 54px;
+    height: 6px;
+    accent-color: var(--primary, #2563eb);
+}
+.audio-upload-retry {
+    border: 1px solid var(--primary, #2563eb);
+    border-radius: 999px;
+    padding: 7px 11px;
+    background: var(--primary-light, #eff6ff);
+    color: var(--primary, #2563eb);
+    font-size: .78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.audio-upload-retry:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+#btn-send-audio:disabled { opacity: .55; cursor: wait; }
+@media (max-width: 560px) {
+    .audio-upload-status { min-width: 54px; gap: 4px; }
+    .audio-upload-status progress { width: 36px; }
+}
