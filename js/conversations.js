@@ -195,7 +195,10 @@ const ConversationsModule = {
                     ${!isGroup && peer ? `<span class="status-dot ${isOnline ? 'status-online' : 'status-offline'}" data-presence-dot="${peer.id}"></span>` : ''}
                 </div>
                 <div class="item-content">
-                    <div class="item-top-row"><span class="item-title">${UsersModule.escapeHtml(displayName)}</span><span class="item-time">${timeLabel}</span></div>
+                    <div class="item-top-row">
+                        <span class="item-title">${UsersModule.escapeHtml(displayName)}</span>
+                        <time class="item-time" datetime="${UsersModule.escapeHtml(conv.last_message_at || '')}">${timeLabel}</time>
+                    </div>
                     <div class="item-bottom-row"><span class="item-subtitle">${UsersModule.escapeHtml(isGroup ? (conv.members.length + 1) + ' membres · ' + preview : preview)}</span>${conv.unreadCount > 0 ? `<span class="unread-badge">${conv.unreadCount > 99 ? "99+" : conv.unreadCount}</span>` : ''}</div>
                     <div class="conversation-row-actions">
                         <button type="button" class="conversation-mini-action" data-conversation-action="pin" aria-label="${conv.is_pinned ? 'Désépingler' : 'Épingler'}" title="${conv.is_pinned ? 'Désépingler' : 'Épingler'}">${conv.is_pinned ? '📌' : '⌖'}</button>
