@@ -32,6 +32,8 @@ const SettingsModule = {
     appLockConfigured: false,
 
     NOTIFICATIONS_KEY: 'pulsechat_notifications_v1',
+    GENERAL_PREFS_KEY: 'pulsechat_general_prefs_v1',
+    generalPrefs: { fontSize: '100', wallpaper: 'plain' },
     notificationPrefs: { enabled: true, sound: true, browser: true, soundId: 'classic' },
     pendingNotificationSound: null,
     pushBusy: false,
@@ -74,6 +76,7 @@ const SettingsModule = {
 
         this.currentUserId = user.id;
         this.loadNotificationPrefs();
+        this.loadGeneralPrefs();
         this.appLockConfigured = Boolean(localStorage.getItem('pulsechat_lock_hash'));
         this.loadContacts();
 
@@ -244,6 +247,18 @@ const SettingsModule = {
         body?.addEventListener('click', (e) => this.handleClick(e));
         body?.addEventListener('change', (e) => {
             if (e.target.matches('[data-sound-select]')) this.pendingNotificationSound = e.target.value;
+            if (e.target.id === 'settings-font-size') {
+                this.generalPrefs.fontSize = e.target.value;
+                this.applyComfortPrefs();
+                this.saveGeneralPrefs();
+            }
+            if (e.target.id === 'app-lock-timeout') {
+                localStorage.setItem('pulsechat_lock_timeout_minutes', e.target.value);
+                AppController?.resetLockTimer?.();
+            }
+            if (e.target.id === 'app-lock-background') {
+                localStorage.setItem('pulsechat_lock_on_background', String(e.target.checked));
+            }
         });
         body?.addEventListener('submit', (e) => this.handleSubmit(e));
 
@@ -317,6 +332,9 @@ const SettingsModule = {
                 break;
             case 'accent':
                 this.setAccent(el.dataset.value);
+                break;
+            case 'wallpaper':
+                this.setWallpaper(el.dataset.value);
                 break;
             case 'lock-now':
                 AppController?.lockApp?.();
@@ -784,6 +802,37 @@ const SettingsModule = {
     },
 
     // ------------------------------------------------------------------
+    // PRÉFÉRENCES GÉNÉRALES (apparence et confort)
+    // ------------------------------------------------------------------
+    loadGeneralPrefs() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(`${this.GENERAL_PREFS_KEY}_${this.currentUserId}`) || '{}');
+            this.generalPrefs = {
+                fontSize: ['90','100','110','120'].includes(String(saved.fontSize)) ? String(saved.fontSize) : '100',
+                wallpaper: ['plain','sand','mint','night'].includes(saved.wallpaper) ? saved.wallpaper : 'plain'
+            };
+        } catch (_) {
+            this.generalPrefs = { fontSize: '100', wallpaper: 'plain' };
+        }
+        this.applyComfortPrefs();
+    },
+
+    saveGeneralPrefs() {
+        try {
+            localStorage.setItem(`${this.GENERAL_PREFS_KEY}_${this.currentUserId}`, JSON.stringify(this.generalPrefs));
+            return true;
+        } catch (error) {
+            console.warn('Enregistrement des préférences générales impossible :', error);
+            return false;
+        }
+    },
+
+    applyComfortPrefs() {
+        document.documentElement.style.setProperty('--pulsechat-message-scale', String(Number(this.generalPrefs.fontSize || '100') / 100));
+        document.documentElement.setAttribute('data-chat-wallpaper', this.generalPrefs.wallpaper || 'plain');
+    },
+
+    // ------------------------------------------------------------------
     // SECTION : APPARENCE
     // ------------------------------------------------------------------
     loadNotificationPrefs() {
@@ -1015,25 +1064,42 @@ const SettingsModule = {
     },
 
     renderAppearance(body) {
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const theme = localStorage.getItem('pulsechat_theme') || 'light';
         const accent = localStorage.getItem('pulsechat_accent') || 'blue';
         const reducedMotion = localStorage.getItem('pulsechat_reduce_motion') === 'true';
         const accents = [['blue','Bleu'],['violet','Violet'],['green','Vert'],['rose','Rose']];
+        const wallpapers = [['plain','Classique'],['sand','Sable'],['mint','Menthe'],['night','Nuit']];
         body.innerHTML = `
-            <div class="settings-row">
-                <div class="settings-row-text"><strong>Thème</strong><span class="settings-sub">Choisissez l’apparence de PulseChat</span></div>
-                <div class="settings-seg" role="group" aria-label="Thème">
-                    <button type="button" class="${isDark ? '' : 'active'}" data-act="theme" data-value="light">Clair</button>
-                    <button type="button" class="${isDark ? 'active' : ''}" data-act="theme" data-value="dark">Sombre</button>
+            <div class="settings-row settings-appearance-row">
+                <div class="settings-row-text"><strong>Thème de l’application</strong><span class="settings-sub">Choisissez le mode clair, sombre ou celui de votre appareil.</span></div>
+                <div class="settings-seg settings-theme-seg" role="group" aria-label="Thème">
+                    <button type="button" class="${theme === 'light' ? 'active' : ''}" data-act="theme" data-value="light">Clair</button>
+                    <button type="button" class="${theme === 'dark' ? 'active' : ''}" data-act="theme" data-value="dark">Sombre</button>
+                    <button type="button" class="${theme === 'system' ? 'active' : ''}" data-act="theme" data-value="system">Système</button>
                 </div>
             </div>
-            <div class="settings-row">
-                <div class="settings-row-text"><strong>Couleur principale</strong><span class="settings-sub">Personnalisez les boutons et accents</span></div>
+            <div class="settings-row settings-appearance-row">
+                <div class="settings-row-text"><strong>Couleur principale</strong><span class="settings-sub">Personnalisez les boutons et les accents.</span></div>
                 <div class="settings-accent-options" role="group" aria-label="Couleur principale">
                     ${accents.map(([value,label]) => `<button type="button" class="settings-accent ${accent===value?'active':''}" data-act="accent" data-value="${value}" aria-label="${label}" title="${label}"><span class="accent-dot accent-${value}"></span></button>`).join('')}
                 </div>
             </div>
-            <label class="settings-row settings-comfort-row"><span class="settings-row-text"><strong>Réduire les animations</strong><span class="settings-sub">Limiter les mouvements dans l’interface</span></span><input type="checkbox" id="settings-reduce-motion" ${reducedMotion?'checked':''}></label>
+            <div class="settings-row settings-appearance-row">
+                <label class="settings-row-text" for="settings-font-size"><strong>Taille du texte des messages</strong><span class="settings-sub">Ajustez le confort de lecture dans les discussions.</span></label>
+                <select id="settings-font-size" class="settings-select" aria-label="Taille du texte des messages">
+                    <option value="90" ${this.generalPrefs.fontSize==='90'?'selected':''}>Petite</option>
+                    <option value="100" ${this.generalPrefs.fontSize==='100'?'selected':''}>Normale</option>
+                    <option value="110" ${this.generalPrefs.fontSize==='110'?'selected':''}>Grande</option>
+                    <option value="120" ${this.generalPrefs.fontSize==='120'?'selected':''}>Très grande</option>
+                </select>
+            </div>
+            <div class="settings-row settings-appearance-row settings-wallpaper-row">
+                <div class="settings-row-text"><strong>Fond des discussions</strong><span class="settings-sub">Modifiez légèrement l’arrière-plan de vos conversations.</span></div>
+                <div class="settings-wallpapers" role="group" aria-label="Fond des discussions">
+                    ${wallpapers.map(([value,label]) => `<button type="button" class="settings-wallpaper swatch-${value} ${this.generalPrefs.wallpaper===value?'active':''}" data-act="wallpaper" data-value="${value}" aria-label="${label}" title="${label}"></button>`).join('')}
+                </div>
+            </div>
+            <label class="settings-row settings-comfort-row"><span class="settings-row-text"><strong>Réduire les animations</strong><span class="settings-sub">Limiter les mouvements dans l’interface.</span></span><input type="checkbox" id="settings-reduce-motion" ${reducedMotion?'checked':''}></label>
         `;
         body.querySelector('#settings-reduce-motion')?.addEventListener('change', (e) => {
             localStorage.setItem('pulsechat_reduce_motion', String(e.target.checked));
@@ -1042,7 +1108,15 @@ const SettingsModule = {
     },
 
     setTheme(value) {
-        if (typeof AppController !== 'undefined' && typeof AppController.applyTheme === 'function') AppController.applyTheme(value === 'dark' ? 'dark' : 'light');
+        const theme = ['light','dark','system'].includes(value) ? value : 'light';
+        if (typeof AppController !== 'undefined' && typeof AppController.applyTheme === 'function') AppController.applyTheme(theme);
+        this.rerenderSection('appearance');
+    },
+
+    setWallpaper(value) {
+        this.generalPrefs.wallpaper = ['plain','sand','mint','night'].includes(value) ? value : 'plain';
+        this.applyComfortPrefs();
+        this.saveGeneralPrefs();
         this.rerenderSection('appearance');
     },
 
@@ -1056,10 +1130,14 @@ const SettingsModule = {
 
     renderAppLock(body) {
         const configured = Boolean(localStorage.getItem('pulsechat_lock_hash'));
+        const timeout = ['1','5','10','30'].includes(localStorage.getItem('pulsechat_lock_timeout_minutes')) ? localStorage.getItem('pulsechat_lock_timeout_minutes') : '5';
+        const onBackground = localStorage.getItem('pulsechat_lock_on_background') !== 'false';
         body.innerHTML = `
-            <p class="settings-help">Protégez l’accès à PulseChat avec un code PIN à 6 chiffres. Le verrouillage se déclenche après 5 minutes d’inactivité ou lorsque vous quittez l’application.</p>
+            <p class="settings-help">Protégez l’accès à PulseChat avec un code PIN à 6 chiffres. Le code est vérifié sur cet appareil avant de réafficher vos discussions.</p>
             ${configured ? `
                 <div class="settings-row"><div class="settings-row-text"><strong>Verrouillage activé</strong><span class="settings-sub">Code PIN enregistré sur cet appareil.</span></div><button type="button" class="btn-secondary-sm" data-act="lock-now">Verrouiller maintenant</button></div>
+                <div class="settings-row"><label class="settings-row-text" for="app-lock-timeout"><strong>Verrouiller après inactivité</strong><span class="settings-sub">Délai sans interaction avant le verrouillage automatique.</span></label><select id="app-lock-timeout" class="settings-select"><option value="1" ${timeout==='1'?'selected':''}>1 minute</option><option value="5" ${timeout==='5'?'selected':''}>5 minutes</option><option value="10" ${timeout==='10'?'selected':''}>10 minutes</option><option value="30" ${timeout==='30'?'selected':''}>30 minutes</option></select></div>
+                <label class="settings-row settings-comfort-row"><span class="settings-row-text"><strong>Verrouiller en arrière-plan</strong><span class="settings-sub">Demander le PIN lorsque vous quittez PulseChat ou changez d’application.</span></span><input type="checkbox" id="app-lock-background" ${onBackground?'checked':''}></label>
                 <form id="app-unlock-disable-form" class="settings-lock-form"><label>Code PIN actuel<input type="password" id="app-lock-current" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label><button type="submit" class="settings-danger-btn">Désactiver le verrouillage</button></form>
             ` : `
                 <form id="app-lock-form" class="settings-lock-form"><label>Nouveau code PIN<input type="password" id="app-lock-pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" placeholder="6 chiffres" required></label><label>Confirmer le code PIN<input type="password" id="app-lock-confirm" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" placeholder="Répétez le code" required></label><button type="submit" class="btn-primary-sm">Activer le verrouillage</button></form>
