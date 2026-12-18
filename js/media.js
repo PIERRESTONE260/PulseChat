@@ -35,6 +35,7 @@ const MediaModule = {
     gifCreatorPreviewUrl: null,
     pendingPreviewFile: null,
     pendingPreviewObjectUrl: null,
+    pendingUploadPath: null,
 
     commonEmojis: [
         '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃',
@@ -168,6 +169,7 @@ const MediaModule = {
             this.pendingPreviewObjectUrl = null;
         }
         this.pendingPreviewFile = null;
+        this.pendingUploadPath = null;
     },
 
     _detectMessageMediaType(file) {
@@ -192,6 +194,7 @@ const MediaModule = {
 
         this.resetFilePreviewModal();
         this.pendingPreviewFile = file;
+        this.pendingUploadPath = null;
 
         const imgEl = document.getElementById('preview-stage-img');
         const vidEl = document.getElementById('preview-stage-video');
@@ -252,7 +255,12 @@ const MediaModule = {
             const rawExt = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
             const msgType = this._detectMessageMediaType(file);
             const folder = msgType === 'video' ? 'videos' : msgType === 'file' ? 'docs' : 'images';
-            const path = `${this.currentUserId}/${folder}_${Date.now()}.${rawExt}`;
+            // Garder le même chemin entre les tentatives : TUS peut ainsi retrouver
+            // la session interrompue au lieu de créer un nouvel objet à chaque retry.
+            if (!this.pendingUploadPath) {
+                this.pendingUploadPath = `${this.currentUserId}/${folder}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${rawExt}`;
+            }
+            const path = this.pendingUploadPath;
 
             const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
             if (sessionError || !sessionData?.session?.access_token) throw sessionError || new Error('Session expirée. Reconnectez-vous.');
