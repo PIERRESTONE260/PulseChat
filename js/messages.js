@@ -390,7 +390,7 @@ const MessagesModule = {
                     <input type="range" class="audio-seek-slider" min="0" max="100" value="0" step="0.1"
                         aria-label="Déplacer la lecture du message vocal" aria-valuemin="0" aria-valuemax="100">
                 </div>
-                <span class="audio-time-display">0:00 / ${durationLabel}</span>
+                <span class="audio-time-display" aria-live="off" aria-label="Temps de lecture">0:00 / ${durationLabel}</span>
                 <button type="button" class="audio-speed-toggle" aria-label="Vitesse de lecture : vitesse normale" title="Changer la vitesse">1×</button>
             </div>
         `;
