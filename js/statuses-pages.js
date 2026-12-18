@@ -494,11 +494,7 @@ const StatusesPageModule = {
         // Synchronise les statuts déjà consultés entre les appareils du compte.
         if (this.currentUserId && typeof supabaseClient !== 'undefined') {
             try {
-                const { data, error } = await supabaseClient
-                    .from('status_views')
-                    .select('status_id')
-                    .eq('viewer_id', this.currentUserId)
-                    .gte('viewed_at', new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString());
+                const { data, error } = await supabaseClient.rpc('get_my_status_views');
                 if (error) throw error;
                 (data || []).forEach((row) => {
                     if (row.status_id) this.seenIds.add(row.status_id);
@@ -530,11 +526,7 @@ const StatusesPageModule = {
         this.markSeen(statusId);
         if (this.currentUserId && typeof supabaseClient !== 'undefined') {
             supabaseClient
-                .from('status_views')
-                .upsert(
-                    { status_id: statusId, viewer_id: this.currentUserId },
-                    { onConflict: 'status_id,viewer_id', ignoreDuplicates: true }
-                )
+                .rpc('mark_status_view', { p_status_id: statusId })
                 .then(({ error }) => {
                     if (error) console.warn('[Statuses] Enregistrement de la vue indisponible :', error.message);
                 });
