@@ -69,7 +69,8 @@
 }
 
 .statuses-page .status-ring-wrap.has-status.is-seen {
-    background: var(--bg-gray-200);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--border-color);
 }
 
 .statuses-page .status-ring-wrap .avatar-img,
@@ -655,3 +656,71 @@
 .gif-creator-preview p { color: var(--text-muted); font-size: .88rem; text-align: center; }
 .gif-search-toolbar { flex-wrap: wrap; }
 .gif-search-toolbar #gif-search-input { flex: 1 1 150px; min-width: 0; }
+
+
+/* PulseChat Statuses — anneau de nouveauté contrasté et avatar sans aperçu */
+.statuses-page .status-contact-item {
+    min-height: 78px;
+    padding: 12px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-white);
+    gap: 15px;
+}
+.statuses-page .status-contact-item .status-ring-wrap {
+    width: 66px;
+    height: 66px;
+    flex-basis: 66px;
+    padding: 4px;
+    transition: background .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.statuses-page .status-contact-item .status-ring-wrap.has-status:not(.is-seen) {
+    background: conic-gradient(from 20deg, #22d3ee, #60a5fa, #a78bfa, #22d3ee);
+    box-shadow: 0 0 0 2px color-mix(in srgb, #38bdf8 22%, transparent);
+}
+.statuses-page .status-contact-item .status-ring-wrap.has-status.is-seen {
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+}
+.statuses-page .status-contact-item .status-ring-wrap .avatar-img,
+.statuses-page .status-contact-item .status-ring-wrap .avatar-initials {
+    width: 100%;
+    height: 100%;
+    border: 3px solid var(--bg-white);
+}
+.statuses-page .status-contact-item .status-ring-wrap.is-seen .avatar-img,
+.statuses-page .status-contact-item .status-ring-wrap.is-seen .avatar-initials {
+    border-color: var(--bg-white);
+}
+.statuses-page .status-contact-item .list-item-title {
+    font-size: .98rem;
+    font-weight: 700;
+    letter-spacing: -.01em;
+}
+.statuses-page .status-contact-item .list-item-sub {
+    font-size: .82rem;
+    color: var(--text-muted);
+}
+.statuses-page .status-contact-item:active {
+    transform: scale(.99);
+}
+.statuses-page .status-section-label {
+    padding: 14px 5px 6px;
+}
+.statuses-page .statuses-list {
+    gap: 9px;
+}
+
+/* Sur les fonds rouges/violets, l'anneau cyan reste distinct de la palette. */
+:root[data-theme="bordeaux-royal"] .statuses-page .status-contact-item .status-ring-wrap.has-status:not(.is-seen),
+:root[data-theme="crepuscule"] .statuses-page .status-contact-item .status-ring-wrap.has-status:not(.is-seen),
+:root[data-theme="noir-amoled"] .statuses-page .status-contact-item .status-ring-wrap.has-status:not(.is-seen),
+:root[data-theme="charbon-minimal"] .statuses-page .status-contact-item .status-ring-wrap.has-status:not(.is-seen) {
+    background: conic-gradient(from 20deg, #67e8f9, #f8fafc, #38bdf8, #67e8f9);
+    box-shadow: 0 0 0 2px rgba(103,232,249,.2);
+}
+@media (max-width: 560px) {
+    .statuses-page .status-contact-item { min-height: 76px; padding: 10px 12px; }
+    .statuses-page .status-contact-item .status-ring-wrap { width: 62px; height: 62px; flex-basis: 62px; }
+}
