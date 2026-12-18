@@ -357,13 +357,23 @@ const MessagesModule = {
             : `${mins}:${secs}`;
     },
 
+    _safeMediaUrl(value) {
+        if (!value || typeof value !== 'string') return '';
+        try {
+            const parsed = new URL(value, window.location.origin);
+            if (parsed.protocol !== 'https:' && parsed.origin !== window.location.origin) return '';
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+            return parsed.href;
+        } catch { return ''; }
+    },
     _buildAudioPlayerHtml(msg) {
+        const safeAudioUrl = UsersModule.escapeHtml(this._safeMediaUrl(msg.media_url));
         const knownDuration = Number(msg.media_meta?.duration) || 0;
         const durationLabel = knownDuration > 0 ? this._formatAudioTime(knownDuration) : '0:00';
         const fallbackPeaks = [24, 42, 31, 58, 76, 45, 66, 35, 52, 83, 61, 39, 72, 48, 28, 57, 78, 43, 64, 34, 55, 88, 47, 69, 37, 59, 76, 44, 63, 30, 51, 81, 42, 67, 35, 56, 73, 46, 62, 28, 53, 79, 40, 65, 34, 57, 75, 45];
         return `
-            <div class="custom-audio-player" data-audio-url="${UsersModule.escapeHtml(msg.media_url || '')}">
-                <audio preload="metadata" src="${UsersModule.escapeHtml(msg.media_url || '')}" class="hidden"></audio>
+            <div class="custom-audio-player" data-audio-url="${safeAudioUrl}">
+                <audio preload="metadata" src="${safeAudioUrl}" class="hidden"></audio>
                 <button type="button" class="audio-play-toggle" title="Lire le message vocal" aria-label="Lire le message vocal">
                     <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <polygon points="5 3 19 12 5 21 5 3"></polygon>
@@ -765,7 +775,12 @@ const MessagesModule = {
             chip.type = 'button';
             const isMine = users.includes(this.currentUserId);
             chip.className = `reaction-chip ${isMine ? 'active' : ''}`;
-            chip.innerHTML = `<span>${emoji}</span><span class="reaction-count">${users.length}</span>`;
+            const emojiLabel = document.createElement('span');
+            emojiLabel.textContent = String(emoji).slice(0, 12);
+            const countLabel = document.createElement('span');
+            countLabel.className = 'reaction-count';
+            countLabel.textContent = String(users.length);
+            chip.append(emojiLabel, countLabel);
             chip.addEventListener('click', () => this.toggleReaction(messageId, emoji));
             bar.appendChild(chip);
         });
@@ -1065,31 +1080,33 @@ const MessagesModule = {
             ? `<div class="media-caption-text">${UsersModule.escapeHtml(msg.content)}</div>`
             : '';
 
+        const safeMediaUrl = UsersModule.escapeHtml(this._safeMediaUrl(msg.media_url));
+
         if (msg.type === 'sticker') {
-            return `${replyHtml}${forwardedHtml}<img src="${msg.media_url}" alt="Sticker" class="sticker-bubble-img">`;
+            return safeMediaUrl ? `${replyHtml}${forwardedHtml}<img src="${safeMediaUrl}" alt="Sticker" class="sticker-bubble-img">` : `${replyHtml}${forwardedHtml}<span class="media-unavailable">Média indisponible</span>`;
         }
 
         if (msg.type === 'gif') {
-            return `${replyHtml}${forwardedHtml}<img src="${msg.media_url}" alt="GIF" class="gif-bubble-img">${captionHtml}`;
+            return safeMediaUrl ? `${replyHtml}${forwardedHtml}<img src="${safeMediaUrl}" alt="GIF" class="gif-bubble-img">${captionHtml}` : `${replyHtml}${forwardedHtml}${captionHtml}`;
         }
 
         if (msg.type === 'image') {
-            return `${replyHtml}${forwardedHtml}<img src="${msg.media_url}" alt="Photo" class="chat-bubble-img">${captionHtml}`;
+            return safeMediaUrl ? `${replyHtml}${forwardedHtml}<img src="${safeMediaUrl}" alt="Photo" class="chat-bubble-img">${captionHtml}` : `${replyHtml}${forwardedHtml}${captionHtml}`;
         }
 
         if (msg.type === 'video') {
-            return `${replyHtml}${forwardedHtml}<video controls playsinline preload="metadata" src="${msg.media_url}" class="chat-bubble-video"></video>${captionHtml}`;
+            return safeMediaUrl ? `${replyHtml}${forwardedHtml}<video controls playsinline preload="metadata" src="${safeMediaUrl}" class="chat-bubble-video"></video>${captionHtml}` : `${replyHtml}${forwardedHtml}${captionHtml}`;
         }
 
         if (msg.type === 'file') {
             const fileName = msg.media_meta?.name || 'Document';
-            return `${replyHtml}${forwardedHtml}<a href="${msg.media_url}" target="_blank" rel="noopener" class="chat-file-link">
+            return safeMediaUrl ? `${replyHtml}${forwardedHtml}<a href="${safeMediaUrl}" target="_blank" rel="noopener noreferrer" class="chat-file-link">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                     <polyline points="14 2 14 8 20 8"></polyline>
                 </svg>
                 <span>${UsersModule.escapeHtml(fileName)}</span>
-            </a>${captionHtml}`;
+            </a>${captionHtml}` : `${replyHtml}${forwardedHtml}${captionHtml}`;
         }
 
         if (msg.type === 'audio') {
