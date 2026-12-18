@@ -3630,3 +3630,24 @@ html, body {
 .settings-theme-option small { display:block; margin-top:4px; color:var(--text-muted); font-size:.7rem; }
 .settings-theme-option .theme-check { margin-left:auto; color:var(--primary); font-weight:800; }
 @media(max-width:480px){:root[data-theme] .settings-theme-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.settings-theme-option{padding:8px;gap:7px}.settings-theme-swatches{flex-basis:36px;width:36px;height:36px}}
+
+/* Statut de lecture indépendant de la couleur du thème */
+:root[data-theme] { --read-indicator-color: #1D4ED8; --read-sent-color: #64748B; }
+:root[data-theme="nuit-tech"], :root[data-theme="noir-amoled"],
+:root[data-theme="crepuscule"], :root[data-theme="foret-emeraude"],
+:root[data-theme="bordeaux-royal"], :root[data-theme="charbon-minimal"] {
+    --read-indicator-color: #93C5FD;
+    --read-sent-color: #E2E8F0;
+}
+:root[data-theme] .read-indicator {
+    color: var(--read-sent-color) !important;
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    text-shadow: 0 1px 2px rgba(0,0,0,.22);
+}
+:root[data-theme] .read-indicator.is-read {
+    color: var(--read-indicator-color) !important;
+    text-shadow: 0 1px 2px rgba(0,0,0,.18);
+}
+:root[data-theme="bordeaux-royal"] .read-indicator.is-read,
+:root[data-theme="crepuscule"] .read-indicator.is-read { color: #7DD3FC !important; }
