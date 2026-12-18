@@ -128,6 +128,8 @@ const MessagesModule = {
     messagesChannel: null,
     messages: [],
     readReceipts: {},
+    privacyPrefs: { read_receipts_enabled: true },
+    privacyPrefsReady: Promise.resolve(),
     pageSize: 40,
     hasMoreOlder: false,
     isSending: false,
@@ -143,8 +145,27 @@ const MessagesModule = {
     searchMatches: [],
     searchMatchIndex: -1,
 
+    async loadPrivacySettings() {
+        try {
+            const { data, error } = await supabaseClient
+                .from('user_privacy_settings')
+                .select('read_receipts_enabled')
+                .eq('user_id', this.currentUserId)
+                .maybeSingle();
+            if (error) throw error;
+            if (data) this.privacyPrefs = { ...this.privacyPrefs, ...data };
+        } catch (error) {
+            console.warn('Préférence de confirmation de lecture indisponible, valeur par défaut utilisée :', error.message);
+        }
+    },
+
+    applyPrivacySettings(settings = {}) {
+        this.privacyPrefs = { ...this.privacyPrefs, ...settings };
+    },
+
     init(userId) {
         this.currentUserId = userId;
+        this.privacyPrefsReady = this.loadPrivacySettings();
         document.addEventListener('pointerdown', () => this.unlockNotificationAudio(), { once: true, passive: true });
         document.addEventListener('keydown', () => this.unlockNotificationAudio(), { once: true });
         this.subscribeToIncomingNotifications();
@@ -1403,12 +1424,14 @@ const MessagesModule = {
     },
 
     async markMessagesAsRead(conversationId, messages = this.messages) {
+        await this.privacyPrefsReady;
         const incomingIds = (messages || []).filter((message) => message.conversation_id === conversationId && message.sender_id !== this.currentUserId).map((message) => message.id).filter(Boolean);
-        if (incomingIds.length) {
+        if (incomingIds.length && this.privacyPrefs.read_receipts_enabled !== false) {
             const receipts = incomingIds.map((message_id) => ({ message_id, user_id: this.currentUserId }));
             const { error } = await supabaseClient.from('message_reads').upsert(receipts, { onConflict: 'message_id,user_id', ignoreDuplicates: true });
             if (error) console.warn('Confirmation de lecture non enregistrée :', error.message);
         }
+        // last_read_at reste nécessaire au calcul interne des messages non lus.
         await supabaseClient
             .from('conversation_members')
             .update({ last_read_at: new Date().toISOString() })
