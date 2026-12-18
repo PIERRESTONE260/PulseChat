@@ -334,6 +334,21 @@ const SettingsModule = {
             case 'theme':
                 this.setTheme(el.dataset.value);
                 break;
+            case 'pulse-theme': {
+                const selected = el.dataset.value;
+                if (window.PulseThemes?.apply) window.PulseThemes.apply(selected);
+                else {
+                    document.documentElement.setAttribute('data-theme', selected);
+                    try { localStorage.setItem('pulsechat_theme', selected); } catch (_) {}
+                    document.querySelectorAll('[data-pulse-theme]').forEach(button => {
+                        const active = button.dataset.pulseTheme === selected;
+                        button.classList.toggle('active', active);
+                        button.setAttribute('aria-pressed', String(active));
+                    });
+                }
+                this.rerenderSection('appearance');
+                break;
+            }
             case 'accent':
                 this.setAccent(el.dataset.value);
                 break;
@@ -1072,12 +1087,25 @@ const SettingsModule = {
         const reducedMotion = localStorage.getItem('pulsechat_reduce_motion') === 'true';
         const accents = [['blue','Bleu'],['violet','Violet'],['green','Vert'],['rose','Rose']];
         const wallpapers = [['plain','Classique'],['sand','Sable'],['mint','Menthe'],['night','Nuit']];
-        const activeTheme = window.PulseThemes?.get?.() || 'pulse-bleu';
-        const themes = window.PulseThemes?.themes || [];
+        const fallbackThemes = [
+            {id:'pulse-bleu',name:'Pulse Bleu',tag:'Classique',colors:['#1D4ED8','#2563EB','#EFF6FF']},
+            {id:'nuit-tech',name:'Nuit Tech',tag:'Sombre',colors:['#0B1220','#0F172A','#2563EB']},
+            {id:'noir-amoled',name:'Noir AMOLED',tag:'OLED',colors:['#000000','#111111','#2563EB']},
+            {id:'brume-claire',name:'Brume Claire',tag:'Clair',colors:['#F1F5F9','#E2E8F0','#0F766E']},
+            {id:'ocean-cyan',name:'Océan / Cyan',tag:'Frais',colors:['#0284C7','#06B6D4','#E0F2FE']},
+            {id:'crepuscule',name:'Crépuscule',tag:'Violet',colors:['#1E1B4B','#2E1065','#EC4899']},
+            {id:'foret-emeraude',name:'Forêt Émeraude',tag:'Vert',colors:['#064E3B','#0F766E','#10B981']},
+            {id:'sable-dore',name:'Sable Doré',tag:'Chaud',colors:['#FAF7F2','#F5EBE0','#B45309']},
+            {id:'bordeaux-royal',name:'Bordeaux Royal',tag:'Rouge',colors:['#450A0A','#311010','#991B1B']},
+            {id:'charbon-minimal',name:'Charbon Minimal',tag:'Sobre',colors:['#181818','#27272A','#71717A']}
+        ];
+        const themes = window.PulseThemes?.themes?.length === 10 ? window.PulseThemes.themes : fallbackThemes;
+        const savedTheme = (() => { try { return localStorage.getItem('pulsechat_theme'); } catch (_) { return null; } })();
+        const activeTheme = themes.some(theme => theme.id === savedTheme) ? savedTheme : 'pulse-bleu';
         body.innerHTML = `
             <p class="settings-help">Choisissez l’identité visuelle de vos discussions. Le changement est immédiat et reste enregistré sur cet appareil.</p>
             <div class="settings-theme-grid" role="group" aria-label="Dix thèmes professionnels PulseChat">
-                ${themes.map(theme => `<button type="button" class="settings-theme-option ${activeTheme===theme.id?'active':''}" data-pulse-theme="${theme.id}" aria-pressed="${activeTheme===theme.id}">
+                ${themes.map(theme => `<button type="button" class="settings-theme-option ${activeTheme===theme.id?'active':''}" data-act="pulse-theme" data-value="${theme.id}" data-pulse-theme="${theme.id}" aria-pressed="${activeTheme===theme.id}">
                     <span class="settings-theme-swatches" aria-hidden="true">${theme.colors.map(color=>`<i style="background:${color}"></i>`).join('')}</span>
                     <span><strong>${theme.name}</strong><small>${theme.tag}</small></span>
                     <span class="theme-check" aria-hidden="true">${activeTheme===theme.id?'✓':''}</span>
