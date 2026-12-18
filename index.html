@@ -185,15 +185,19 @@
                         <div class="status-ring-wrap has-status" id="my-status-avatar-ring">
                             <img id="my-status-avatar" class="avatar-img hidden" alt="Mon avatar">
                             <div id="my-status-initials" class="avatar-initials">ME</div>
-                            <button type="button" class="my-status-plus" id="btn-quick-add-status" title="Publier un statut">+</button>
                         </div>
                         <div class="my-status-meta">
                             <strong id="my-status-title">Mon statut</strong>
-                            <span id="my-status-subtitle">Appuyez pour publier une mise à jour (24h)</span>
+                            <span id="my-status-subtitle">Partagez un moment avec vos correspondants</span>
+                            <div class="my-status-actions">
+                                <button type="button" class="status-action-add" id="btn-quick-add-status">＋ Ajouter</button>
+                                <button type="button" class="status-action-secondary" id="btn-view-my-statuses">◉ Voir</button>
+                                <button type="button" class="status-action-secondary" id="btn-manage-my-statuses">Gérer</button>
+                            </div>
                         </div>
                     </div>
 
-                    <form id="status-composer-form" class="status-composer-form">
+                    <form id="status-composer-form" class="status-composer-form hidden">
                         <textarea id="status-text-input" rows="2" maxlength="200" placeholder="Quoi de neuf ?"></textarea>
                         <div class="status-composer-actions">
                             <input type="color" id="status-bg-color" value="#1d4ed8" title="Couleur de fond">
@@ -206,13 +210,21 @@
                     </form>
                 </div>
 
+                <div class="status-filter-row" id="status-filter-row" role="group" aria-label="Filtrer les statuts">
+                    <button type="button" class="status-filter-chip active" data-status-filter="all">Tout</button>
+                    <button type="button" class="status-filter-chip" data-status-filter="image">Photos</button>
+                    <button type="button" class="status-filter-chip" data-status-filter="video">Vidéos</button>
+                    <button type="button" class="status-filter-chip" data-status-filter="audio">Audios</button>
+                    <button type="button" class="status-filter-chip" data-status-filter="poll">Sondages</button>
+                </div>
                 <div class="statuses-section">
-                    <h3 class="statuses-section-title">Mises à jour récentes des correspondants</h3>
+                    <h3 class="statuses-section-title">Récentes mises à jour</h3>
                     <ul id="contacts-statuses-list" class="statuses-list"></ul>
                     <p id="statuses-empty-state" class="panel-state hidden">
                         Aucun statut récent de vos correspondants pour le moment.
                     </p>
                 </div>
+                <button type="button" class="status-floating-add" id="btn-floating-add-status" aria-label="Ajouter un statut">＋</button>
             </div>
         </section>
 
