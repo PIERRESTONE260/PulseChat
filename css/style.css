@@ -4178,3 +4178,58 @@ html, body {
         font-size: .64rem;
     }
 }
+
+
+/* =========================================================
+   PULSECHAT — 20 arrière-plans de discussion
+   ========================================================= */
+:root[data-chat-wallpaper-style] .messages-container {
+    background-color: var(--pulse-wallpaper-base, var(--chat-bg, #EFF6FF));
+    background-image: var(--pulse-wallpaper-pattern, none);
+    background-position: center;
+    background-size: cover;
+    background-repeat: repeat;
+    background-attachment: local;
+}
+:root[data-chat-wallpaper-style="wallpaper-01"] { --pulse-wallpaper-base:#F8FAFC; --pulse-wallpaper-pattern:radial-gradient(circle at 18px 18px,rgba(37,99,235,.075) 1.5px,transparent 2px),linear-gradient(135deg,#F8FAFC,#EFF6FF); }
+:root[data-chat-wallpaper-style="wallpaper-02"] { --pulse-wallpaper-base:#0B1220; --pulse-wallpaper-pattern:linear-gradient(rgba(34,211,238,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.055) 1px,transparent 1px),radial-gradient(circle at 70% 20%,rgba(14,165,233,.18),transparent 42%); background-size:28px 28px,28px 28px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-03"] { --pulse-wallpaper-base:#000; --pulse-wallpaper-pattern:radial-gradient(circle at 22px 22px,rgba(148,163,184,.10) 0 2px,transparent 3px),linear-gradient(145deg,#000,#101318); background-size:42px 42px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-04"] { --pulse-wallpaper-base:#F1F5F9; --pulse-wallpaper-pattern:linear-gradient(135deg,transparent 48%,rgba(100,116,139,.09) 49%,rgba(100,116,139,.09) 51%,transparent 52%),linear-gradient(45deg,transparent 48%,rgba(100,116,139,.06) 49%,rgba(100,116,139,.06) 51%,transparent 52%); background-size:34px 34px; }
+:root[data-chat-wallpaper-style="wallpaper-05"] { --pulse-wallpaper-base:#ECFEFF; --pulse-wallpaper-pattern:repeating-radial-gradient(ellipse at 0 0,transparent 0 22px,rgba(8,145,178,.09) 23px 24px,transparent 25px 42px),linear-gradient(140deg,#ECFEFF,#DFF7FA); background-size:100% 100%,cover; }
+:root[data-chat-wallpaper-style="wallpaper-06"] { --pulse-wallpaper-base:#1E1B4B; --pulse-wallpaper-pattern:radial-gradient(ellipse at 15% 15%,rgba(99,102,241,.35),transparent 42%),radial-gradient(ellipse at 90% 85%,rgba(236,72,153,.2),transparent 45%),linear-gradient(145deg,#1E1B4B,#2E1065); }
+:root[data-chat-wallpaper-style="wallpaper-07"] { --pulse-wallpaper-base:#064E3B; --pulse-wallpaper-pattern:repeating-linear-gradient(135deg,transparent 0 24px,rgba(52,211,153,.07) 25px 26px,transparent 27px 48px),radial-gradient(ellipse at 85% 15%,rgba(16,185,129,.22),transparent 50%); }
+:root[data-chat-wallpaper-style="wallpaper-08"] { --pulse-wallpaper-base:#FAF7F2; --pulse-wallpaper-pattern:radial-gradient(circle at 12px 12px,rgba(180,83,9,.075) 1px,transparent 1.8px),linear-gradient(135deg,#FAF7F2,#F5EBE0); background-size:24px 24px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-09"] { --pulse-wallpaper-base:#311010; --pulse-wallpaper-pattern:radial-gradient(circle at 20px 20px,rgba(248,113,113,.12) 1.5px,transparent 2px),linear-gradient(145deg,#450A0A,#311010); background-size:40px 40px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-10"] { --pulse-wallpaper-base:#18181B; --pulse-wallpaper-pattern:linear-gradient(135deg,rgba(255,255,255,.025) 25%,transparent 25% 50%,rgba(255,255,255,.025) 50% 75%,transparent 75%); background-size:36px 36px; }
+:root[data-chat-wallpaper-style="wallpaper-11"] { --pulse-wallpaper-base:#081426; --pulse-wallpaper-pattern:radial-gradient(circle at 50% 50%,transparent 0 18px,rgba(96,165,250,.11) 19px 20px,transparent 21px),radial-gradient(circle at 50% 50%,transparent 0 7px,rgba(96,165,250,.08) 8px 9px,transparent 10px),linear-gradient(145deg,#081426,#10294A); background-size:72px 72px,72px 72px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-12"] { --pulse-wallpaper-base:#102B50; --pulse-wallpaper-pattern:linear-gradient(115deg,transparent 0 46%,rgba(96,165,250,.14) 47% 48%,transparent 49%),radial-gradient(ellipse at 50% 0,rgba(37,99,235,.35),transparent 60%); background-size:44px 44px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-13"] { --pulse-wallpaper-base:#293A5B; --pulse-wallpaper-pattern:radial-gradient(ellipse at 80% 18%,rgba(251,146,60,.34),transparent 48%),linear-gradient(180deg,rgba(30,41,59,.08),rgba(15,23,42,.55)),linear-gradient(135deg,#64748B,#293A5B); }
+:root[data-chat-wallpaper-style="wallpaper-14"] { --pulse-wallpaper-base:#111426; --pulse-wallpaper-pattern:conic-gradient(from 35deg at 50% 50%,rgba(249,115,22,.18),rgba(59,130,246,.18),rgba(16,185,129,.16),rgba(168,85,247,.2),rgba(249,115,22,.18)),linear-gradient(145deg,#111426,#17152C); background-size:180px 180px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-15"] { --pulse-wallpaper-base:#102C3A; --pulse-wallpaper-pattern:radial-gradient(ellipse at 15% 20%,rgba(45,212,191,.22),transparent 48%),radial-gradient(ellipse at 85% 80%,rgba(129,140,248,.2),transparent 48%),linear-gradient(145deg,#102C3A,#10243A); }
+:root[data-chat-wallpaper-style="wallpaper-16"] { --pulse-wallpaper-base:#20242C; --pulse-wallpaper-pattern:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 5px),linear-gradient(145deg,#20242C,#303641); }
+:root[data-chat-wallpaper-style="wallpaper-17"] { --pulse-wallpaper-base:#F1EEFF; --pulse-wallpaper-pattern:radial-gradient(ellipse at 15% 20%,rgba(167,139,250,.18),transparent 48%),radial-gradient(ellipse at 85% 80%,rgba(244,114,182,.12),transparent 48%),linear-gradient(145deg,#F1EEFF,#F8F5FF); }
+:root[data-chat-wallpaper-style="wallpaper-18"] { --pulse-wallpaper-base:#0D1B2A; --pulse-wallpaper-pattern:linear-gradient(rgba(96,165,250,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(96,165,250,.07) 1px,transparent 1px),radial-gradient(circle at 50% 50%,rgba(14,165,233,.14),transparent 58%); background-size:20px 20px,20px 20px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-19"] { --pulse-wallpaper-base:#FFF1F4; --pulse-wallpaper-pattern:radial-gradient(circle at 20px 20px,rgba(244,114,182,.11) 2px,transparent 3px),linear-gradient(145deg,#FFF1F4,#FCE7F3); background-size:38px 38px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-20"] { --pulse-wallpaper-base:#062B27; --pulse-wallpaper-pattern:repeating-radial-gradient(ellipse at 100% 0,transparent 0 28px,rgba(52,211,153,.1) 29px 30px,transparent 31px 52px),linear-gradient(145deg,#062B27,#064E3B); }
+:root[data-theme="dark"][data-chat-wallpaper-style="wallpaper-01"],
+:root[data-theme="dark"][data-chat-wallpaper-style="wallpaper-04"],
+:root[data-theme="dark"][data-chat-wallpaper-style="wallpaper-05"],
+:root[data-theme="dark"][data-chat-wallpaper-style="wallpaper-08"],
+:root[data-theme="dark"][data-chat-wallpaper-style="wallpaper-17"],
+:root[data-theme="dark"][data-chat-wallpaper-style="wallpaper-19"] { --pulse-wallpaper-base:#172033; }
+
+/* =========================================================
+   PULSECHAT — 10 styles de bulles, sans modifier les médias
+   ========================================================= */
+:root[data-chat-bubble-style="bubble-01"] .message-row:not(.media-only) .message-bubble { border-radius:18px; box-shadow:0 2px 8px rgba(15,23,42,.09); }
+:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only).sent .message-bubble { border-radius:18px 18px 4px 18px; }
+:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only).received .message-bubble { border-radius:18px 18px 18px 4px; }
+:root[data-chat-bubble-style="bubble-03"] .message-row:not(.media-only) .message-bubble { border-radius:8px; box-shadow:none; }
+:root[data-chat-bubble-style="bubble-04"] .message-row:not(.media-only) .message-bubble { border-radius:14px; border:1px solid currentColor; box-shadow:none; }
+:root[data-chat-bubble-style="bubble-05"] .message-row:not(.media-only) .message-bubble { border-radius:16px; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+:root[data-chat-bubble-style="bubble-06"] .message-row:not(.media-only) .message-bubble { border-radius:16px; box-shadow:0 5px 14px rgba(15,23,42,.16); }
+:root[data-chat-bubble-style="bubble-07"] .message-row:not(.media-only) .message-bubble { border-radius:12px; box-shadow:none; }
+:root[data-chat-bubble-style="bubble-08"] .message-row:not(.media-only) .message-bubble { border-radius:22px; }
+:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only).sent .message-bubble { background-image:linear-gradient(135deg,var(--primary),var(--primary-hover,var(--primary))); }
+:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only).received .message-bubble { background-image:linear-gradient(135deg,var(--bg-white),var(--bg-gray-50)); }
+:root[data-chat-bubble-style="bubble-10"] .message-row:not(.media-only) .message-bubble { border-radius:15px; outline:1px solid rgba(255,255,255,.18); outline-offset:-4px; box-shadow:0 2px 8px rgba(15,23,42,.1); }
