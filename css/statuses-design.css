@@ -1170,3 +1170,220 @@
     background: linear-gradient(145deg,#172554,#2563eb);
     color: #fff;
 }
+
+
+/* --------------------------------------------------------------------------
+   PulseChat Statuses — finition avancée, inspiration WhatsApp
+   -------------------------------------------------------------------------- */
+.statuses-page {
+    background: var(--bg-gray-50);
+    isolation: isolate;
+}
+.statuses-page-header {
+    background: color-mix(in srgb, var(--bg-white) 92%, transparent);
+    border-bottom: 1px solid var(--border-color);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+.statuses-header-titles h2 {
+    letter-spacing: -.035em;
+    font-weight: 800;
+}
+.statuses-page #btn-sync-phone-contacts {
+    border-radius: 999px;
+    font-weight: 700;
+    transition: background .18s ease, transform .18s ease;
+}
+.statuses-page #btn-sync-phone-contacts:active,
+.statuses-page .my-status-actions button:active,
+.statuses-page .status-filter-chip:active {
+    transform: scale(.97);
+}
+.statuses-scroll-body {
+    margin-inline: auto;
+}
+.statuses-page .my-status-card {
+    border: 1px solid var(--border-color);
+    background: var(--bg-white);
+    box-shadow: 0 10px 32px rgba(15, 23, 42, .045);
+}
+.statuses-page #my-status-avatar-ring {
+    padding: 3px;
+    border: 2px solid color-mix(in srgb, #22c55e 65%, var(--border-color));
+    background: var(--bg-white);
+}
+.statuses-page #my-status-avatar-ring .avatar-img,
+.statuses-page #my-status-avatar-ring .avatar-initials {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+}
+.statuses-page .my-status-meta span {
+    color: var(--text-muted);
+    font-size: .82rem;
+}
+.statuses-page .my-status-actions button {
+    min-height: 40px;
+    padding-inline: 14px;
+    border-radius: 999px;
+}
+.statuses-page .status-action-add {
+    background: #245fe5;
+    box-shadow: 0 3px 10px rgba(36, 95, 229, .2);
+}
+.statuses-page .status-action-secondary {
+    background: var(--bg-gray-50);
+}
+.statuses-page .status-filter-row {
+    margin-inline: -2px;
+    padding: 3px 2px 9px;
+}
+.statuses-page .status-filter-chip {
+    min-height: 38px;
+    padding-inline: 16px;
+    border-radius: 999px;
+    font-weight: 700;
+    transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.statuses-page .statuses-section-title {
+    margin: 0 0 10px;
+    font-size: .78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: .085em;
+    color: var(--text-muted);
+}
+.statuses-page .status-contact-item {
+    min-height: 82px;
+    padding: 10px 6px;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--border-color) 72%, transparent);
+    border-radius: 0;
+    background: transparent;
+    gap: 13px;
+    transition: background .16s ease;
+}
+.statuses-page .status-contact-item:hover {
+    background: color-mix(in srgb, var(--bg-white) 72%, transparent);
+}
+.statuses-page .status-contact-item:focus-visible {
+    outline-offset: -2px;
+    border-radius: 14px;
+}
+.statuses-page .status-contact-item .status-ring-wrap {
+    width: 62px;
+    height: 62px;
+    flex-basis: 62px;
+    padding: 3px;
+}
+.statuses-page .status-contact-item .status-ring-wrap.has-status:not(.is-seen) {
+    background: conic-gradient(from 30deg, #16a34a, #22c55e, #0ea5e9, #16a34a);
+    box-shadow: 0 0 0 2px color-mix(in srgb, #16a34a 15%, transparent);
+}
+.statuses-page .status-contact-item .status-ring-wrap.has-status.is-seen {
+    padding: 3px;
+    background: #94a3b8;
+}
+.statuses-page .status-contact-item .status-ring-wrap .avatar-img,
+.statuses-page .status-contact-item .status-ring-wrap .avatar-initials {
+    border: 3px solid var(--bg-gray-50);
+}
+.statuses-page .status-contact-item .list-item-title {
+    font-size: .96rem;
+    font-weight: 750;
+}
+.statuses-page .status-contact-item .list-item-sub {
+    font-size: .76rem;
+}
+.statuses-page .status-row-caption {
+    max-width: 100%;
+    font-size: .77rem;
+}
+.statuses-page .status-row-preview {
+    width: 48px;
+    height: 48px;
+    flex-basis: 48px;
+    border-radius: 12px;
+    background: var(--bg-gray-100);
+}
+.statuses-page .status-row-preview-icon,
+.statuses-page .status-row-preview-text {
+    border: 1px solid color-mix(in srgb, var(--border-color) 75%, transparent);
+}
+.statuses-page .status-floating-add {
+    width: 58px;
+    height: 58px;
+    border-radius: 19px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    background: #245fe5;
+    box-shadow: 0 8px 24px rgba(36, 95, 229, .32);
+}
+.statuses-page .status-composer-form {
+    border-top-color: var(--border-color);
+}
+.statuses-page .status-composer-form textarea {
+    border: 1px solid var(--border-color);
+    background: var(--bg-gray-50);
+    color: var(--text-main);
+    outline: none;
+}
+.statuses-page .status-composer-form textarea:focus {
+    border-color: var(--primary-border);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary-border) 18%, transparent);
+}
+.statuses-page .status-file-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--text-muted);
+    font-size: .76rem;
+}
+.statuses-page #btn-publish-status {
+    border-radius: 999px;
+    font-weight: 800;
+}
+.status-viewer .status-audio-card {
+    position: relative;
+    z-index: 4;
+}
+.status-viewer .status-viewer-audio {
+    position: relative;
+    z-index: 5;
+    pointer-events: auto;
+}
+.status-viewer .svp-caption {
+    z-index: 5;
+}
+.statuses-page .status-audio-card {
+    max-width: min(420px, calc(100vw - 36px));
+}
+@media (max-width: 560px) {
+    .statuses-page-header {
+        min-height: 62px;
+    }
+    .statuses-page .my-status-card {
+        border-radius: 18px;
+    }
+    .statuses-page .status-contact-item {
+        min-height: 78px;
+        padding-inline: 3px;
+    }
+    .statuses-page .status-contact-item .status-ring-wrap {
+        width: 58px;
+        height: 58px;
+        flex-basis: 58px;
+    }
+    .statuses-page .status-floating-add {
+        width: 56px;
+        height: 56px;
+        border-radius: 18px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .statuses-page *,
+    .status-viewer * {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
