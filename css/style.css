@@ -3726,3 +3726,61 @@ html, body {
 
 /* PulseChat audio/video calls */
 .call-action-btn{color:var(--primary);font-weight:700}.call-modal{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.75);backdrop-filter:blur(8px)}.call-modal.hidden{display:none!important}.call-card{width:min(100%,420px);min-height:410px;padding:26px 22px 22px;border-radius:24px;background:var(--bg-white);color:var(--text-main);box-shadow:0 24px 80px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;text-align:center}.call-topline{display:flex;gap:8px;align-items:center;color:var(--text-secondary);font-size:.82rem}.call-live-dot{width:8px;height:8px;border-radius:50%;background:#10b981}.call-avatar{width:100px;height:100px;margin:34px 0 16px;display:grid;place-items:center;border-radius:50%;background:var(--primary-light);color:var(--primary);font-size:2.2rem;font-weight:800;border:4px solid var(--primary-border)}.call-card p{margin-top:6px;color:var(--text-secondary);font-size:.9rem}.call-controls{display:flex;gap:16px;margin-top:auto;padding-top:28px}.call-control{width:50px;height:50px;border:0;border-radius:50%;background:var(--bg-gray-100);color:var(--text-main);font-size:1.1rem}.call-control.call-end{background:#dc2626;color:white}.call-control.is-off{background:var(--primary-light);color:var(--primary)}.call-incoming-actions{display:flex;gap:14px;margin-top:22px}.call-incoming-actions.hidden{display:none}.call-video-stage{position:relative;width:100%;height:240px;margin-top:18px;background:#020617;border-radius:16px;overflow:hidden}.call-video-stage video{width:100%;height:100%;object-fit:cover}#call-local-video{position:absolute;right:10px;bottom:10px;width:88px;height:120px;border:2px solid white;border-radius:12px}.call-card:has(.call-video-stage:not(.hidden)) .call-avatar{display:none}@media(max-width:520px){.call-card{min-height:390px}.call-controls{gap:12px}}
+
+
+/* Navigation à cinq onglets — libellés compacts et accessibles */
+.sidebar-tabs { gap: 1px; padding: 0 5px; }
+.sidebar-tabs .tab-btn {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 11px 2px;
+    font-size: .76rem;
+    gap: 3px;
+    white-space: nowrap;
+}
+@media (max-width: 380px) {
+    .sidebar-tabs .tab-btn { font-size: .69rem; letter-spacing: -.02em; }
+}
+
+/* Historique des appels */
+.call-history-toolbar {
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:14px 15px 10px; border-bottom:1px solid var(--border-color);
+    background:var(--bg-white);
+}
+.call-history-toolbar>div { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.call-history-toolbar strong { color:var(--text-main); font-size:.92rem; }
+.call-history-toolbar small { color:var(--text-muted); font-size:.75rem; }
+.call-history-filters { display:flex; gap:8px; padding:11px 15px; background:var(--bg-white); }
+.call-history-filter {
+    min-height:34px; padding:6px 14px; border:1px solid var(--border-color);
+    border-radius:999px; background:var(--bg-gray-50); color:var(--text-secondary);
+    font:600 .78rem inherit; cursor:pointer;
+}
+.call-history-filter.active { border-color:var(--primary); background:var(--primary-light); color:var(--primary); }
+.call-history-row {
+    display:flex; align-items:center; gap:11px; min-height:76px; padding:10px 13px;
+    border-bottom:1px solid var(--border-color); list-style:none;
+}
+.call-history-avatar {
+    position:relative; display:grid; place-items:center; flex:0 0 44px; width:44px; height:44px;
+    border-radius:50%; background:var(--primary-light); color:var(--primary); font-weight:800; overflow:visible;
+}
+.call-history-avatar>img { width:100%; height:100%; border-radius:50%; object-fit:cover; }
+.call-history-direction {
+    position:absolute; right:-4px; bottom:-3px; display:grid; place-items:center;
+    width:19px; height:19px; border:2px solid var(--bg-white); border-radius:50%;
+    background:#16a34a; color:#fff; font-size:.72rem; font-weight:900;
+}
+.call-history-direction.missed { background:#dc2626; }
+.call-history-body { display:flex; flex:1; min-width:0; flex-direction:column; gap:2px; }
+.call-history-body strong { overflow:hidden; color:var(--text-main); text-overflow:ellipsis; white-space:nowrap; font-size:.88rem; }
+.call-history-meta { color:var(--text-secondary); font-size:.74rem; }
+.call-history-meta.missed { color:#dc2626; font-weight:700; }
+.call-history-time { color:var(--text-muted); font-size:.69rem; }
+.call-history-actions { flex:0 0 auto; }
+.call-history-recall {
+    min-height:36px; padding:7px 10px; border:1px solid var(--border-color); border-radius:999px;
+    background:var(--bg-gray-50); color:var(--primary); font-size:.73rem; font-weight:700; cursor:pointer;
+}
+.call-history-recall:disabled { opacity:.45; cursor:not-allowed; }
