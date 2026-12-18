@@ -189,12 +189,12 @@
                         <div class="my-status-meta">
                             <strong id="my-status-title">Mon statut</strong>
                             <span id="my-status-subtitle">Partagez un moment avec vos correspondants</span>
-                            <div class="my-status-actions">
-                                <button type="button" class="status-action-add" id="btn-quick-add-status">＋ Ajouter</button>
-                                <button type="button" class="status-action-secondary" id="btn-view-my-statuses">◉ Voir</button>
-                                <button type="button" class="status-action-secondary" id="btn-manage-my-statuses">Gérer</button>
-                            </div>
                         </div>
+                    </div>
+                    <div class="my-status-actions">
+                        <button type="button" class="status-action-add" id="btn-quick-add-status">＋ Ajouter</button>
+                        <button type="button" class="status-action-secondary" id="btn-view-my-statuses">◉ Voir</button>
+                        <button type="button" class="status-action-secondary" id="btn-manage-my-statuses">Gérer</button>
                     </div>
 
                     <form id="status-composer-form" class="status-composer-form hidden">
@@ -210,13 +210,6 @@
                     </form>
                 </div>
 
-                <div class="status-filter-row" id="status-filter-row" role="group" aria-label="Filtrer les statuts">
-                    <button type="button" class="status-filter-chip active" data-status-filter="all" aria-pressed="true">Tout</button>
-                    <button type="button" class="status-filter-chip" data-status-filter="image" aria-pressed="false">Photos</button>
-                    <button type="button" class="status-filter-chip" data-status-filter="video" aria-pressed="false">Vidéos</button>
-                    <button type="button" class="status-filter-chip" data-status-filter="audio" aria-pressed="false">Audios</button>
-                    <button type="button" class="status-filter-chip" data-status-filter="poll" aria-pressed="false" disabled title="Les sondages seront activés dans une prochaine version">Sondages · bientôt</button>
-                </div>
                 <div class="statuses-section">
                     <h3 class="statuses-section-title">Récentes mises à jour</h3>
                     <ul id="contacts-statuses-list" class="statuses-list"></ul>
