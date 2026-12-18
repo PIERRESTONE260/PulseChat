@@ -575,3 +575,83 @@
     .settings-appearance-row > .settings-wallpapers { margin-left:auto; }
     .settings-theme-seg button { padding-inline:10px; }
 }
+
+
+/* Sélecteur des 10 thèmes professionnels PulseChat */
+.settings-theme-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 18px 0 22px;
+}
+.settings-theme-option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 68px;
+    padding: 11px 12px;
+    border: 1.5px solid var(--border-color, #dbe2ea);
+    border-radius: 15px;
+    background: var(--bg-white, #fff);
+    color: var(--text-main, #172033);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.settings-theme-option:active { transform: scale(.985); }
+.settings-theme-option.active {
+    border-color: var(--primary, #2563eb);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary, #2563eb) 18%, transparent);
+}
+.settings-theme-option:focus-visible {
+    outline: 3px solid var(--primary, #2563eb);
+    outline-offset: 3px;
+}
+.settings-theme-swatches {
+    display: flex;
+    flex: 0 0 43px;
+    width: 43px;
+    height: 43px;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid rgba(100,116,139,.25);
+}
+.settings-theme-swatches i { flex: 1; min-width: 0; }
+.settings-theme-option > span:nth-child(2) {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+.settings-theme-option strong {
+    font-size: .88rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+.settings-theme-option small {
+    color: var(--text-secondary, #64748b);
+    font-size: .75rem;
+}
+.settings-theme-option .theme-check {
+    display: grid;
+    place-items: center;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: transparent;
+    color: transparent;
+    font-size: .8rem;
+    font-weight: 800;
+}
+.settings-theme-option.active .theme-check {
+    background: var(--primary, #2563eb);
+    color: #fff;
+}
+@media (max-width: 420px) {
+    .settings-theme-grid { grid-template-columns: 1fr; gap: 8px; }
+    .settings-theme-option { min-height: 62px; }
+}
