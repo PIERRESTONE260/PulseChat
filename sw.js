@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v3.9-complete-modules-cache';
+const CACHE_NAME = 'pulsechat-v4.0-calls-history-status-sync';
 const STATIC_ASSETS = [
   './',
   './index.html',
