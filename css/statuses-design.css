@@ -1681,3 +1681,114 @@ body.status-manage-open {
         padding: 17px 18px;
     }
 }
+
+
+/* Final polish: remove decorative filter gap and keep the status feed compact */
+.statuses-page .my-status-card {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.statuses-page .my-status-top {
+    width: 100%;
+}
+.statuses-page .my-status-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.statuses-page .my-status-actions {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 1fr;
+    align-items: stretch;
+    width: 100%;
+    gap: 10px;
+    margin: 0;
+}
+.statuses-page .my-status-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 10px;
+    white-space: nowrap;
+    font-size: .9rem;
+}
+.statuses-page .statuses-scroll-body {
+    gap: 16px;
+}
+.statuses-page .my-status-card {
+    margin-bottom: 0;
+}
+.statuses-page .statuses-section {
+    margin-top: 0;
+    padding-top: 0;
+}
+.statuses-page .statuses-section-title {
+    display: block;
+    margin: 0 0 10px;
+    padding: 0 2px;
+}
+.statuses-page .statuses-section-title.hidden {
+    display: none !important;
+}
+.statuses-page #contacts-statuses-list {
+    margin-top: 0;
+}
+.statuses-page #statuses-empty-state.status-empty {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 148px;
+    height: auto;
+    margin: 0;
+    padding: 24px 18px;
+    border-radius: 18px;
+    line-height: 1.5;
+    text-align: center;
+}
+.statuses-page #statuses-empty-state.hidden {
+    display: none !important;
+}
+.statuses-page .status-floating-add {
+    position: fixed;
+    right: max(18px, calc((100vw - 760px) / 2 + 18px));
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+    z-index: 20;
+    margin: 0;
+}
+@media (max-width: 560px) {
+    .statuses-page .statuses-scroll-body {
+        gap: 14px;
+        padding-top: 12px;
+    }
+    .statuses-page .my-status-card {
+        gap: 14px;
+        padding: 16px;
+        border-radius: 20px;
+    }
+    .statuses-page #my-status-avatar-ring {
+        width: 60px;
+        height: 60px;
+        flex-basis: 60px;
+    }
+    .statuses-page .my-status-actions {
+        grid-template-columns: 1.15fr 1fr 1fr;
+        gap: 7px;
+    }
+    .statuses-page .my-status-actions button {
+        min-height: 42px;
+        padding: 7px 5px;
+        font-size: .82rem;
+    }
+    .statuses-page #statuses-empty-state.status-empty {
+        min-height: 132px;
+        padding: 20px 14px;
+    }
+    .statuses-page .status-floating-add {
+        right: 16px;
+        bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    }
+}
