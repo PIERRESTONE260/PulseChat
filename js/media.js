@@ -36,6 +36,9 @@ const MediaModule = {
     pendingPreviewFile: null,
     pendingPreviewObjectUrl: null,
     pendingUploadPath: null,
+    pendingAudioBlob: null,
+    pendingAudioPath: null,
+    audioUploadInProgress: false,
 
     commonEmojis: [
         '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃',
@@ -385,6 +388,7 @@ const MediaModule = {
                 }
 
                 const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
+                this.pendingAudioBlob = blob;
                 await this.uploadAndSendAudioBlob(blob);
                 this.resetMessengerAudioUI();
             };
@@ -541,30 +545,72 @@ const MediaModule = {
         document.getElementById('messenger-audio-bar')?.classList.add('hidden');
         document.getElementById('chat-footer-bar')?.classList.remove('hidden');
         document.getElementById('audio-waveform')?.classList.remove('recording');
+        const retry = document.getElementById('btn-retry-audio-upload');
+        if (!this.pendingAudioBlob) retry?.classList.add('hidden');
     },
 
     async uploadAndSendAudioBlob(blob) {
-        if (!MessagesModule.activeConversationId) return;
-        const path = `${this.currentUserId}/voice_${Date.now()}.webm`;
-
-        const { error: upErr } = await supabaseClient.storage
-            .from('chat-media')
-            .upload(path, blob, { contentType: 'audio/webm' });
-
-        if (upErr) {
-            alert("Échec de l'envoi du message vocal.");
-            return;
+        if (!MessagesModule.activeConversationId || !blob || this.audioUploadInProgress) return;
+        this.audioUploadInProgress = true;
+        const sendBtn = document.getElementById('btn-send-audio');
+        const statusEl = document.getElementById('audio-upload-status');
+        const progressEl = document.getElementById('audio-upload-progress');
+        const percentEl = document.getElementById('audio-upload-percent');
+        if (!this.pendingAudioPath) this.pendingAudioPath = `${this.currentUserId}/voice_${Date.now()}_${Math.random().toString(36).slice(2,8)}.webm`;
+        const path = this.pendingAudioPath;
+        if (sendBtn) sendBtn.disabled = true;
+        statusEl?.classList.remove('hidden');
+        if (statusEl) statusEl.textContent = 'Préparation du vocal…';
+        if (progressEl) progressEl.value = 0;
+        if (percentEl) percentEl.textContent = '0%';
+        try {
+            const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+            if (sessionError || !sessionData?.session?.access_token) throw sessionError || new Error('Session expirée.');
+            if (!window.tus?.Upload) throw new Error('Transfert reprenable indisponible.');
+            await new Promise((resolve, reject) => {
+                const upload = new window.tus.Upload(blob, {
+                    endpoint: SUPABASE_URL + '/storage/v1/upload/resumable',
+                    retryDelays: [0, 1000, 3000, 5000, 10000],
+                    chunkSize: 6 * 1024 * 1024,
+                    headers: { authorization: 'Bearer ' + sessionData.session.access_token, apikey: SUPABASE_ANON_KEY, 'x-upsert': 'false' },
+                    metadata: { bucketName: 'chat-media', objectName: path, contentType: 'audio/webm', cacheControl: '3600' },
+                    onError: reject,
+                    onProgress: (sent, total) => {
+                        const percent = total ? Math.min(100, Math.round(sent / total * 100)) : 0;
+                        if (progressEl) progressEl.value = percent;
+                        if (percentEl) percentEl.textContent = percent + '%';
+                        if (statusEl) statusEl.textContent = percent >= 100 ? 'Finalisation…' : 'Envoi du vocal…';
+                    },
+                    onSuccess: resolve
+                });
+                upload.findPreviousUploads().then(previous => {
+                    if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+                    upload.start();
+                }).catch(reject);
+            });
+            const { data: pub } = supabaseClient.storage.from('chat-media').getPublicUrl(path);
+            await MessagesModule.sendMediaMessage({ type: 'audio', mediaUrl: pub.publicUrl, meta: { duration: this.audioSeconds } });
+            this.pendingAudioBlob = null;
+            this.pendingAudioPath = null;
+            statusEl?.classList.add('hidden');
+        } catch (error) {
+            console.error('Erreur envoi vocal :', error);
+            if (statusEl) statusEl.textContent = 'Échec. Appuie sur Réessayer pour conserver ton vocal.';
+            let retry = document.getElementById('btn-retry-audio-upload');
+            if (!retry) {
+                retry = document.createElement('button');
+                retry.type = 'button';
+                retry.id = 'btn-retry-audio-upload';
+                retry.className = 'audio-upload-retry';
+                retry.textContent = 'Réessayer';
+                statusEl?.after(retry);
+                retry.addEventListener('click', () => this.uploadAndSendAudioBlob(this.pendingAudioBlob));
+            }
+            retry.classList.remove('hidden');
+        } finally {
+            this.audioUploadInProgress = false;
+            if (sendBtn) sendBtn.disabled = false;
         }
-
-        const { data: pub } = supabaseClient.storage
-            .from('chat-media')
-            .getPublicUrl(path);
-
-        await MessagesModule.sendMediaMessage({
-            type: 'audio',
-            mediaUrl: pub.publicUrl,
-            meta: { duration: this.audioSeconds }
-        });
     },
 
     // =========================================================================
