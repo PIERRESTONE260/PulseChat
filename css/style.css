@@ -3566,3 +3566,17 @@ html, body {
 .pulsechat-lock-card input { width:100%; padding:13px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-app); color:var(--text-main); text-align:center; font-size:1.2rem; letter-spacing:.35em; }
 .pulsechat-lock-card .lock-mark { width:48px; height:48px; margin:auto; display:grid; place-items:center; border-radius:15px; background:var(--primary); color:#fff; font-weight:800; font-size:1.4rem; }
 .pulsechat-lock-card .lock-error { min-height:18px; color:var(--danger); }
+
+
+/* Personnalisation du confort de lecture dans les discussions */
+.message-bubble { font-size: calc(.94rem * var(--pulsechat-message-scale, 1)); }
+:root[data-chat-wallpaper="sand"] .messages-container { background-color:#f2e8d8; }
+:root[data-chat-wallpaper="mint"] .messages-container { background-color:#e1f1e9; }
+:root[data-chat-wallpaper="night"] .messages-container { background-color:#263448; }
+:root[data-theme="dark"][data-chat-wallpaper="sand"] .messages-container { background-color:#332d25; }
+:root[data-theme="dark"][data-chat-wallpaper="mint"] .messages-container { background-color:#20352e; }
+:root[data-theme="dark"][data-chat-wallpaper="night"] .messages-container { background-color:#111c2b; }
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after {
+    animation-duration:.01ms !important; animation-iteration-count:1 !important;
+    scroll-behavior:auto !important; transition-duration:.01ms !important;
+}
