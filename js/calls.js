@@ -7,15 +7,12 @@ const CallsModule = {
     this.userId=userId; this.bindUI();
     this.listener=supabaseClient.channel('pulsechat-calls-inbox')
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'calls'},p=>this.handleIncomingRow(p.new))
-      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'calls'},p=>this.handleCallUpdate(p.new))
-      .subscribe();
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'calls'},p=>this.handleCallUpdate(p.new));
     await new Promise(resolve=>{
-      const started=Date.now();
-      const check=()=>{
-        if(this.listener?.state==='joined'||Date.now()-started>5000)resolve();
-        else setTimeout(check,100);
-      };
-      check();
+      this.listener.subscribe(status=>{
+        if(status==='SUBSCRIBED'){this.inboxReady=true;resolve();}
+        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){console.warn('Écoute des appels indisponible:',status);resolve();}
+      });
     });
     await this.loadPendingCalls();
   },
