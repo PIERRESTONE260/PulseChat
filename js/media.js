@@ -227,14 +227,26 @@ const MediaModule = {
 
     async confirmAndSendPreviewFile() {
         if (!this.pendingPreviewFile || !MessagesModule.activeConversationId) return;
+        if (this.mediaUploadInProgress) return;
 
         const file = this.pendingPreviewFile;
         const caption = document.getElementById('media-caption-input').value.trim();
         const confirmBtn = document.getElementById('btn-confirm-send-media');
         const originalBtnText = confirmBtn.textContent;
+        const progressWrap = document.getElementById('media-upload-progress');
+        const progressBar = document.getElementById('media-upload-progress-bar');
+        const progressPercent = document.getElementById('media-upload-percent');
+        const progressStatus = document.getElementById('media-upload-status');
+        const progressDetail = document.getElementById('media-upload-detail');
 
+        this.mediaUploadInProgress = true;
         confirmBtn.disabled = true;
         confirmBtn.textContent = 'Envoi…';
+        progressWrap?.classList.remove('hidden');
+        if (progressBar) progressBar.value = 0;
+        if (progressPercent) progressPercent.textContent = '0%';
+        if (progressStatus) progressStatus.textContent = 'Préparation du fichier…';
+        if (progressDetail) progressDetail.textContent = 'Le transfert peut reprendre après une interruption réseau.';
 
         try {
             const rawExt = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
@@ -253,7 +265,17 @@ const MediaModule = {
                     headers: { authorization: 'Bearer ' + sessionData.session.access_token, apikey: SUPABASE_ANON_KEY, 'x-upsert': 'false' },
                     metadata: { bucketName: 'chat-media', objectName: path, contentType: file.type || 'application/octet-stream', cacheControl: '3600' },
                     onError: reject,
-                    onProgress: (sent, total) => { confirmBtn.textContent = 'Envoi ' + Math.round(sent / total * 100) + '%'; },
+                    onProgress: (sent, total) => {
+                        const percent = total > 0 ? Math.min(100, Math.round(sent / total * 100)) : 0;
+                        confirmBtn.textContent = 'Envoi ' + percent + '%';
+                        if (progressBar) progressBar.value = percent;
+                        if (progressPercent) progressPercent.textContent = percent + '%';
+                        if (progressStatus) progressStatus.textContent = percent >= 100 ? 'Finalisation du transfert…' : 'Envoi du fichier…';
+                        if (progressDetail) {
+                            const formatSize = (bytes) => bytes >= 1024 * 1024 * 1024 ? (bytes / 1073741824).toFixed(2) + ' Go' : (bytes / 1048576).toFixed(1) + ' Mo';
+                            progressDetail.textContent = formatSize(sent) + ' sur ' + formatSize(total);
+                        }
+                    },
                     onSuccess: resolve
                 });
                 upload.findPreviousUploads().then((previous) => {
@@ -285,8 +307,21 @@ const MediaModule = {
             document.getElementById('modal-media-preview').classList.add('hidden');
         } catch (err) {
             console.error('Erreur envoi fichier :', err);
-            alert(`Impossible d'envoyer le fichier (${err?.message || 'vérifiez la taille et le bucket chat-media'}).`);
+            const message = String(err?.message || '');
+            const status = Number(err?.originalResponse?.getStatus?.() || err?.status || 0);
+            let reason = 'Vérifiez votre connexion et réessayez : le transfert pourra reprendre si la session TUS est encore valide.';
+            if (status === 413 || /payload too large|file size|maximum.*size/i.test(message)) {
+                reason = 'Le fichier dépasse la limite autorisée par le projet ou le bucket chat-media.';
+            } else if (status === 401 || status === 403) {
+                reason = 'Accès refusé ou session expirée. Reconnectez-vous puis réessayez.';
+            } else if (status === 402 || /quota|storage.*limit/i.test(message)) {
+                reason = 'La limite de stockage du projet Supabase semble atteinte.';
+            }
+            if (progressStatus) progressStatus.textContent = 'Échec du transfert';
+            if (progressDetail) progressDetail.textContent = reason;
+            alert(`Impossible d'envoyer le fichier. ${reason}`);
         } finally {
+            this.mediaUploadInProgress = false;
             confirmBtn.disabled = false;
             confirmBtn.textContent = originalBtnText;
         }
