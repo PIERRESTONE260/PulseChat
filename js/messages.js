@@ -1017,8 +1017,10 @@ const MessagesModule = {
         const receipts = (this.readReceipts[messageId] || []).filter((r) => r.user_id !== this.currentUserId);
         const indicator = document.querySelector(`[data-read-id="${messageId}"]`);
         if (!indicator) return;
-        indicator.textContent = receipts.length > 0 ? '✓✓' : '✓';
-        indicator.title = receipts.length > 0 ? `Lu par ${receipts.length} membre(s)` : 'Envoyé';
+        const isRead = receipts.length > 0;
+        indicator.textContent = isRead ? '✓✓' : '✓';
+        indicator.classList.toggle('is-read', isRead);
+        indicator.title = isRead ? `Lu par ${receipts.length} membre(s)` : 'Envoyé';
         indicator.setAttribute('aria-label', indicator.title);
     },
 
@@ -1109,7 +1111,7 @@ const MessagesModule = {
         row.dataset.messageId = msg.id;
 
         const readHtml = isMine
-            ? `<span class="read-indicator" data-read-id="${msg.id}" title="Envoyé" aria-label="Envoyé">${(this.readReceipts[msg.id] || []).some((r) => r.user_id !== this.currentUserId) ? '✓✓' : '✓'}</span>`
+            ? `<span class="read-indicator ${(this.readReceipts[msg.id] || []).some((r) => r.user_id !== this.currentUserId) ? 'is-read' : ''}" data-read-id="${msg.id}" title="Envoyé" aria-label="Envoyé">${(this.readReceipts[msg.id] || []).some((r) => r.user_id !== this.currentUserId) ? '✓✓' : '✓'}</span>`
             : '';
 
         const editedLabel = msg.edited_at ? `<span class="edited-tag">modifié</span>` : '';
