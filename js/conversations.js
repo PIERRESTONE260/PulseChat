@@ -7,11 +7,25 @@ const ConversationsModule = {
     conversations: [], // Liste enrichie avec peerProfile et unreadCount
     activeConversationId: null,
     realtimeChannel: null,
+    searchQuery: '',
+    _searchBound: false,
 
     async init(userId) {
         this.currentUserId = userId;
+        this.bindConversationSearch();
         await this.loadConversations();
         this.subscribeToConversationUpdates();
+    },
+
+    bindConversationSearch() {
+        if (this._searchBound) return;
+        const input = document.getElementById('conversation-search-input');
+        if (!input) return;
+        this._searchBound = true;
+        input.addEventListener('input', () => {
+            this.searchQuery = input.value.trim().toLocaleLowerCase('fr');
+            this.renderConversationsList();
+        });
     },
 
     async loadConversations() {
@@ -130,7 +144,25 @@ const ConversationsModule = {
         }
         emptyEl.classList.add('hidden');
 
-        this.conversations.forEach((conv) => {
+        const query = this.searchQuery;
+        const filteredConversations = query
+            ? this.conversations.filter((conv) => {
+                const name = conv.is_group ? (conv.title || 'Groupe') : (conv.peer?.full_name || 'Contact');
+                const username = conv.peer?.username || '';
+                const preview = conv.last_message_preview || '';
+                return `${name} ${username} ${preview}`.toLocaleLowerCase('fr').includes(query);
+            })
+            : this.conversations;
+
+        if (filteredConversations.length === 0) {
+            const emptyItem = document.createElement('li');
+            emptyItem.className = 'panel-state conversations-no-results';
+            emptyItem.textContent = 'Aucune discussion ne correspond à votre recherche.';
+            listEl.appendChild(emptyItem);
+            return;
+        }
+
+        filteredConversations.forEach((conv) => {
             const peer = conv.peer;
             const isGroup = !!conv.is_group;
             const isOnline = !isGroup && peer ? PresenceModule.isOnline(peer.id) : false;
