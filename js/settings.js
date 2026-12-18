@@ -29,6 +29,7 @@ const SettingsModule = {
     page: null,
     sections: [],
     activeSection: 'account',
+    appLockConfigured: false,
 
     NOTIFICATIONS_KEY: 'pulsechat_notifications_v1',
     notificationPrefs: { enabled: true, sound: true, browser: true, soundId: 'classic' },
@@ -73,6 +74,7 @@ const SettingsModule = {
 
         this.currentUserId = user.id;
         this.loadNotificationPrefs();
+        this.appLockConfigured = Boolean(localStorage.getItem('pulsechat_lock_hash'));
         this.loadContacts();
 
         // L'import des contacts a quitté la page Statuts : il se fait maintenant ici (section Contacts)
@@ -313,6 +315,12 @@ const SettingsModule = {
             case 'theme':
                 this.setTheme(el.dataset.value);
                 break;
+            case 'accent':
+                this.setAccent(el.dataset.value);
+                break;
+            case 'lock-now':
+                AppController?.lockApp?.();
+                break;
             case 'notification-toggle':
                 this.toggleNotificationPref(el.dataset.key);
                 break;
@@ -352,6 +360,16 @@ const SettingsModule = {
         if (e.target && e.target.id === 'add-number-form') {
             e.preventDefault();
             this.addManualNumber();
+            return;
+        }
+        if (e.target && e.target.id === 'app-lock-form') {
+            e.preventDefault();
+            this.saveAppLock();
+            return;
+        }
+        if (e.target && e.target.id === 'app-unlock-disable-form') {
+            e.preventDefault();
+            this.disableAppLock();
         }
     },
 
@@ -998,25 +1016,89 @@ const SettingsModule = {
 
     renderAppearance(body) {
         const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const accent = localStorage.getItem('pulsechat_accent') || 'blue';
+        const reducedMotion = localStorage.getItem('pulsechat_reduce_motion') === 'true';
+        const accents = [['blue','Bleu'],['violet','Violet'],['green','Vert'],['rose','Rose']];
         body.innerHTML = `
             <div class="settings-row">
-                <div class="settings-row-text">
-                    <strong>Thème</strong>
-                    <span class="settings-sub">Choisissez l’apparence de PulseChat</span>
-                </div>
+                <div class="settings-row-text"><strong>Thème</strong><span class="settings-sub">Choisissez l’apparence de PulseChat</span></div>
                 <div class="settings-seg" role="group" aria-label="Thème">
                     <button type="button" class="${isDark ? '' : 'active'}" data-act="theme" data-value="light">Clair</button>
                     <button type="button" class="${isDark ? 'active' : ''}" data-act="theme" data-value="dark">Sombre</button>
                 </div>
             </div>
+            <div class="settings-row">
+                <div class="settings-row-text"><strong>Couleur principale</strong><span class="settings-sub">Personnalisez les boutons et accents</span></div>
+                <div class="settings-accent-options" role="group" aria-label="Couleur principale">
+                    ${accents.map(([value,label]) => `<button type="button" class="settings-accent ${accent===value?'active':''}" data-act="accent" data-value="${value}" aria-label="${label}" title="${label}"><span class="accent-dot accent-${value}"></span></button>`).join('')}
+                </div>
+            </div>
+            <label class="settings-row settings-comfort-row"><span class="settings-row-text"><strong>Réduire les animations</strong><span class="settings-sub">Limiter les mouvements dans l’interface</span></span><input type="checkbox" id="settings-reduce-motion" ${reducedMotion?'checked':''}></label>
         `;
+        body.querySelector('#settings-reduce-motion')?.addEventListener('change', (e) => {
+            localStorage.setItem('pulsechat_reduce_motion', String(e.target.checked));
+            document.documentElement.classList.toggle('reduce-motion', e.target.checked);
+        });
     },
 
     setTheme(value) {
-        if (typeof AppController !== 'undefined' && typeof AppController.applyTheme === 'function') {
-            AppController.applyTheme(value === 'dark' ? 'dark' : 'light');
-        }
+        if (typeof AppController !== 'undefined' && typeof AppController.applyTheme === 'function') AppController.applyTheme(value === 'dark' ? 'dark' : 'light');
         this.rerenderSection('appearance');
+    },
+
+    setAccent(value) {
+        const allowed = ['blue','violet','green','rose'];
+        const accent = allowed.includes(value) ? value : 'blue';
+        localStorage.setItem('pulsechat_accent', accent);
+        document.documentElement.setAttribute('data-accent', accent);
+        this.rerenderSection('appearance');
+    },
+
+    renderAppLock(body) {
+        const configured = Boolean(localStorage.getItem('pulsechat_lock_hash'));
+        body.innerHTML = `
+            <p class="settings-help">Protégez l’accès à PulseChat avec un code PIN à 6 chiffres. Le verrouillage se déclenche après 5 minutes d’inactivité ou lorsque vous quittez l’application.</p>
+            ${configured ? `
+                <div class="settings-row"><div class="settings-row-text"><strong>Verrouillage activé</strong><span class="settings-sub">Code PIN enregistré sur cet appareil.</span></div><button type="button" class="btn-secondary-sm" data-act="lock-now">Verrouiller maintenant</button></div>
+                <form id="app-unlock-disable-form" class="settings-lock-form"><label>Code PIN actuel<input type="password" id="app-lock-current" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" required></label><button type="submit" class="settings-danger-btn">Désactiver le verrouillage</button></form>
+            ` : `
+                <form id="app-lock-form" class="settings-lock-form"><label>Nouveau code PIN<input type="password" id="app-lock-pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" placeholder="6 chiffres" required></label><label>Confirmer le code PIN<input type="password" id="app-lock-confirm" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" placeholder="Répétez le code" required></label><button type="submit" class="btn-primary-sm">Activer le verrouillage</button></form>
+            `}
+            <p id="app-lock-feedback" class="settings-feedback hidden" role="status"></p>
+        `;
+    },
+
+    async saveAppLock() {
+        const pin = document.getElementById('app-lock-pin')?.value || '';
+        const confirm = document.getElementById('app-lock-confirm')?.value || '';
+        const feedback = document.getElementById('app-lock-feedback');
+        const show = (message, error=false) => { if(feedback){feedback.textContent=message;feedback.className='settings-feedback '+(error?'error':'success');} };
+        if (!/^\\d{6}$/.test(pin)) return show('Le code doit contenir exactement 6 chiffres.', true);
+        if (pin !== confirm) return show('Les deux codes ne correspondent pas.', true);
+        if (!crypto?.subtle) return show('Ce navigateur ne prend pas en charge le chiffrement requis.', true);
+        try {
+            const salt = crypto.getRandomValues(new Uint8Array(16));
+            const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+            const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},key,256);
+            const toHex = (bytes) => Array.from(bytes).map(b=>b.toString(16).padStart(2,'0')).join('');
+            localStorage.setItem('pulsechat_lock_salt',toHex(salt));
+            localStorage.setItem('pulsechat_lock_hash',toHex(new Uint8Array(bits)));
+            this.appLockConfigured = true;
+            AppController?.configureAppLock?.();
+            this.rerenderSection('privacy');
+        } catch (error) { console.error(error); show('Impossible d’activer le verrouillage sur cet appareil.', true); }
+    },
+
+    async disableAppLock() {
+        const pin = document.getElementById('app-lock-current')?.value || '';
+        const ok = await AppController?.verifyAppLockPin?.(pin);
+        const feedback = document.getElementById('app-lock-feedback');
+        if (!ok) { if(feedback){feedback.textContent='Code PIN incorrect.';feedback.className='settings-feedback error';} return; }
+        localStorage.removeItem('pulsechat_lock_hash');
+        localStorage.removeItem('pulsechat_lock_salt');
+        this.appLockConfigured = false;
+        AppController?.configureAppLock?.();
+        this.rerenderSection('privacy');
     },
 
     // ------------------------------------------------------------------
@@ -1064,12 +1146,14 @@ const SettingsModule = {
         body.innerHTML = `
             <h4 class="settings-subtitle">Contacts bloqués <span class="settings-count">${this.blockedProfiles.length}</span></h4>
             <ul class="settings-list">${blockedHtml}</ul>
-
+            <h4 class="settings-subtitle">Verrouillage de l’application</h4>
+            <div id="settings-app-lock"></div>
             <div class="settings-links">
                 <a href="confidentialite.html" target="_blank" rel="noopener">Politique de confidentialité</a>
                 <a href="suppression-compte.html" target="_blank" rel="noopener">Suppression de compte</a>
             </div>
         `;
+        this.renderAppLock(body.querySelector('#settings-app-lock'));
     },
 
     async unblock(userId) {
