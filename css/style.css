@@ -4233,3 +4233,21 @@ html, body {
 :root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only).sent .message-bubble { background-image:linear-gradient(135deg,var(--primary),var(--primary-hover,var(--primary))); }
 :root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only).received .message-bubble { background-image:linear-gradient(135deg,var(--bg-white),var(--bg-gray-50)); }
 :root[data-chat-bubble-style="bubble-10"] .message-row:not(.media-only) .message-bubble { border-radius:15px; outline:1px solid rgba(255,255,255,.18); outline-offset:-4px; box-shadow:0 2px 8px rgba(15,23,42,.1); }
+
+
+/* Pattern sizing is inherited through variables so every wallpaper renders correctly. */
+:root[data-chat-wallpaper-style] { --pulse-wallpaper-size:cover; }
+:root[data-chat-wallpaper-style="wallpaper-02"] { --pulse-wallpaper-size:28px 28px,28px 28px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-03"] { --pulse-wallpaper-size:42px 42px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-04"] { --pulse-wallpaper-size:34px 34px; }
+:root[data-chat-wallpaper-style="wallpaper-05"] { --pulse-wallpaper-size:100% 100%,cover; }
+:root[data-chat-wallpaper-style="wallpaper-08"] { --pulse-wallpaper-size:24px 24px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-09"] { --pulse-wallpaper-size:40px 40px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-10"] { --pulse-wallpaper-size:36px 36px; }
+:root[data-chat-wallpaper-style="wallpaper-11"] { --pulse-wallpaper-size:72px 72px,72px 72px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-12"] { --pulse-wallpaper-size:44px 44px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-14"] { --pulse-wallpaper-size:180px 180px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-16"] { --pulse-wallpaper-size:100% 5px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-18"] { --pulse-wallpaper-size:20px 20px,20px 20px,cover; }
+:root[data-chat-wallpaper-style="wallpaper-19"] { --pulse-wallpaper-size:38px 38px,cover; }
+:root[data-chat-wallpaper-style] .messages-container { background-size:var(--pulse-wallpaper-size,cover); }
