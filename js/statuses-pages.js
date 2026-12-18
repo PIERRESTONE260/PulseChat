@@ -172,9 +172,7 @@ const StatusesPageModule = {
             document.getElementById(id)?.addEventListener('click', openComposer);
         });
         document.getElementById('btn-view-my-statuses')?.addEventListener('click', () => this.openMyStatuses(0));
-        document.getElementById('btn-manage-my-statuses')?.addEventListener('click', () => {
-            document.getElementById('my-statuses-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        });
+        document.getElementById('btn-manage-my-statuses')?.addEventListener('click', () => this.openManageMyStatuses());
         document.querySelectorAll('[data-status-filter]').forEach((button) => {
             button.addEventListener('click', () => {
                 this.activeStatusFilter = button.dataset.statusFilter || 'all';
@@ -426,96 +424,93 @@ const StatusesPageModule = {
         return hours <= 1 ? "Expire dans moins d'1 h" : `Expire dans ${hours} h`;
     },
 
-    ensureMyStatusesList() {
-        let listEl = document.getElementById('my-statuses-list');
-        if (listEl) return listEl;
-
-        const card = document.querySelector('.my-status-card');
-        if (!card || !card.parentNode) return null;
-
-        const section = document.createElement('div');
-        section.className = 'statuses-section';
-        section.id = 'my-statuses-section';
-        section.innerHTML = `
-            <h3 class="statuses-section-title">Mes statuts</h3>
-            <ul id="my-statuses-list" class="statuses-list"></ul>
-        `;
-        card.parentNode.insertBefore(section, card.nextSibling);
-        return section.querySelector('#my-statuses-list');
-    },
-
     renderMyStatuses() {
         const subtitleEl = document.getElementById('my-status-subtitle');
-        const listEl = this.ensureMyStatusesList();
-        const section = document.getElementById('my-statuses-section');
         const count = this.myStatuses.length;
-
         if (subtitleEl) {
             subtitleEl.textContent = count === 0
-                ? 'Appuyez sur + pour publier une mise à jour (24 h)'
-                : `${count} statut${count > 1 ? 's' : ''} actif${count > 1 ? 's' : ''} · visible${count > 1 ? 's' : ''} par vos correspondants`;
+                ? 'Partagez un moment avec vos correspondants'
+                : `${count} statut${count > 1 ? 's' : ''} actif${count > 1 ? 's' : ''} · appuyez sur Voir pour tout parcourir`;
         }
 
         const ring = document.getElementById('my-status-avatar-ring');
         if (ring) ring.classList.toggle('has-status', count > 0);
-        const viewBtn = document.getElementById('btn-view-my-statuses');
-        const manageBtn = document.getElementById('btn-manage-my-statuses');
-        if (viewBtn) viewBtn.disabled = count === 0;
-        if (manageBtn) manageBtn.disabled = count === 0;
 
-        if (!listEl || !section) return;
-        listEl.innerHTML = '';
-        section.classList.toggle('hidden', count === 0);
+        // Aucun élément individuel n'est affiché dans le fil principal :
+        // les publications restent regroupées derrière le profil de leur auteur.
+        const oldList = document.getElementById('my-statuses-section');
+        if (oldList) oldList.remove();
 
-        // Du plus récent au plus ancien
-        [...this.myStatuses].reverse().forEach((st) => {
-            const idx = this.myStatuses.indexOf(st);
-            const li = document.createElement('li');
-            li.className = 'status-contact-item my-status-item';
+        this.renderMyStatusHeader();
+    },
 
-            const label = st.media_type === 'video'
-                ? (st.content || 'Vidéo')
-                : st.media_type === 'image'
-                    ? (st.content || 'Photo')
-                    : (st.content || 'Statut texte');
+    openManageMyStatuses() {
+        if (!this.myStatuses.length) return;
 
-            let thumb;
-            if (st.media_type === 'image' && st.media_url) {
-                thumb = `<img src="${UsersModule.escapeHtml(st.media_url)}" alt="" class="avatar-img">`;
+        let modal = document.getElementById('my-status-manage-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'my-status-manage-modal';
+            modal.className = 'status-manage-modal';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.setAttribute('aria-labelledby', 'my-status-manage-title');
+            modal.innerHTML = `
+                <section class="status-manage-panel">
+                    <header class="status-manage-header">
+                        <div><h2 id="my-status-manage-title">Gérer mes statuts</h2><p>Vos publications actives pendant 24 h</p></div>
+                        <button type="button" class="status-manage-close" aria-label="Fermer">×</button>
+                    </header>
+                    <div class="status-manage-list" id="my-status-manage-list"></div>
+                </section>`;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', (event) => {
+                if (event.target === modal || event.target.closest('.status-manage-close')) {
+                    modal.classList.remove('is-open');
+                    document.body.classList.remove('status-manage-open');
+                }
+            });
+            modal.querySelector('#my-status-manage-list').addEventListener('click', async (event) => {
+                const button = event.target.closest('[data-delete-managed-status]');
+                if (!button) return;
+                const status = this.myStatuses.find((item) => String(item.id) === button.dataset.deleteManagedStatus);
+                if (status && await this.deleteMyStatus(status)) this.openManageMyStatuses();
+            });
+        }
+
+        const list = modal.querySelector('#my-status-manage-list');
+        list.replaceChildren();
+        [...this.myStatuses].reverse().forEach((status) => {
+            const row = document.createElement('article');
+            row.className = 'status-manage-item';
+            const thumb = document.createElement('div');
+            thumb.className = 'status-manage-thumb';
+            if (status.media_type === 'image' && status.media_url) {
+                const image = document.createElement('img');
+                image.src = status.media_url;
+                image.alt = '';
+                thumb.appendChild(image);
             } else {
-                const bg = /^#[0-9a-fA-F]{3,8}$/.test(st.bg_color || '') ? st.bg_color : '#1d4ed8';
-                const mark = st.media_type === 'video' ? '▶' : st.media_type === 'audio' ? '♫' : 'Aa';
-                thumb = `<div class="avatar-initials" style="background:${bg};color:#fff">${mark}</div>`;
+                thumb.textContent = status.media_type === 'video' ? '▶' : status.media_type === 'audio' ? '♫' : 'Aa';
+                thumb.style.background = /^#[0-9a-fA-F]{3,8}$/.test(status.bg_color || '') ? status.bg_color : '#245fe5';
             }
-
-            const timeLabel = typeof AppUtils?.formatMessageTime === 'function'
-                ? AppUtils.formatMessageTime(st.created_at)
-                : '';
-
-            li.innerHTML = `
-                <div class="status-ring-wrap has-status">${thumb}</div>
-                <div class="list-item-body">
-                    <div class="list-item-top">
-                        <span class="list-item-title">${UsersModule.escapeHtml(label)}</span>
-                        <span class="list-item-time">${UsersModule.escapeHtml(timeLabel)}</span>
-                    </div>
-                    <span class="list-item-sub">${UsersModule.escapeHtml(this.formatExpiry(st.expires_at))}</span>
-                </div>
-                <button type="button" class="btn-secondary-sm" data-delete-status="${UsersModule.escapeHtml(st.id)}" style="margin-left:8px">Supprimer</button>
-            `;
-
-            li.addEventListener('click', (e) => {
-                if (e.target.closest('[data-delete-status]')) return;
-                this.openMyStatuses(idx);
-            });
-
-            li.querySelector('[data-delete-status]').addEventListener('click', (e) => {
-                e.stopPropagation();
-                this.deleteMyStatus(st);
-            });
-
-            listEl.appendChild(li);
+            const details = document.createElement('div');
+            details.className = 'status-manage-details';
+            const title = document.createElement('strong');
+            title.textContent = status.content || (status.media_type === 'video' ? 'Vidéo' : status.media_type === 'image' ? 'Photo' : status.media_type === 'audio' ? 'Audio' : 'Statut texte');
+            const expiry = document.createElement('span');
+            expiry.textContent = this.formatExpiry(status.expires_at);
+            details.append(title, expiry);
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'status-manage-delete';
+            remove.textContent = 'Supprimer';
+            remove.dataset.deleteManagedStatus = String(status.id);
+            row.append(thumb, details, remove);
+            list.appendChild(row);
         });
+        modal.classList.add('is-open');
+        document.body.classList.add('status-manage-open');
     },
 
     openMyStatuses(statusIdx = 0) {
