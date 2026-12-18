@@ -85,6 +85,9 @@ const AppController = {
     initTheme() {
         const savedTheme = localStorage.getItem('pulsechat_theme') || 'light';
         this.applyTheme(savedTheme);
+        const accent = localStorage.getItem('pulsechat_accent') || 'blue';
+        document.documentElement.setAttribute('data-accent', ['blue','violet','green','rose'].includes(accent) ? accent : 'blue');
+        document.documentElement.classList.toggle('reduce-motion', localStorage.getItem('pulsechat_reduce_motion') === 'true');
     },
 
     applyTheme(theme) {
@@ -161,7 +164,7 @@ const AppController = {
             ['pointerdown','keydown','touchstart'].forEach(type => document.addEventListener(type, () => this.resetLockTimer(), {passive:true}));
             document.addEventListener('visibilitychange', () => { if(document.hidden && localStorage.getItem('pulsechat_lock_hash')) this.lockApp(); });
         }
-        this.resetLockTimer();
+        this.lockApp();
     },
 
     resetLockTimer() {
