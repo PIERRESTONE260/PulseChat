@@ -26,6 +26,7 @@ const StatusesPageModule = {
     statusChannel: null,
     _loadRequest: 0,
     _pendingSeenIds: new Set(),
+    activeStatusFilter: 'all',
 
     async init(userId, profile = null) {
         this.currentUserId = userId;
@@ -148,8 +149,26 @@ const StatusesPageModule = {
             this.importPhoneContacts();
         });
 
-        document.getElementById('btn-quick-add-status')?.addEventListener('click', () => {
+        const openComposer = () => {
+            const form = document.getElementById('status-composer-form');
+            if (!form) return;
+            form.classList.remove('hidden');
             document.getElementById('status-text-input')?.focus();
+            form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
+        ['btn-quick-add-status', 'btn-floating-add-status'].forEach((id) => {
+            document.getElementById(id)?.addEventListener('click', openComposer);
+        });
+        document.getElementById('btn-view-my-statuses')?.addEventListener('click', () => this.openMyStatuses(0));
+        document.getElementById('btn-manage-my-statuses')?.addEventListener('click', () => {
+            document.getElementById('my-statuses-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+        document.querySelectorAll('[data-status-filter]').forEach((button) => {
+            button.addEventListener('click', () => {
+                this.activeStatusFilter = button.dataset.statusFilter || 'all';
+                document.querySelectorAll('[data-status-filter]').forEach((item) => item.classList.toggle('active', item === button));
+                this.renderContactsList();
+            });
         });
 
         document.getElementById('status-composer-form')?.addEventListener('submit', async (e) => {
@@ -246,6 +265,7 @@ const StatusesPageModule = {
 
             if (textInput) textInput.value = '';
             if (fileInput) fileInput.value = '';
+            document.getElementById('status-composer-form')?.classList.add('hidden');
             this.resetComposerUi();
             await this.loadStatuses();
         } catch (err) {
@@ -602,14 +622,27 @@ const StatusesPageModule = {
         const staticTitle = listEl.parentNode && listEl.parentNode.querySelector('.statuses-section-title');
         if (staticTitle) staticTitle.classList.add('hidden');
 
-        if (this.groupedStatuses.length === 0) {
-            emptyEl?.classList.remove('hidden');
+        const filteredGroups = this.groupedStatuses.map((group) => ({
+            ...group,
+            items: group.items.filter((status) => {
+                if (this.activeStatusFilter === 'all') return true;
+                return status.media_type === this.activeStatusFilter;
+            })
+        })).filter((group) => group.items.length > 0);
+
+        if (filteredGroups.length === 0) {
+            if (emptyEl) {
+                emptyEl.textContent = this.activeStatusFilter === 'all'
+                    ? 'Aucun statut récent de vos correspondants pour le moment.'
+                    : 'Aucun statut dans cette catégorie pour le moment.';
+                emptyEl.classList.remove('hidden');
+            }
             return;
         }
         emptyEl?.classList.add('hidden');
 
         // Non vus d'abord, puis du plus récent au plus ancien
-        this.groupedStatuses.sort((a, b) => {
+        filteredGroups.sort((a, b) => {
             const seenA = this.isGroupSeen(a) ? 1 : 0;
             const seenB = this.isGroupSeen(b) ? 1 : 0;
             if (seenA !== seenB) return seenA - seenB;
@@ -620,7 +653,7 @@ const StatusesPageModule = {
 
         let lastSection = null;
 
-        this.groupedStatuses.forEach((group, gIdx) => {
+        filteredGroups.forEach((group) => {
             const seen = this.isGroupSeen(group);
             const sectionName = seen ? 'seen' : 'recent';
 
@@ -643,6 +676,18 @@ const StatusesPageModule = {
                 : `<div class="avatar-initials">${UsersModule.escapeHtml(initials)}</div>`;
 
             const countLabel = group.items.length > 1 ? ` · ${group.items.length} mises à jour` : '';
+            let preview = '';
+            if (latest.media_type === 'image' && latest.media_url) {
+                preview = `<img class="status-row-preview" src="${UsersModule.escapeHtml(latest.media_url)}" alt="">`;
+            } else if (latest.media_type === 'video' && latest.media_url) {
+                preview = '<span class="status-row-preview status-row-preview-icon">▶</span>';
+            } else if (latest.media_type === 'audio') {
+                preview = '<span class="status-row-preview status-row-preview-icon">♫</span>';
+            } else {
+                const bg = /^#[0-9a-fA-F]{3,8}$/.test(latest.bg_color || '') ? latest.bg_color : '#1d4ed8';
+                preview = `<span class="status-row-preview status-row-preview-text" style="background:${bg}">Aa</span>`;
+            }
+            const previewText = latest.content || (latest.media_type === 'video' ? 'Vidéo' : latest.media_type === 'image' ? 'Photo' : latest.media_type === 'audio' ? 'Statut audio' : 'Statut');
 
             const li = document.createElement('li');
             li.className = 'status-contact-item';
@@ -650,13 +695,15 @@ const StatusesPageModule = {
                 <div class="status-ring-wrap has-status${seen ? ' is-seen' : ''}">${avatarHtml}</div>
                 <div class="list-item-body">
                     <span class="list-item-title">${UsersModule.escapeHtml(name)}</span>
-                    <span class="list-item-sub">${UsersModule.escapeHtml(this.timeAgo(latest.created_at) + countLabel)}</span>
+                    <span class="list-item-sub">${UsersModule.escapeHtml(this.timeAgo(latest.created_at))}</span>
+                    <span class="status-row-caption">${UsersModule.escapeHtml(previewText + countLabel)}</span>
                 </div>
+                ${preview}
             `;
 
             li.addEventListener('click', () => {
-                this.viewerGroups = this.groupedStatuses;
-                this.openViewer(gIdx, 0);
+                this.viewerGroups = [group];
+                this.openViewer(0, 0);
             });
 
             listEl.appendChild(li);
