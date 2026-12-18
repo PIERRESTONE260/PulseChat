@@ -22,6 +22,7 @@ const AppController = {
             }
 
             this.currentUser = session.user;
+            this.configureAppLock();
 
             // 2. Écouter les expirations de session ou déconnexions
             supabaseClient.auth.onAuthStateChange((event) => {
@@ -102,6 +103,80 @@ const AppController = {
     toggleTheme() {
         const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
         this.applyTheme(current === 'dark' ? 'light' : 'dark');
+    },
+
+    lockTimer: null,
+    lockOverlay: null,
+
+    async verifyAppLockPin(pin) {
+        if (!/^\\d{6}$/.test(pin || '') || !crypto?.subtle) return false;
+        const hexToBytes = (hex) => new Uint8Array((hex.match(/.{2}/g) || []).map(x => parseInt(x,16)));
+        try {
+            const salt = hexToBytes(localStorage.getItem('pulsechat_lock_salt') || '');
+            const expected = localStorage.getItem('pulsechat_lock_hash') || '';
+            if (!salt.length || !expected) return false;
+            const key = await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+            const bits = await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:150000,hash:'SHA-256'},key,256);
+            const actual = Array.from(new Uint8Array(bits)).map(b=>b.toString(16).padStart(2,'0')).join('');
+            return actual === expected;
+        } catch (error) { console.warn('Vérification du code PIN impossible :',error); return false; }
+    },
+
+    configureAppLock() {
+        const enabled = Boolean(localStorage.getItem('pulsechat_lock_hash'));
+        if (!enabled) {
+            clearTimeout(this.lockTimer);
+            this.lockOverlay?.remove();
+            this.lockOverlay = null;
+            document.getElementById('app-shell')?.classList.remove('app-is-locked');
+            return;
+        }
+        if (!this.lockOverlay) {
+            const overlay = document.createElement('section');
+            overlay.id = 'pulsechat-lock-screen';
+            overlay.className = 'pulsechat-lock-screen hidden';
+            overlay.innerHTML = `<form id="pulsechat-unlock-form" class="pulsechat-lock-card"><div class="lock-mark">P</div><h2>PulseChat verrouillé</h2><p>Entrez votre code PIN pour continuer.</p><input id="pulsechat-unlock-pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" placeholder="••••••" aria-label="Code PIN à 6 chiffres" required><p id="pulsechat-unlock-error" class="lock-error" role="alert"></p><button type="submit" class="btn-primary">Déverrouiller</button></form>`;
+            document.body.appendChild(overlay);
+            this.lockOverlay = overlay;
+            overlay.querySelector('form').addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const input = overlay.querySelector('#pulsechat-unlock-pin');
+                const error = overlay.querySelector('#pulsechat-unlock-error');
+                const valid = await this.verifyAppLockPin(input.value);
+                if (valid) {
+                    overlay.classList.add('hidden');
+                    document.getElementById('app-shell')?.classList.remove('app-is-locked');
+                    input.value = '';
+                    error.textContent = '';
+                    this.resetLockTimer();
+                } else {
+                    error.textContent = 'Code incorrect. Réessayez.';
+                    input.value = '';
+                    input.focus();
+                }
+            });
+        }
+        if (!this._lockListenersBound) {
+            this._lockListenersBound = true;
+            ['pointerdown','keydown','touchstart'].forEach(type => document.addEventListener(type, () => this.resetLockTimer(), {passive:true}));
+            document.addEventListener('visibilitychange', () => { if(document.hidden && localStorage.getItem('pulsechat_lock_hash')) this.lockApp(); });
+        }
+        this.resetLockTimer();
+    },
+
+    resetLockTimer() {
+        if (!localStorage.getItem('pulsechat_lock_hash') || this.lockOverlay?.classList.contains('hidden') === false) return;
+        clearTimeout(this.lockTimer);
+        this.lockTimer = setTimeout(() => this.lockApp(), 5 * 60 * 1000);
+    },
+
+    lockApp() {
+        if (!localStorage.getItem('pulsechat_lock_hash')) return;
+        clearTimeout(this.lockTimer);
+        this.lockOverlay?.classList.remove('hidden');
+        document.getElementById('app-shell')?.classList.add('app-is-locked');
+        const input = this.lockOverlay?.querySelector('#pulsechat-unlock-pin');
+        if (input) { input.value=''; setTimeout(()=>input.focus(),80); }
     },
 
     // =========================================================================
