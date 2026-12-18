@@ -3651,3 +3651,17 @@ html, body {
 }
 :root[data-theme="bordeaux-royal"] .read-indicator.is-read,
 :root[data-theme="crepuscule"] .read-indicator.is-read { color: #7DD3FC !important; }
+
+
+/* PulseChat — actions personnelles des discussions */
+.conversation-list-toolbar{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 9px;background:var(--bg-white);color:var(--text-secondary);font-size:.78rem}
+.conversation-list-label{font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.conversation-archive-filter{border:1px solid var(--border-color,var(--bg-gray-100));border-radius:999px;padding:6px 11px;background:var(--bg-gray-50);color:var(--text-secondary);font:inherit;cursor:pointer}
+.conversation-archive-filter.active{background:var(--primary-light);border-color:var(--primary);color:var(--primary);font-weight:700}
+.conversation-archive-filter span{display:inline-flex;min-width:18px;justify-content:center;margin-left:3px;font-weight:700}
+#conversations-list .list-item .item-content{min-width:0;flex:1}
+.conversation-row-actions{display:flex;align-items:center;gap:5px;margin-top:5px}
+.conversation-mini-action{width:27px;height:25px;border:1px solid var(--bg-gray-100);border-radius:8px;background:var(--bg-gray-50);color:var(--text-secondary);font-size:.85rem;line-height:1;cursor:pointer}
+.conversation-mini-action:active,.conversation-mini-action:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+#conversations-list .list-item:has(.conversation-mini-action[aria-label="Désépingler"]){border-left:3px solid var(--primary)}
+.conversations-no-results{padding:24px 16px;text-align:center;color:var(--text-secondary)}
