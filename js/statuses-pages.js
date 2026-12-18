@@ -119,6 +119,10 @@ const StatusesPageModule = {
         const titleEl = document.getElementById('my-status-title');
 
         if (titleEl) titleEl.textContent = name;
+        const viewBtn = document.getElementById('btn-view-my-statuses');
+        const manageBtn = document.getElementById('btn-manage-my-statuses');
+        if (viewBtn) viewBtn.disabled = this.myStatuses.length === 0;
+        if (manageBtn) manageBtn.disabled = this.myStatuses.length === 0;
 
         if (typeof AppUtils !== 'undefined' && typeof AppUtils.renderAvatar === 'function') {
             AppUtils.renderAvatar(imgEl, initEl, avatarUrl, name);
@@ -419,6 +423,10 @@ const StatusesPageModule = {
 
         const ring = document.getElementById('my-status-avatar-ring');
         if (ring) ring.classList.toggle('has-status', count > 0);
+        const viewBtn = document.getElementById('btn-view-my-statuses');
+        const manageBtn = document.getElementById('btn-manage-my-statuses');
+        if (viewBtn) viewBtn.disabled = count === 0;
+        if (manageBtn) manageBtn.disabled = count === 0;
 
         if (!listEl || !section) return;
         listEl.innerHTML = '';
