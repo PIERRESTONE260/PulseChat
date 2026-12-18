@@ -381,6 +381,7 @@ const MessagesModule = {
                         aria-label="Déplacer la lecture du message vocal" aria-valuemin="0" aria-valuemax="100">
                 </div>
                 <span class="audio-time-display">0:00 / ${durationLabel}</span>
+                <button type="button" class="audio-speed-toggle" aria-label="Vitesse de lecture : vitesse normale" title="Changer la vitesse">1×</button>
             </div>
         `;
     },
@@ -436,6 +437,9 @@ const MessagesModule = {
         const pauseIcon = player.querySelector('.icon-pause');
         const slider = player.querySelector('.audio-seek-slider');
         const timeDisplay = player.querySelector('.audio-time-display');
+        const speedBtn = player.querySelector('.audio-speed-toggle');
+        const playbackRates = [1, 1.5, 2];
+        let playbackRateIndex = 0;
 
         if (!audio || !toggleBtn || !slider || !timeDisplay) return;
         player.dataset.audioBound = 'true';
@@ -492,6 +496,15 @@ const MessagesModule = {
             slider.disabled = true;
             timeDisplay.textContent = 'Audio indisponible';
             player.classList.add('has-audio-error');
+        });
+
+        speedBtn?.addEventListener('click', () => {
+            playbackRateIndex = (playbackRateIndex + 1) % playbackRates.length;
+            const rate = playbackRates[playbackRateIndex];
+            audio.playbackRate = rate;
+            speedBtn.textContent = rate === 1 ? '1×' : `${rate}×`;
+            speedBtn.setAttribute('aria-label', `Vitesse de lecture : ${rate} fois`);
+            speedBtn.title = `Vitesse de lecture : ${rate}×`;
         });
 
         toggleBtn.addEventListener('click', async () => {
