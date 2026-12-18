@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v3.7-large-upload-progress-cache';
+const CACHE_NAME = 'pulsechat-v3.8-themes-app-lock-cache';
 const STATIC_ASSETS = [
   './',
   './index.html',
