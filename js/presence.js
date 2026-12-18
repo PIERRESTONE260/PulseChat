@@ -1,24 +1,25 @@
 /**
- * GESTION DE LA PRÉSENCE TEMPS RÉEL (Supabase Realtime Presence + last_seen)
+ * GESTION DE LA PRÉSENCE TEMPS RÉEL ET DES PRÉFÉRENCES DE VISIBILITÉ
  */
-
 const PresenceModule = {
     channel: null,
     onlineUserIds: new Set(),
     currentUserId: null,
     heartbeatInterval: null,
+    subscribed: false,
+    tracked: false,
+    privacyPrefs: {
+        online_visibility: true,
+        last_seen_visibility: true
+    },
 
     async init(userId) {
         this.currentUserId = userId;
+        await this.loadPrivacySettings();
         await this.updateLastSeen();
 
-        // Canal global de présence
         this.channel = supabaseClient.channel('global-online-users', {
-            config: {
-                presence: {
-                    key: userId
-                }
-            }
+            config: { presence: { key: userId } }
         });
 
         this.channel
@@ -37,24 +38,54 @@ const PresenceModule = {
             })
             .subscribe(async (status) => {
                 if (status === 'SUBSCRIBED') {
-                    await this.channel.track({
-                        user_id: userId,
-                        online_at: new Date().toISOString()
-                    });
+                    this.subscribed = true;
+                    await this.syncTracking();
                 }
             });
 
-        // Mise à jour périodique de last_seen toutes les 60 secondes
         this.heartbeatInterval = setInterval(() => {
-            if (document.visibilityState === 'visible') {
-                this.updateLastSeen();
-            }
+            if (document.visibilityState === 'visible') this.updateLastSeen();
         }, 60000);
 
-        // Mise à jour lors de la fermeture de l'onglet
-        window.addEventListener('beforeunload', () => {
-            this.cleanup();
-        });
+        window.addEventListener('beforeunload', () => this.cleanup(), { once: true });
+    },
+
+    async loadPrivacySettings() {
+        try {
+            const { data, error } = await supabaseClient
+                .from('user_privacy_settings')
+                .select('online_visibility,last_seen_visibility')
+                .eq('user_id', this.currentUserId)
+                .maybeSingle();
+            if (error) throw error;
+            if (data) this.privacyPrefs = { ...this.privacyPrefs, ...data };
+        } catch (error) {
+            console.warn('Préférences de présence indisponibles, valeurs par défaut utilisées :', error.message);
+        }
+    },
+
+    async applyPrivacySettings(settings = {}) {
+        this.privacyPrefs = { ...this.privacyPrefs, ...settings };
+        await this.syncTracking();
+        await this.updateLastSeen();
+        this.notifyPresenceChanged();
+    },
+
+    async syncTracking() {
+        if (!this.channel || !this.subscribed) return;
+        if (this.privacyPrefs.online_visibility === false) {
+            if (this.tracked) {
+                await this.channel.untrack();
+                this.tracked = false;
+            }
+            this.onlineUserIds.delete(this.currentUserId);
+        } else if (!this.tracked) {
+            const { error } = await this.channel.track({
+                user_id: this.currentUserId,
+                online_at: new Date().toISOString()
+            });
+            if (!error) this.tracked = true;
+        }
     },
 
     isOnline(userId) {
@@ -63,10 +94,14 @@ const PresenceModule = {
 
     async updateLastSeen() {
         if (!this.currentUserId) return;
-        await supabaseClient
+        const lastSeen = this.privacyPrefs.last_seen_visibility === false
+            ? null
+            : new Date().toISOString();
+        const { error } = await supabaseClient
             .from('profiles')
-            .update({ last_seen: new Date().toISOString() })
+            .update({ last_seen: lastSeen })
             .eq('id', this.currentUserId);
+        if (error) console.warn('Mise à jour de la dernière connexion impossible :', error.message);
     },
 
     notifyPresenceChanged() {
@@ -78,12 +113,19 @@ const PresenceModule = {
     async cleanup() {
         if (this.heartbeatInterval) {
             clearInterval(this.heartbeatInterval);
+            this.heartbeatInterval = null;
         }
         await this.updateLastSeen();
         if (this.channel) {
-            await this.channel.untrack();
-            await supabaseClient.removeChannel(this.channel);
+            try {
+                if (this.tracked) await this.channel.untrack();
+                await supabaseClient.removeChannel(this.channel);
+            } catch (error) {
+                console.warn('Nettoyage de la présence incomplet :', error);
+            }
             this.channel = null;
+            this.subscribed = false;
+            this.tracked = false;
         }
     }
 };
