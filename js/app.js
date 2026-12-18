@@ -66,7 +66,8 @@ const AppController = {
                 safeRun('UsersModule', () => UsersModule?.init?.(this.currentUser.id)),
                 safeRun('ConversationsModule', () => ConversationsModule?.init?.(this.currentUser.id)),
                 safeRun('MessagesModule', () => MessagesModule?.init?.(this.currentUser.id)),
-                safeRun('MediaModule', () => MediaModule?.init?.(this.currentUser.id))
+                safeRun('MediaModule', () => MediaModule?.init?.(this.currentUser.id)),
+                safeRun('CallsModule', () => CallsModule?.init?.(this.currentUser.id))
             ];
 
             const activeProfile = await profilePromise || ProfileModule?.currentProfile || this.currentUser;
@@ -249,6 +250,7 @@ const AppController = {
             ConversationsModule.setActiveConversation(null);
         }
         this.activePeer = null;
+        CallsModule?.setActiveConversation?.(null, null);
     },
 
     bindUIEvents() {
@@ -690,6 +692,7 @@ const AppController = {
         if (typeof ConversationsModule !== 'undefined' && typeof ConversationsModule.setActiveConversation === 'function') {
             ConversationsModule.setActiveConversation(conversationId);
         }
+        CallsModule?.setActiveConversation?.(conversationId, peerProfile);
 
         if (typeof MessagesModule !== 'undefined' && typeof MessagesModule.openConversationMessages === 'function') {
             await MessagesModule.openConversationMessages(conversationId);
