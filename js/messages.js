@@ -1465,10 +1465,7 @@ const MessagesModule = {
                     if (!payload || !payload.message_id) return;
                     const msg = this.messages.find((m) => m.id === payload.message_id);
                     if (msg) {
-                        msg.media_meta = {
-                            ...(msg.media_meta && typeof msg.media_meta === 'object' ? msg.media_meta : {}),
-                            reactions: payload.reactions || {}
-                        };
+                        msg.reactions = payload.reactions || {};
                     }
                     this.renderMessageReactions(payload.message_id, payload.reactions || {});
                 }
