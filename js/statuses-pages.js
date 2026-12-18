@@ -24,6 +24,8 @@ const StatusesPageModule = {
     activeGroupIndex: 0,
     activeStatusIndex: 0,
     statusChannel: null,
+    _loadRequest: 0,
+    _pendingSeenIds: new Set(),
 
     async init(userId, profile = null) {
         this.currentUserId = userId;
@@ -187,9 +189,18 @@ const StatusesPageModule = {
             alert('Le fichier dépasse la limite de 50 Mo.');
             return;
         }
+        if (file && !['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'].includes(file.type)) {
+            alert('Format non pris en charge. Utilisez une image JPG, PNG, WEBP, GIF ou une vidéo MP4, WEBM, MOV.');
+            return;
+        }
+        if (!this.currentUserId) {
+            alert('Votre session a expiré. Reconnectez-vous pour publier un statut.');
+            return;
+        }
 
         if (submitBtn) submitBtn.disabled = true;
 
+        let uploadedPath = null;
         try {
             let mediaType = 'text';
             let mediaUrl = null;
@@ -197,14 +208,16 @@ const StatusesPageModule = {
             if (file) {
                 const isVideo = file.type.startsWith('video/');
                 mediaType = isVideo ? 'video' : 'image';
-                const ext = (file.name.split('.').pop() || (isVideo ? 'mp4' : 'jpg')).toLowerCase();
-                const filePath = `${this.currentUserId}/statuses/${Date.now()}.${ext}`;
+                const safeExtensions = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif', 'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov' };
+                const ext = safeExtensions[file.type];
+                const filePath = this.currentUserId + '/statuses/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
 
                 const { error: uploadError } = await supabaseClient.storage
                     .from('chat-media')
                     .upload(filePath, file, { upsert: false });
 
                 if (uploadError) throw uploadError;
+                uploadedPath = filePath;
 
                 const { data: pubData } = supabaseClient.storage
                     .from('chat-media')
@@ -229,12 +242,17 @@ const StatusesPageModule = {
                 });
 
             if (insertError) throw insertError;
+            uploadedPath = null;
 
             if (textInput) textInput.value = '';
             if (fileInput) fileInput.value = '';
             this.resetComposerUi();
             await this.loadStatuses();
         } catch (err) {
+            if (uploadedPath) {
+                try { await supabaseClient.storage.from('chat-media').remove([uploadedPath]); }
+                catch (cleanupError) { console.warn('Nettoyage du média temporaire impossible :', cleanupError); }
+            }
             console.error('Erreur publication statut :', err);
             alert(`Impossible de publier le statut : ${err?.message || 'erreur inconnue'}`);
         } finally {
@@ -288,6 +306,7 @@ const StatusesPageModule = {
     },
 
     async loadStatuses() {
+        const requestId = ++this._loadRequest;
         const listEl = document.getElementById('contacts-statuses-list');
         const emptyEl = document.getElementById('statuses-empty-state');
         if (!listEl) return;
@@ -304,12 +323,14 @@ const StatusesPageModule = {
                 .order('created_at', { ascending: true });
 
             if (error) throw error;
+            if (requestId !== this._loadRequest) return;
 
             const all = data || [];
             this.myStatuses = all.filter((st) => st.user_id === this.currentUserId);
             const others = all.filter((st) => st.user_id !== this.currentUserId);
 
             await this.ensureProfiles([...new Set(others.map((st) => st.user_id))]);
+            if (requestId !== this._loadRequest) return;
 
             const groupsByUser = new Map();
             others.forEach((st) => {
@@ -330,7 +351,9 @@ const StatusesPageModule = {
             this.renderMyStatuses();
             this.renderContactsList();
         } catch (err) {
+            if (requestId !== this._loadRequest) return;
             console.error('Erreur chargement statuts :', err);
+            if (emptyEl) { emptyEl.textContent = 'Impossible de charger les statuts. Vérifiez votre connexion puis réessayez.'; emptyEl.classList.remove('hidden'); }
         }
     },
 
@@ -524,16 +547,19 @@ const StatusesPageModule = {
         return group.items.every((st) => this.seenIds.has(st.id));
     },
 
-    completeStatusView(statusId, group) {
-        if (!statusId || !group || group.isMine || this.seenIds.has(statusId)) return;
-        // Un statut n'est marqué comme vu qu'après sa lecture complète.
-        this.markSeen(statusId);
-        if (this.currentUserId && typeof supabaseClient !== 'undefined') {
-            supabaseClient
-                .rpc('mark_status_view', { p_status_id: statusId })
-                .then(({ error }) => {
-                    if (error) console.warn('[Statuses] Enregistrement de la vue indisponible :', error.message);
-                });
+    async completeStatusView(statusId, group) {
+        if (!statusId || !group || group.isMine || this.seenIds.has(statusId) || this._pendingSeenIds.has(statusId)) return;
+        this._pendingSeenIds.add(statusId);
+        try {
+            if (!this.currentUserId || typeof supabaseClient === 'undefined') throw new Error('Session indisponible');
+            const { error } = await supabaseClient.rpc('mark_status_view', { p_status_id: statusId });
+            if (error) throw error;
+            this.markSeen(statusId);
+            this.renderContactsList();
+        } catch (error) {
+            console.warn('[Statuses] Enregistrement de la vue indisponible :', error.message);
+        } finally {
+            this._pendingSeenIds.delete(statusId);
         }
     },
 
