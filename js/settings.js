@@ -232,6 +232,9 @@ const SettingsModule = {
 
         window.addEventListener('popstate', () => this.close());
 
+        const nav = document.getElementById('settings-nav');
+        nav?.addEventListener('click', (e) => this.handleClick(e));
+
         const body = document.getElementById('settings-body');
         body?.addEventListener('click', (e) => this.handleClick(e));
         body?.addEventListener('change', (e) => {
