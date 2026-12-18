@@ -9,6 +9,7 @@ const ConversationsModule = {
     realtimeChannel: null,
     searchQuery: '',
     _searchBound: false,
+    showArchived: false,
 
     async init(userId) {
         this.currentUserId = userId;
@@ -22,6 +23,13 @@ const ConversationsModule = {
         const input = document.getElementById('conversation-search-input');
         if (!input) return;
         this._searchBound = true;
+        document.getElementById('btn-toggle-archived')?.addEventListener('click', (event) => {
+            this.showArchived = !this.showArchived;
+            event.currentTarget.classList.toggle('active', this.showArchived);
+            event.currentTarget.setAttribute('aria-pressed', String(this.showArchived));
+            this.renderConversationsList();
+            this.renderGroupList();
+        });
         input.addEventListener('input', () => {
             this.searchQuery = input.value.trim().toLocaleLowerCase('fr');
             this.renderConversationsList();
@@ -41,7 +49,7 @@ const ConversationsModule = {
             // 1. Récupérer les participations de l'utilisateur courant
             const { data: myMemberships, error: memError } = await supabaseClient
                 .from('conversation_members')
-                .select('conversation_id, last_read_at, role')
+                .select('conversation_id, last_read_at, role, is_pinned, is_archived')
                 .eq('user_id', this.currentUserId);
 
             if (memError) throw memError;
@@ -117,6 +125,8 @@ const ConversationsModule = {
                 return {
                     ...conv,
                     myRole: myMemberships.find((m) => m.conversation_id === conv.id)?.role || 'member',
+                    is_pinned: !!myMemberships.find((m) => m.conversation_id === conv.id)?.is_pinned,
+                    is_archived: !!myMemberships.find((m) => m.conversation_id === conv.id)?.is_archived,
                     members,
                     peer: conv.is_group ? null : (members[0] || null),
                     unreadCount: unreadMap[conv.id] || 0
@@ -144,20 +154,24 @@ const ConversationsModule = {
         }
         emptyEl.classList.add('hidden');
 
+        const archivedCount = this.conversations.filter((conv) => conv.is_archived).length;
+        const archivedCountEl = document.getElementById('archived-conversation-count');
+        if (archivedCountEl) archivedCountEl.textContent = String(archivedCount);
         const query = this.searchQuery;
-        const filteredConversations = query
-            ? this.conversations.filter((conv) => {
+        const visibleConversations = this.conversations.filter((conv) => this.showArchived ? conv.is_archived : !conv.is_archived);
+        const filteredConversations = (query
+            ? visibleConversations.filter((conv) => {
                 const name = conv.is_group ? (conv.title || 'Groupe') : (conv.peer?.full_name || 'Contact');
                 const username = conv.peer?.username || '';
                 const preview = conv.last_message_preview || '';
                 return `${name} ${username} ${preview}`.toLocaleLowerCase('fr').includes(query);
             })
-            : this.conversations;
+            : visibleConversations).sort((a, b) => Number(b.is_pinned) - Number(a.is_pinned));
 
         if (filteredConversations.length === 0) {
             const emptyItem = document.createElement('li');
             emptyItem.className = 'panel-state conversations-no-results';
-            emptyItem.textContent = 'Aucune discussion ne correspond à votre recherche.';
+            emptyItem.textContent = this.showArchived ? 'Aucune discussion archivée.' : (query ? 'Aucune discussion ne correspond à votre recherche.' : 'Aucune discussion.');
             listEl.appendChild(emptyItem);
             return;
         }
@@ -183,6 +197,10 @@ const ConversationsModule = {
                 <div class="item-content">
                     <div class="item-top-row"><span class="item-title">${UsersModule.escapeHtml(displayName)}</span><span class="item-time">${timeLabel}</span></div>
                     <div class="item-bottom-row"><span class="item-subtitle">${UsersModule.escapeHtml(isGroup ? (conv.members.length + 1) + ' membres · ' + preview : preview)}</span>${conv.unreadCount > 0 ? `<span class="unread-badge">${conv.unreadCount > 99 ? "99+" : conv.unreadCount}</span>` : ''}</div>
+                    <div class="conversation-row-actions">
+                        <button type="button" class="conversation-mini-action" data-conversation-action="pin" aria-label="${conv.is_pinned ? 'Désépingler' : 'Épingler'}" title="${conv.is_pinned ? 'Désépingler' : 'Épingler'}">${conv.is_pinned ? '📌' : '⌖'}</button>
+                        <button type="button" class="conversation-mini-action" data-conversation-action="archive" aria-label="${conv.is_archived ? 'Désarchiver' : 'Archiver'}" title="${conv.is_archived ? 'Désarchiver' : 'Archiver'}">${conv.is_archived ? '↩' : '▣'}</button>
+                    </div>
                 </div>
             `;
             if (isGroup && conv.group_deleted_at) {
@@ -196,6 +214,13 @@ const ConversationsModule = {
                 });
                 li.appendChild(removeBtn);
             }
+            li.querySelectorAll('[data-conversation-action]').forEach((button) => {
+                button.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    const action = button.dataset.conversationAction;
+                    this.updateConversationPreference(conv.id, action === 'pin' ? { is_pinned: !conv.is_pinned } : { is_archived: !conv.is_archived });
+                });
+            });
             li.addEventListener('click', () => AppController.openConversation(conv.id, isGroup ? { ...conv, id: conv.id, is_group: true, full_name: displayName, members: conv.members } : peer));
             listEl.appendChild(li);
         });
@@ -234,6 +259,24 @@ const ConversationsModule = {
             listEl.appendChild(li);
         });
     },
+    async updateConversationPreference(conversationId, changes) {
+        try {
+            const { error } = await supabaseClient
+                .from('conversation_members')
+                .update(changes)
+                .eq('conversation_id', conversationId)
+                .eq('user_id', this.currentUserId);
+            if (error) throw error;
+            const conversation = this.conversations.find((item) => item.id === conversationId);
+            if (conversation) Object.assign(conversation, changes);
+            this.renderConversationsList();
+            this.renderGroupList();
+        } catch (error) {
+            console.error('Erreur de mise à jour de la discussion :', error);
+            alert('Impossible de modifier cette discussion. Réessayez.');
+        }
+    },
+
     async removeDeletedGroupForMe(conv) {
         if (!conv?.is_group || !conv.group_deleted_at) return;
         const name = conv.title || 'ce groupe';
