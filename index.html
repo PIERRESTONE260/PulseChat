@@ -305,12 +305,17 @@
                 <!-- Panneau unifié Émojis / GIF / Stickers -->
                 <div id="expression-picker" class="expression-picker hidden">
                     <div class="expr-tabs">
-                        <button type="button" class="expr-tab active" data-expr="emojis">Émojis</button>
+                        <button type="button" class="expr-tab active" data-expr="emojis">Emojis</button>
+                        <button type="button" class="expr-tab" data-expr="pulse-emojis">Pulse Emojis</button>
                         <button type="button" class="expr-tab" data-expr="gifs">GIF</button>
                         <button type="button" class="expr-tab" data-expr="stickers">Stickers</button>
                     </div>
 
                     <div id="expr-panel-emojis" class="expr-panel">
+                        <div id="classic-emojis-grid" class="emojis-grid classic-emojis-grid"></div>
+                    </div>
+
+                    <div id="expr-panel-pulse-emojis" class="expr-panel hidden">
                         <div id="emojis-grid" class="emojis-grid"></div>
                     </div>
 
@@ -714,7 +719,8 @@
     <script src="js/conversations.js"></script>
     <script src="js/group-chat.js"></script>
     <script src="js/messages.js"></script>
-    <script src="js/pulse-emoji.js"></script>\n    <script src="js/pulse-emoji.js"></script>
+    <script src="js/classic-emojis.js"></script>
+    <script src="js/pulse-emoji.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js"></script>
     <script src="js/media.js"></script>
