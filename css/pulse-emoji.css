@@ -41,3 +41,9 @@
 #expr-panel-emojis #classic-emojis-grid{display:block;max-height:190px;overflow-y:auto;overflow-x:hidden}
 @media(max-width:420px){#expr-panel-pulse-emojis #emojis-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding-inline:8px}}
 @media(prefers-reduced-motion:reduce){#expr-panel-pulse-emojis *{scroll-behavior:auto!important;animation:none!important}}
+
+/* Images originales Pulse Emojis 3D */
+#expr-panel-pulse-emojis .pulse-emoji-image{display:block;width:100%;height:100%;max-width:42px;max-height:42px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(15,23,42,.18))}
+#expr-panel-pulse-emojis .pulse-emoji-btn{overflow:hidden}
+.msg-text-body .pulse-emoji-inline{display:inline-flex;vertical-align:-.38em;width:1.85em;height:1.85em;min-width:1.85em;min-height:1.85em;margin:0 .08em}
+.msg-text-body .pulse-emoji-inline .pulse-emoji-image{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
