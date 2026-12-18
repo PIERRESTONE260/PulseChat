@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v3.5-live-recording-waveform-cache';
+const CACHE_NAME = 'pulsechat-v3.6-settings-navigation-cache';
 const STATIC_ASSETS = [
   './',
   './index.html',
