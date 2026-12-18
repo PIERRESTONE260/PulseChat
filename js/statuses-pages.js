@@ -497,7 +497,8 @@ const StatusesPageModule = {
                 const { data, error } = await supabaseClient
                     .from('status_views')
                     .select('status_id')
-                    .eq('viewer_id', this.currentUserId);
+                    .eq('viewer_id', this.currentUserId)
+                    .gte('viewed_at', new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString());
                 if (error) throw error;
                 (data || []).forEach((row) => {
                     if (row.status_id) this.seenIds.add(row.status_id);
