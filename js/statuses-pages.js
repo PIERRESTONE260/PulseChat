@@ -212,8 +212,8 @@ const StatusesPageModule = {
             alert('Le fichier dépasse la limite de 50 Mo.');
             return;
         }
-        if (file && !['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'].includes(file.type)) {
-            alert('Format non pris en charge. Utilisez une image JPG, PNG, WEBP, GIF ou une vidéo MP4, WEBM, MOV.');
+        if (file && !['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','audio/webm','audio/mp4','audio/mpeg','audio/ogg'].includes(file.type)) {
+            alert('Format non pris en charge. Utilisez une image, une vidéo MP4/WEBM/MOV ou un audio MP3/M4A/OGG/WEBM.');
             return;
         }
         if (!this.currentUserId) {
@@ -230,8 +230,9 @@ const StatusesPageModule = {
 
             if (file) {
                 const isVideo = file.type.startsWith('video/');
-                mediaType = isVideo ? 'video' : 'image';
-                const safeExtensions = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif', 'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov' };
+                const isAudio = file.type.startsWith('audio/');
+                mediaType = isVideo ? 'video' : isAudio ? 'audio' : 'image';
+                const safeExtensions = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif', 'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov', 'audio/webm':'webm', 'audio/mp4':'m4a', 'audio/mpeg':'mp3', 'audio/ogg':'ogg' };
                 const ext = safeExtensions[file.type];
                 const filePath = this.currentUserId + '/statuses/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
 
@@ -449,7 +450,7 @@ const StatusesPageModule = {
                 thumb = `<img src="${UsersModule.escapeHtml(st.media_url)}" alt="" class="avatar-img">`;
             } else {
                 const bg = /^#[0-9a-fA-F]{3,8}$/.test(st.bg_color || '') ? st.bg_color : '#1d4ed8';
-                const mark = st.media_type === 'video' ? '▶' : 'Aa';
+                const mark = st.media_type === 'video' ? '▶' : st.media_type === 'audio' ? '♫' : 'Aa';
                 thumb = `<div class="avatar-initials" style="background:${bg};color:#fff">${mark}</div>`;
             }
 
@@ -965,6 +966,9 @@ const StatusesPageModule = {
             bodyEl.innerHTML = `<video src="${esc(st.media_url)}" autoplay playsinline class="status-viewer-media"></video>${caption}`;
         } else if (st.media_type === 'image' && st.media_url) {
             bodyEl.innerHTML = `<img src="${esc(st.media_url)}" alt="Statut" class="status-viewer-media">${caption}`;
+        } else if (st.media_type === 'audio' && st.media_url) {
+            isVideo = true;
+            bodyEl.innerHTML = `<div class="status-audio-card"><div class="status-audio-icon">♫</div><strong>Message audio</strong><audio src="${esc(st.media_url)}" autoplay controls playsinline class="status-viewer-audio"></audio>${caption}</div>`;
         } else {
             const text = st.content || '';
             const bg = /^#[0-9a-fA-F]{3,8}$/.test(st.bg_color || '') ? st.bg_color : '#1d4ed8';
@@ -976,7 +980,16 @@ const StatusesPageModule = {
         const fill = this.buildProgress(group.items.length, statusIdx, isVideo, durationMs);
         modal.classList.remove('hidden', 'paused');
 
-        if (isVideo) {
+        if (isVideo && st.media_type === 'audio') {
+            const audio = bodyEl.querySelector('audio');
+            if (audio) {
+                audio.addEventListener('timeupdate', () => {
+                    if (audio.duration) fill.style.width = `${Math.min(100, (audio.currentTime / audio.duration) * 100)}%`;
+                });
+                audio.addEventListener('ended', () => { this.completeStatusView(st.id, group); this.stepViewer(1); });
+                audio.addEventListener('error', () => setTimeout(() => this.stepViewer(1), 1500));
+            }
+        } else if (isVideo) {
             const video = bodyEl.querySelector('video');
             if (video) {
                 video.addEventListener('timeupdate', () => {
