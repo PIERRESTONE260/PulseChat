@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v4.2-status-ui';
+const CACHE_NAME = 'pulsechat-v4.3-status-plus-visible';
 const STATIC_ASSETS = [
   './',
   './index.html',
