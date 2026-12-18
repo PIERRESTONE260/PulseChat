@@ -1068,37 +1068,35 @@ const SettingsModule = {
     },
 
     renderAppearance(body) {
-        const theme = localStorage.getItem('pulsechat_theme') || 'light';
         const accent = localStorage.getItem('pulsechat_accent') || 'blue';
         const reducedMotion = localStorage.getItem('pulsechat_reduce_motion') === 'true';
         const accents = [['blue','Bleu'],['violet','Violet'],['green','Vert'],['rose','Rose']];
         const wallpapers = [['plain','Classique'],['sand','Sable'],['mint','Menthe'],['night','Nuit']];
+        const activeTheme = window.PulseThemes?.get?.() || 'pulse-bleu';
+        const themes = window.PulseThemes?.themes || [];
         body.innerHTML = `
-            <div class="settings-row settings-appearance-row">
-                <div class="settings-row-text"><strong>Thème de l’application</strong><span class="settings-sub">Choisissez le mode clair, sombre ou celui de votre appareil.</span></div>
-                <div class="settings-seg settings-theme-seg" role="group" aria-label="Thème">
-                    <button type="button" class="${theme === 'light' ? 'active' : ''}" data-act="theme" data-value="light">Clair</button>
-                    <button type="button" class="${theme === 'dark' ? 'active' : ''}" data-act="theme" data-value="dark">Sombre</button>
-                    <button type="button" class="${theme === 'system' ? 'active' : ''}" data-act="theme" data-value="system">Système</button>
-                </div>
+            <p class="settings-help">Choisissez l’identité visuelle de vos discussions. Le changement est immédiat et reste enregistré sur cet appareil.</p>
+            <div class="settings-theme-grid" role="group" aria-label="Dix thèmes professionnels PulseChat">
+                ${themes.map(theme => `<button type="button" class="settings-theme-option ${activeTheme===theme.id?'active':''}" data-pulse-theme="${theme.id}" aria-pressed="${activeTheme===theme.id}">
+                    <span class="settings-theme-swatches" aria-hidden="true">${theme.colors.map(color=>`<i style="background:${color}"></i>`).join('')}</span>
+                    <span><strong>${theme.name}</strong><small>${theme.tag}</small></span>
+                    <span class="theme-check" aria-hidden="true">${activeTheme===theme.id?'✓':''}</span>
+                </button>`).join('')}
             </div>
-            <div class="settings-row settings-appearance-row">
-                <div class="settings-row-text"><strong>Couleur principale</strong><span class="settings-sub">Personnalisez les boutons et les accents.</span></div>
+            <div class="settings-row settings-appearance-row" style="margin-top:18px">
+                <div class="settings-row-text"><strong>Couleur d’accent secondaire</strong><span class="settings-sub">Personnalisez certains boutons et accents.</span></div>
                 <div class="settings-accent-options" role="group" aria-label="Couleur principale">
                     ${accents.map(([value,label]) => `<button type="button" class="settings-accent ${accent===value?'active':''}" data-act="accent" data-value="${value}" aria-label="${label}" title="${label}"><span class="accent-dot accent-${value}"></span></button>`).join('')}
                 </div>
             </div>
             <div class="settings-row settings-appearance-row">
                 <label class="settings-row-text" for="settings-font-size"><strong>Taille du texte des messages</strong><span class="settings-sub">Ajustez le confort de lecture dans les discussions.</span></label>
-                <select id="settings-font-size" class="settings-select" aria-label="Taille du texte des messages">
-                    <option value="90" ${this.generalPrefs.fontSize==='90'?'selected':''}>Petite</option>
-                    <option value="100" ${this.generalPrefs.fontSize==='100'?'selected':''}>Normale</option>
-                    <option value="110" ${this.generalPrefs.fontSize==='110'?'selected':''}>Grande</option>
-                    <option value="120" ${this.generalPrefs.fontSize==='120'?'selected':''}>Très grande</option>
+                <select id="settings-font-size" class="settings-select">
+                    <option value="90" ${this.generalPrefs.fontSize==='90'?'selected':''}>Petite</option><option value="100" ${this.generalPrefs.fontSize==='100'?'selected':''}>Normale</option><option value="110" ${this.generalPrefs.fontSize==='110'?'selected':''}>Grande</option><option value="120" ${this.generalPrefs.fontSize==='120'?'selected':''}>Très grande</option>
                 </select>
             </div>
             <div class="settings-row settings-appearance-row settings-wallpaper-row">
-                <div class="settings-row-text"><strong>Fond des discussions</strong><span class="settings-sub">Modifiez légèrement l’arrière-plan de vos conversations.</span></div>
+                <div class="settings-row-text"><strong>Fond des discussions</strong><span class="settings-sub">Conservez ou ajustez le fond de confort existant.</span></div>
                 <div class="settings-wallpapers" role="group" aria-label="Fond des discussions">
                     ${wallpapers.map(([value,label]) => `<button type="button" class="settings-wallpaper swatch-${value} ${this.generalPrefs.wallpaper===value?'active':''}" data-act="wallpaper" data-value="${value}" aria-label="${label}" title="${label}"></button>`).join('')}
                 </div>
