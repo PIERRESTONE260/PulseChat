@@ -577,6 +577,14 @@
                         <strong id="preview-doc-name">Document</strong>
                     </div>
                 </div>
+                <div id="media-upload-progress" class="media-upload-progress hidden" role="status" aria-live="polite">
+                    <div class="media-upload-progress-meta">
+                        <span id="media-upload-status">Préparation du fichier…</span>
+                        <strong id="media-upload-percent">0%</strong>
+                    </div>
+                    <progress id="media-upload-progress-bar" max="100" value="0"></progress>
+                    <small id="media-upload-detail">Le transfert peut reprendre après une interruption réseau.</small>
+                </div>
                 <div class="preview-caption-row">
                     <input type="text" id="media-caption-input" placeholder="Ajouter une légende…">
                     <button type="button" id="btn-confirm-send-media" class="btn-primary">Envoyer</button>
