@@ -355,6 +355,12 @@ const SettingsModule = {
             case 'wallpaper':
                 this.setWallpaper(el.dataset.value);
                 break;
+            case 'chat-wallpaper-style':
+                this.setChatWallpaperStyle(el.dataset.value);
+                break;
+            case 'chat-bubble-style':
+                this.setChatBubbleStyle(el.dataset.value);
+                break;
             case 'lock-now':
                 AppController?.lockApp?.();
                 break;
@@ -828,10 +834,12 @@ const SettingsModule = {
             const saved = JSON.parse(localStorage.getItem(`${this.GENERAL_PREFS_KEY}_${this.currentUserId}`) || '{}');
             this.generalPrefs = {
                 fontSize: ['90','100','110','120'].includes(String(saved.fontSize)) ? String(saved.fontSize) : '100',
-                wallpaper: ['plain','sand','mint','night'].includes(saved.wallpaper) ? saved.wallpaper : 'plain'
+                wallpaper: ['plain','sand','mint','night'].includes(saved.wallpaper) ? saved.wallpaper : 'plain',
+                wallpaperStyle: /^wallpaper-\d{2}$/.test(saved.wallpaperStyle || '') ? saved.wallpaperStyle : 'wallpaper-01',
+                bubbleStyle: /^bubble-\d{2}$/.test(saved.bubbleStyle || '') ? saved.bubbleStyle : 'bubble-01'
             };
         } catch (_) {
-            this.generalPrefs = { fontSize: '100', wallpaper: 'plain' };
+            this.generalPrefs = { fontSize: '100', wallpaper: 'plain', wallpaperStyle: 'wallpaper-01', bubbleStyle: 'bubble-01' };
         }
         this.applyComfortPrefs();
     },
@@ -848,7 +856,10 @@ const SettingsModule = {
 
     applyComfortPrefs() {
         document.documentElement.style.setProperty('--pulsechat-message-scale', String(Number(this.generalPrefs.fontSize || '100') / 100));
-        document.documentElement.setAttribute('data-chat-wallpaper', this.generalPrefs.wallpaper || 'plain');
+        const root = document.documentElement;
+        root.setAttribute('data-chat-wallpaper', this.generalPrefs.wallpaper || 'plain');
+        root.setAttribute('data-chat-wallpaper-style', /^wallpaper-\d{2}$/.test(this.generalPrefs.wallpaperStyle || '') ? this.generalPrefs.wallpaperStyle : 'wallpaper-01');
+        root.setAttribute('data-chat-bubble-style', /^bubble-\d{2}$/.test(this.generalPrefs.bubbleStyle || '') ? this.generalPrefs.bubbleStyle : 'bubble-01');
     },
 
     // ------------------------------------------------------------------
@@ -1086,31 +1097,59 @@ const SettingsModule = {
         const accent = localStorage.getItem('pulsechat_accent') || 'blue';
         const reducedMotion = localStorage.getItem('pulsechat_reduce_motion') === 'true';
         const accents = [['blue','Bleu'],['violet','Violet'],['green','Vert'],['rose','Rose']];
-        const wallpapers = [['plain','Classique'],['sand','Sable'],['mint','Menthe'],['night','Nuit']];
-        const fallbackThemes = [
-            {id:'pulse-bleu',name:'Pulse Bleu',tag:'Classique',colors:['#1D4ED8','#2563EB','#EFF6FF']},
-            {id:'nuit-tech',name:'Nuit Tech',tag:'Sombre',colors:['#0B1220','#0F172A','#2563EB']},
-            {id:'noir-amoled',name:'Noir AMOLED',tag:'OLED',colors:['#000000','#111111','#2563EB']},
-            {id:'brume-claire',name:'Brume Claire',tag:'Clair',colors:['#F1F5F9','#E2E8F0','#0F766E']},
-            {id:'ocean-cyan',name:'Océan / Cyan',tag:'Frais',colors:['#0284C7','#06B6D4','#E0F2FE']},
-            {id:'crepuscule',name:'Crépuscule',tag:'Violet',colors:['#1E1B4B','#2E1065','#EC4899']},
-            {id:'foret-emeraude',name:'Forêt Émeraude',tag:'Vert',colors:['#064E3B','#0F766E','#10B981']},
-            {id:'sable-dore',name:'Sable Doré',tag:'Chaud',colors:['#FAF7F2','#F5EBE0','#B45309']},
-            {id:'bordeaux-royal',name:'Bordeaux Royal',tag:'Rouge',colors:['#450A0A','#311010','#991B1B']},
-            {id:'charbon-minimal',name:'Charbon Minimal',tag:'Sobre',colors:['#181818','#27272A','#71717A']}
-        ];
-        const themes = window.PulseThemes?.themes?.length === 10 ? window.PulseThemes.themes : fallbackThemes;
+        const themes = window.PulseThemes?.themes || [];
         const savedTheme = (() => { try { return localStorage.getItem('pulsechat_theme'); } catch (_) { return null; } })();
         const activeTheme = themes.some(theme => theme.id === savedTheme) ? savedTheme : 'pulse-bleu';
+        const wallpapers = [
+            ['wallpaper-01','Pulse classique','#F8FAFC'],['wallpaper-02','Cyber nuit','#0B1220'],
+            ['wallpaper-03','Noir Matrix','#000000'],['wallpaper-04','Brume géométrique','#F1F5F9'],
+            ['wallpaper-05','Océan & bulles','#ECFEFF'],['wallpaper-06','Crépuscule gradient','#1E1B4B'],
+            ['wallpaper-07','Forêt éco-tech','#064E3B'],['wallpaper-08','Sable chaud','#FAF7F2'],
+            ['wallpaper-09','Bordeaux royal','#311010'],['wallpaper-10','Charbon minimal','#18181B'],
+            ['wallpaper-11','Signature PulseChat','#081426'],['wallpaper-12','Studio bleu','#102B50'],
+            ['wallpaper-13','Ciel au coucher','#293A5B'],['wallpaper-14','Éléments mystiques','#111426'],
+            ['wallpaper-15','Aurore polaire','#102C3A'],['wallpaper-16','Graphite profond','#20242C'],
+            ['wallpaper-17','Lavande douce','#F1EEFF'],['wallpaper-18','Grille numérique','#0D1B2A'],
+            ['wallpaper-19','Rose poudré','#FFF1F4'],['wallpaper-20','Émeraude nocturne','#062B27']
+        ];
+        const bubbles = [
+            ['bubble-01','Pulse arrondie'],['bubble-02','WhatsApp classique'],
+            ['bubble-03','Carré moderne'],['bubble-04','Contour fin'],
+            ['bubble-05','Verre dépoli'],['bubble-06','Relief doux'],
+            ['bubble-07','Minimaliste'],['bubble-08','Capsule'],
+            ['bubble-09','Dégradé dynamique'],['bubble-10','Double contour']
+        ];
+        const activeWallpaper = this.generalPrefs.wallpaperStyle || 'wallpaper-01';
+        const activeBubble = this.generalPrefs.bubbleStyle || 'bubble-01';
         body.innerHTML = `
-            <p class="settings-help">Choisissez l’identité visuelle de vos discussions. Le changement est immédiat et reste enregistré sur cet appareil.</p>
-            <div class="settings-theme-grid" role="group" aria-label="Dix thèmes professionnels PulseChat">
-                ${themes.map(theme => `<button type="button" class="settings-theme-option ${activeTheme===theme.id?'active':''}" data-act="pulse-theme" data-value="${theme.id}" data-pulse-theme="${theme.id}" aria-pressed="${activeTheme===theme.id}">
-                    <span class="settings-theme-swatches" aria-hidden="true">${theme.colors.map(color=>`<i style="background:${color}"></i>`).join('')}</span>
-                    <span><strong>${theme.name}</strong><small>${theme.tag}</small></span>
-                    <span class="theme-check" aria-hidden="true">${activeTheme===theme.id?'✓':''}</span>
-                </button>`).join('')}
-            </div>
+            <p class="settings-help">Personnalisez l’apparence de vos discussions. Les changements sont immédiats et enregistrés sur cet appareil.</p>
+            <section class="chat-customization-section">
+                <div class="chat-customization-heading"><strong>Thèmes généraux PulseChat</strong><span>Couleurs de l’application</span></div>
+                <div class="settings-theme-grid" role="group" aria-label="Thèmes généraux PulseChat">
+                    ${themes.map(theme => `<button type="button" class="settings-theme-option ${activeTheme===theme.id?'active':''}" data-act="pulse-theme" data-value="${theme.id}" data-pulse-theme="${theme.id}" aria-pressed="${activeTheme===theme.id}">
+                        <span class="settings-theme-swatches" aria-hidden="true">${theme.colors.map(color=>`<i style="background:${color}"></i>`).join('')}</span>
+                        <span><strong>${theme.name}</strong><small>${theme.tag}</small></span>
+                        <span class="theme-check" aria-hidden="true">${activeTheme===theme.id?'✓':''}</span>
+                    </button>`).join('')}
+                </div>
+            </section>
+            <section class="chat-customization-section">
+                <div class="chat-customization-heading"><strong>20 arrière-plans de discussion</strong><span>Choisissez le fond de vos conversations</span></div>
+                <div class="chat-wallpaper-grid" role="group" aria-label="Vingt arrière-plans de discussion">
+                    ${wallpapers.map(([id,name,color]) => `<button type="button" class="chat-wallpaper-option ${activeWallpaper===id?'active':''}" data-act="chat-wallpaper-style" data-value="${id}" aria-label="${name}" aria-pressed="${activeWallpaper===id}">
+                        <span class="chat-wallpaper-preview ${id}" style="--preview-color:${color}"><i></i><i></i><i></i></span>
+                        <span class="chat-wallpaper-name">${name}</span><span class="chat-option-check">${activeWallpaper===id?'✓':''}</span>
+                    </button>`).join('')}
+                </div>
+            </section>
+            <section class="chat-customization-section">
+                <div class="chat-customization-heading"><strong>10 modèles de bulles</strong><span>Style des messages envoyés et reçus</span></div>
+                <div class="chat-bubble-grid" role="group" aria-label="Dix modèles de bulles de discussion">
+                    ${bubbles.map(([id,name]) => `<button type="button" class="chat-bubble-option ${activeBubble===id?'active':''}" data-act="chat-bubble-style" data-value="${id}" aria-pressed="${activeBubble===id}">
+                        <span class="chat-bubble-preview ${id}"><i></i><b></b></span><span class="chat-bubble-name">${name}</span><span class="chat-option-check">${activeBubble===id?'✓':''}</span>
+                    </button>`).join('')}
+                </div>
+            </section>
             <div class="settings-row settings-appearance-row" style="margin-top:18px">
                 <div class="settings-row-text"><strong>Couleur d’accent secondaire</strong><span class="settings-sub">Personnalisez certains boutons et accents.</span></div>
                 <div class="settings-accent-options" role="group" aria-label="Couleur principale">
@@ -1122,12 +1161,6 @@ const SettingsModule = {
                 <select id="settings-font-size" class="settings-select">
                     <option value="90" ${this.generalPrefs.fontSize==='90'?'selected':''}>Petite</option><option value="100" ${this.generalPrefs.fontSize==='100'?'selected':''}>Normale</option><option value="110" ${this.generalPrefs.fontSize==='110'?'selected':''}>Grande</option><option value="120" ${this.generalPrefs.fontSize==='120'?'selected':''}>Très grande</option>
                 </select>
-            </div>
-            <div class="settings-row settings-appearance-row settings-wallpaper-row">
-                <div class="settings-row-text"><strong>Fond des discussions</strong><span class="settings-sub">Conservez ou ajustez le fond de confort existant.</span></div>
-                <div class="settings-wallpapers" role="group" aria-label="Fond des discussions">
-                    ${wallpapers.map(([value,label]) => `<button type="button" class="settings-wallpaper swatch-${value} ${this.generalPrefs.wallpaper===value?'active':''}" data-act="wallpaper" data-value="${value}" aria-label="${label}" title="${label}"></button>`).join('')}
-                </div>
             </div>
             <label class="settings-row settings-comfort-row"><span class="settings-row-text"><strong>Réduire les animations</strong><span class="settings-sub">Limiter les mouvements dans l’interface.</span></span><input type="checkbox" id="settings-reduce-motion" ${reducedMotion?'checked':''}></label>
         `;
@@ -1145,6 +1178,20 @@ const SettingsModule = {
 
     setWallpaper(value) {
         this.generalPrefs.wallpaper = ['plain','sand','mint','night'].includes(value) ? value : 'plain';
+        this.applyComfortPrefs();
+        this.saveGeneralPrefs();
+        this.rerenderSection('appearance');
+    },
+
+    setChatWallpaperStyle(value) {
+        this.generalPrefs.wallpaperStyle = /^wallpaper-(0[1-9]|1[0-9]|20)$/.test(value) ? value : 'wallpaper-01';
+        this.applyComfortPrefs();
+        this.saveGeneralPrefs();
+        this.rerenderSection('appearance');
+    },
+
+    setChatBubbleStyle(value) {
+        this.generalPrefs.bubbleStyle = /^bubble-(0[1-9]|10)$/.test(value) ? value : 'bubble-01';
         this.applyComfortPrefs();
         this.saveGeneralPrefs();
         this.rerenderSection('appearance');
