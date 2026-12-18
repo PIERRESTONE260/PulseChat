@@ -506,6 +506,13 @@ const StatusesPageModule = {
         return group.items.every((st) => this.seenIds.has(st.id));
     },
 
+    completeStatusView(statusId, group) {
+        if (!statusId || !group || group.isMine) return;
+        this.markSeen(statusId);
+        // Rafraîchir l'anneau seulement après la fin réelle de l'affichage.
+        this.renderContactsList();
+    },
+
     timeAgo(iso) {
         const diffMs = Math.max(0, Date.now() - new Date(iso).getTime());
         const minutes = Math.floor(diffMs / 60000);
@@ -822,7 +829,6 @@ const StatusesPageModule = {
         this.activeStatusIndex = statusIdx;
 
         const st = group.items[statusIdx];
-        if (!group.isMine) this.markSeen(st.id);
 
         const esc = (v) => UsersModule.escapeHtml(v);
         const name = group.profile.full_name || 'Correspondant';
@@ -873,11 +879,17 @@ const StatusesPageModule = {
                         fill.style.width = `${Math.min(100, (video.currentTime / video.duration) * 100)}%`;
                     }
                 });
-                video.addEventListener('ended', () => this.stepViewer(1));
+                video.addEventListener('ended', () => {
+                    this.completeStatusView(st.id, group);
+                    this.stepViewer(1);
+                });
                 video.addEventListener('error', () => setTimeout(() => this.stepViewer(1), 1500));
             }
         } else {
-            fill.addEventListener('animationend', () => this.stepViewer(1));
+            fill.addEventListener('animationend', () => {
+                this.completeStatusView(st.id, group);
+                this.stepViewer(1);
+            });
         }
     },
 
