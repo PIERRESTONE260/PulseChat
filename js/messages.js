@@ -1081,7 +1081,8 @@ const MessagesModule = {
             return `${replyHtml}${forwardedHtml}${this._buildAudioPlayerHtml(msg)}`;
         }
 
-        return `${replyHtml}${forwardedHtml}<span class="msg-text-body">${UsersModule.escapeHtml(msg.content || '')}</span>`;
+        const safeText = window.PulseEmoji ? window.PulseEmoji.renderText(msg.content || '') : UsersModule.escapeHtml(msg.content || '');
+        return `${replyHtml}${forwardedHtml}<span class="msg-text-body">${safeText}</span>`;
     },
 
     appendMessageElement(msg, checkAutoScroll = true) {
