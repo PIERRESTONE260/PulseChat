@@ -3547,3 +3547,22 @@ html, body {
         gap: 2px;
     }
 }
+
+
+/* Palettes d’accent et réduction des animations */
+:root[data-accent="violet"] { --primary:#7c3aed; --primary-hover:#6d28d9; --primary-light:#f3e8ff; --primary-border:#ddd6fe; }
+:root[data-accent="green"] { --primary:#059669; --primary-hover:#047857; --primary-light:#d1fae5; --primary-border:#a7f3d0; }
+:root[data-accent="rose"] { --primary:#e11d48; --primary-hover:#be123c; --primary-light:#ffe4e6; --primary-border:#fecdd3; }
+:root[data-theme="dark"][data-accent="violet"] { --primary:#a78bfa; --primary-hover:#8b5cf6; --primary-light:rgba(167,139,250,.16); --primary-border:rgba(167,139,250,.35); }
+:root[data-theme="dark"][data-accent="green"] { --primary:#34d399; --primary-hover:#10b981; --primary-light:rgba(52,211,153,.16); --primary-border:rgba(52,211,153,.35); }
+:root[data-theme="dark"][data-accent="rose"] { --primary:#fb7185; --primary-hover:#f43f5e; --primary-light:rgba(251,113,133,.16); --primary-border:rgba(251,113,133,.35); }
+:root.reduce-motion *, :root.reduce-motion *::before, :root.reduce-motion *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.01ms !important; }
+.app-is-locked { visibility:hidden !important; pointer-events:none !important; }
+.pulsechat-lock-screen { position:fixed; inset:0; z-index:10000; display:grid; place-items:center; padding:24px; background:var(--bg-app); color:var(--text-main); }
+.pulsechat-lock-screen.hidden { display:none !important; }
+.pulsechat-lock-card { width:min(100%,360px); display:grid; gap:14px; padding:28px; border:1px solid var(--border-color); border-radius:var(--radius-lg); background:var(--bg-white); box-shadow:var(--shadow-lg); text-align:center; }
+.pulsechat-lock-card h2 { font-size:1.25rem; }
+.pulsechat-lock-card p { color:var(--text-secondary); font-size:.9rem; }
+.pulsechat-lock-card input { width:100%; padding:13px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-app); color:var(--text-main); text-align:center; font-size:1.2rem; letter-spacing:.35em; }
+.pulsechat-lock-card .lock-mark { width:48px; height:48px; margin:auto; display:grid; place-items:center; border-radius:15px; background:var(--primary); color:#fff; font-weight:800; font-size:1.4rem; }
+.pulsechat-lock-card .lock-error { min-height:18px; color:var(--danger); }
