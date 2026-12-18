@@ -1,0 +1,170 @@
+/* PulseChat WebRTC calls — appels audio/vidéo 1:1 */
+const CallsModule = {
+  userId:null, activeConversationId:null, activePeer:null, channel:null, pc:null,
+  localStream:null, currentCall:null, incomingCall:null, callType:'audio',
+  queuedIce:[], muted:false, cameraOff:false, listener:null,
+  async init(userId){
+    this.userId=userId; this.bindUI();
+    await this.loadPendingCalls();
+    this.listener=supabaseClient.channel('pulsechat-calls-inbox')
+      .on('postgres_changes',{event:'INSERT',schema:'public',table:'calls'},p=>this.handleIncomingRow(p.new))
+      .subscribe();
+  },
+  setActiveConversation(id,peer){
+    this.activeConversationId=id; this.activePeer=peer||null;
+    const disabled=!id||!!peer?.is_group||!!peer?.group_deleted_at;
+    ['btn-audio-call','btn-video-call'].forEach(k=>{const b=document.getElementById(k);if(b)b.disabled=disabled;});
+  },
+  bindUI(){
+    document.getElementById('btn-audio-call')?.addEventListener('click',()=>this.startCall('audio'));
+    document.getElementById('btn-video-call')?.addEventListener('click',()=>this.startCall('video'));
+    document.getElementById('btn-call-accept')?.addEventListener('click',()=>this.acceptIncoming());
+    document.getElementById('btn-call-reject')?.addEventListener('click',()=>this.rejectIncoming());
+    document.getElementById('btn-call-end')?.addEventListener('click',()=>this.endCall());
+    document.getElementById('btn-call-mute')?.addEventListener('click',()=>this.toggleMute());
+    document.getElementById('btn-call-camera')?.addEventListener('click',()=>this.toggleCamera());
+    document.getElementById('btn-call-speaker')?.addEventListener('click',()=>this.toggleSpeaker());
+  },
+  async loadPendingCalls(){
+    const {data,error}=await supabaseClient.from('calls').select('*').eq('status','ringing').neq('initiator_id',this.userId).order('created_at',{ascending:false}).limit(5);
+    if(error){console.warn('Appels entrants:',error.message);return;}
+    (data||[]).forEach(row=>this.handleIncomingRow(row));
+  },
+  async handleIncomingRow(row){
+    if(!row||row.initiator_id===this.userId||row.status!=='ringing'||this.currentCall||this.incomingCall)return;
+    const {data:member}=await supabaseClient.from('conversation_members').select('conversation_id').eq('conversation_id',row.conversation_id).eq('user_id',this.userId).maybeSingle();
+    if(!member)return;
+    this.incomingCall=row;this.callType=row.call_type;
+    this.showUI(row.call_type==='video'?'Appel vidéo entrant':'Appel audio entrant','Votre correspondant vous appelle.');
+    document.getElementById('call-incoming-actions')?.classList.remove('hidden');
+    document.getElementById('btn-call-end')?.classList.add('hidden');
+    document.getElementById('btn-call-camera')?.classList.toggle('hidden',row.call_type!=='video');
+    await this.connectChannel(row.id);
+  },
+  async startCall(type){
+    if(!this.activeConversationId||!this.activePeer||this.activePeer.is_group)return;
+    if(!navigator.mediaDevices?.getUserMedia){alert('Les appels nécessitent un navigateur compatible en HTTPS.');return;}
+    try{
+      this.callType=type;
+      const {data,error}=await supabaseClient.from('calls').insert({conversation_id:this.activeConversationId,initiator_id:this.userId,call_type:type,status:'ringing'}).select('*').single();
+      if(error)throw error;
+      this.currentCall=data;
+      const part=await supabaseClient.from('call_participants').insert({call_id:data.id,user_id:this.userId,status:'joined',joined_at:new Date().toISOString()});
+      if(part.error)throw part.error;
+      this.showUI(type==='video'?'Appel vidéo':'Appel audio','Appel vers '+(this.activePeer.full_name||'votre contact')+'…');
+      document.getElementById('btn-call-camera')?.classList.toggle('hidden',type!=='video');
+      await this.prepareMedia(type);await this.connectChannel(data.id);await this.createPeer();
+      this.updateText('Sonnerie…');
+    }catch(err){console.error('Appel impossible:',err);alert(this.mediaError(err));await this.endCall(true);}
+  },
+  async acceptIncoming(){
+    if(!this.incomingCall)return;
+    try{
+      const row=this.incomingCall;this.currentCall=row;this.incomingCall=null;
+      const {error}=await supabaseClient.from('call_participants').insert({call_id:row.id,user_id:this.userId,status:'joined',joined_at:new Date().toISOString()});
+      if(error&&error.code!=='23505')throw error;
+      await this.prepareMedia(row.call_type);await this.createPeer();
+      await supabaseClient.from('calls').update({status:'active',answered_at:new Date().toISOString()}).eq('id',row.id);
+      document.getElementById('call-incoming-actions')?.classList.add('hidden');
+      document.getElementById('btn-call-end')?.classList.remove('hidden');
+      await this.sendSignal('ready',{});
+      this.updateText('Connexion en cours…');
+    }catch(err){console.error('Acceptation appel:',err);alert(this.mediaError(err));await this.endCall(true);}
+  },
+  async prepareMedia(type){
+    this.localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:type==='video'?{facingMode:'user'}:false});
+    if(type==='video'){
+      const local=document.getElementById('call-local-video');if(local)local.srcObject=this.localStream;
+      document.getElementById('call-video-stage')?.classList.remove('hidden');
+    }
+  },
+  async connectChannel(id){
+    if(this.channel)await supabaseClient.removeChannel(this.channel);
+    this.channel=supabaseClient.channel('call:'+id,{config:{private:true,broadcast:{ack:true,self:false}}});
+    this.channel.on('broadcast',{event:'signal'},({payload})=>this.onSignal(payload));
+    await new Promise((resolve,reject)=>this.channel.subscribe(s=>{
+      if(s==='SUBSCRIBED')resolve();
+      if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')reject(new Error('Canal privé Realtime refusé. Vérifiez le réglage d’accès Realtime.'));
+    }));
+  },
+  async createPeer(){
+    this.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+    this.localStream?.getTracks().forEach(t=>this.pc.addTrack(t,this.localStream));
+    this.pc.onicecandidate=e=>{if(e.candidate)this.sendSignal('ice',e.candidate.toJSON()).catch(console.warn);};
+    this.pc.ontrack=e=>{
+      const stream=e.streams[0];
+      const target=this.callType==='video'?document.getElementById('call-remote-video'):document.getElementById('call-remote-audio');
+      if(target)target.srcObject=stream;
+    };
+    this.pc.onconnectionstatechange=()=>{
+      if(this.pc?.connectionState==='connected')this.updateText('Connecté');
+      if(['failed','disconnected'].includes(this.pc?.connectionState))this.updateText('Connexion interrompue…');
+    };
+  },
+  async onSignal(s){
+    if(!s||s.from===this.userId)return;
+    try{
+      if(s.type==='ready'&&this.currentCall&&this.pc&&!this.pc.localDescription){
+        const offer=await this.pc.createOffer();await this.pc.setLocalDescription(offer);await this.sendSignal('offer',offer);
+      }else if(s.type==='offer'&&this.pc){
+        await this.pc.setRemoteDescription(new RTCSessionDescription(s.data));
+        const answer=await this.pc.createAnswer();await this.pc.setLocalDescription(answer);await this.sendSignal('answer',answer);
+        this.updateText('Connexion en cours…');
+      }else if(s.type==='answer'&&this.pc){
+        await this.pc.setRemoteDescription(new RTCSessionDescription(s.data));
+      }else if(s.type==='ice'&&this.pc){
+        if(this.pc.remoteDescription)await this.pc.addIceCandidate(new RTCIceCandidate(s.data));else this.queuedIce.push(s.data);
+      }else if(s.type==='hangup'){await this.endCall(true);}
+      if(this.pc?.remoteDescription&&this.queuedIce.length){
+        for(const c of this.queuedIce.splice(0))await this.pc.addIceCandidate(new RTCIceCandidate(c));
+      }
+    }catch(err){console.error('Signalisation WebRTC:',err);this.updateText('Erreur de connexion');}
+  },
+  async sendSignal(type,data){
+    if(!this.channel)throw new Error('Canal de signalisation absent.');
+    const {error}=await this.channel.send({type:'broadcast',event:'signal',payload:{type,data,from:this.userId}});
+    if(error)throw error;
+  },
+  showUI(title,subtitle){
+    document.getElementById('call-modal')?.classList.remove('hidden');
+    document.getElementById('call-title').textContent=title;this.updateText(subtitle);
+    document.getElementById('call-state-label').textContent='PulseChat • Appel privé';
+    const avatar=document.getElementById('call-avatar');if(avatar)avatar.textContent=(this.activePeer?.full_name||'P').trim().charAt(0).toUpperCase();
+    document.getElementById('call-incoming-actions')?.classList.add('hidden');
+    document.getElementById('btn-call-end')?.classList.remove('hidden');
+  },
+  updateText(s){const el=document.getElementById('call-subtitle');if(el)el.textContent=s;},
+  toggleMute(){this.muted=!this.muted;this.localStream?.getAudioTracks().forEach(t=>t.enabled=!this.muted);document.getElementById('btn-call-mute')?.classList.toggle('is-off',this.muted);},
+  toggleCamera(){this.cameraOff=!this.cameraOff;this.localStream?.getVideoTracks().forEach(t=>t.enabled=!this.cameraOff);document.getElementById('btn-call-camera')?.classList.toggle('is-off',this.cameraOff);},
+  toggleSpeaker(){const a=document.getElementById('call-remote-audio');if(a)a.muted=!a.muted;document.getElementById('btn-call-speaker')?.classList.toggle('is-off',!!a?.muted);},
+  async rejectIncoming(){
+    if(!this.incomingCall)return;
+    await supabaseClient.from('calls').update({status:'rejected',ended_at:new Date().toISOString(),ended_by:this.userId}).eq('id',this.incomingCall.id);
+    this.incomingCall=null;this.resetUI();
+  },
+  async endCall(remote){
+    const call=this.currentCall||this.incomingCall;
+    if(call&&!remote){
+      try{await this.sendSignal('hangup',{});}catch(_){}
+      await supabaseClient.from('calls').update({status:'ended',ended_at:new Date().toISOString(),ended_by:this.userId}).eq('id',call.id);
+      await supabaseClient.from('call_participants').update({status:'left',left_at:new Date().toISOString()}).eq('call_id',call.id).eq('user_id',this.userId);
+    }
+    this.currentCall=null;this.incomingCall=null;this.resetUI();
+  },
+  resetUI(){
+    this.pc?.close();this.pc=null;this.localStream?.getTracks().forEach(t=>t.stop());this.localStream=null;
+    if(this.channel){supabaseClient.removeChannel(this.channel);this.channel=null;}
+    this.queuedIce=[];this.muted=false;this.cameraOff=false;
+    document.getElementById('call-modal')?.classList.add('hidden');
+    ['call-remote-video','call-local-video','call-remote-audio'].forEach(id=>{const el=document.getElementById(id);if(el)el.srcObject=null;});
+    document.getElementById('call-video-stage')?.classList.add('hidden');
+    document.getElementById('call-incoming-actions')?.classList.add('hidden');
+  },
+  mediaError(err){
+    if(['NotAllowedError','PermissionDeniedError'].includes(err?.name))return 'Autorisez le micro et la caméra dans le navigateur, puis réessayez.';
+    if(err?.name==='NotFoundError')return 'Aucun micro ou caméra compatible détecté.';
+    return err?.message||'Impossible de démarrer cet appel.';
+  },
+  async cleanup(){await this.endCall(true);if(this.listener)await supabaseClient.removeChannel(this.listener);}
+};
+window.CallsModule=CallsModule;
