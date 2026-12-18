@@ -29,7 +29,7 @@ const StatusesPageModule = {
         this.currentUserId = userId;
         this.currentProfile = profile;
         this.loadSavedPhoneContacts();
-        this.loadSeen();
+        await this.loadSeen();
         this.bindEvents();
         this.enhanceComposer();
         this.ensureEmptyState();
@@ -483,12 +483,29 @@ const StatusesPageModule = {
     // ------------------------------------------------------------------
     // VU / PAS VU (mémorisé sur l'appareil)
     // ------------------------------------------------------------------
-    loadSeen() {
+    async loadSeen() {
         try {
             const raw = JSON.parse(localStorage.getItem(this.SEEN_KEY) || '[]');
             if (Array.isArray(raw)) raw.forEach((id) => this.seenIds.add(id));
         } catch {
             // Ignorer les erreurs de stockage local
+        }
+
+        // Synchronise les statuts déjà consultés entre les appareils du compte.
+        if (this.currentUserId && typeof supabaseClient !== 'undefined') {
+            try {
+                const { data, error } = await supabaseClient
+                    .from('status_views')
+                    .select('status_id')
+                    .eq('viewer_id', this.currentUserId);
+                if (error) throw error;
+                (data || []).forEach((row) => {
+                    if (row.status_id) this.seenIds.add(row.status_id);
+                });
+                localStorage.setItem(this.SEEN_KEY, JSON.stringify([...this.seenIds].slice(-500)));
+            } catch (error) {
+                console.warn('[Statuses] Synchronisation des vues indisponible :', error.message);
+            }
         }
     },
 
@@ -507,10 +524,20 @@ const StatusesPageModule = {
     },
 
     completeStatusView(statusId, group) {
-        if (!statusId || !group || group.isMine) return;
-        // Le rendu de la liste est rafraîchi à la fermeture du lecteur pour
-        // éviter de réordonner les groupes pendant que la personne regarde.
+        if (!statusId || !group || group.isMine || this.seenIds.has(statusId)) return;
+        // Un statut n'est marqué comme vu qu'après sa lecture complète.
         this.markSeen(statusId);
+        if (this.currentUserId && typeof supabaseClient !== 'undefined') {
+            supabaseClient
+                .from('status_views')
+                .upsert(
+                    { status_id: statusId, viewer_id: this.currentUserId },
+                    { onConflict: 'status_id,viewer_id', ignoreDuplicates: true }
+                )
+                .then(({ error }) => {
+                    if (error) console.warn('[Statuses] Enregistrement de la vue indisponible :', error.message);
+                });
+        }
     },
 
     timeAgo(iso) {
