@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v5.1-chat-wallpapers-bubbles';
+const CACHE_NAME = 'pulsechat-v5.2-chat-appearance-polish';
 const STATIC_ASSETS = [
   './',
   './index.html',
