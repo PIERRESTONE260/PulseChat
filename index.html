@@ -100,6 +100,9 @@
                 <button type="button" class="tab-btn" id="tab-btn-statuses" data-tab="statuses" role="tab">
                     Statuts
                 </button>
+                <button type="button" class="tab-btn" id="tab-btn-calls" data-tab="calls" role="tab">
+                    ☎ Appels
+                </button>
             </nav>
 
             <!-- Vue 1 : Liste des conversations -->
@@ -138,6 +141,21 @@
                 <div id="users-loading" class="panel-state hidden">Recherche…</div>
                 <div id="users-empty" class="panel-state hidden">Aucun utilisateur trouvé.</div>
                 <ul id="users-list" class="item-list"></ul>
+            </div>
+
+            <!-- Vue 4 : Historique des appels -->
+            <div id="call-history-view" class="sidebar-panel hidden" aria-label="Historique des appels">
+                <div class="call-history-toolbar">
+                    <div><strong>Historique des appels</strong><small>Appels passés, reçus et manqués</small></div>
+                    <button type="button" id="btn-refresh-call-history" class="icon-btn-sm" title="Actualiser les appels">↻</button>
+                </div>
+                <div class="call-history-filters" role="group" aria-label="Filtrer les appels">
+                    <button type="button" class="call-history-filter active" data-call-filter="all" aria-pressed="true">Tout</button>
+                    <button type="button" class="call-history-filter" data-call-filter="missed" aria-pressed="false">Manqués</button>
+                </div>
+                <div id="call-history-loading" class="panel-state hidden">Chargement des appels…</div>
+                <div id="call-history-empty" class="panel-state hidden">Aucun appel pour le moment.</div>
+                <ul id="call-history-list" class="item-list"></ul>
             </div>
         </aside>
 
