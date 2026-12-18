@@ -97,17 +97,26 @@ const StatusesPageModule = {
     openPage() {
         const page = document.getElementById('statuses-page');
         if (!page) return;
+
+        const wasHidden = page.classList.contains('hidden');
+        if (!wasHidden) return;
+
         page.classList.remove('hidden');
-        if (window.innerWidth <= 768) {
-            window.history.pushState({ statusesPageOpen: true }, '');
+        if (window.innerWidth <= 768 &&
+            !(window.history.state && window.history.state.statusesPageOpen)) {
+            window.history.pushState({ ...(window.history.state || {}), statusesPageOpen: true }, '');
         }
+
         this.renderMyStatusHeader();
         this.loadStatuses();
     },
 
     closePage() {
         const page = document.getElementById('statuses-page');
-        if (!page || page.classList.contains('hidden')) return;
+        if (!page) return;
+
+        // Le lecteur ne doit jamais rester affiché au-dessus d'une autre section.
+        this.closeViewer();
         page.classList.add('hidden');
     },
 
@@ -132,9 +141,8 @@ const StatusesPageModule = {
     },
 
     bindEvents() {
-        document.getElementById('tab-btn-statuses')?.addEventListener('click', () => {
-            this.openPage();
-        });
+        // L'ouverture de l'onglet est centralisée dans AppController pour éviter
+        // les doubles écouteurs et les doubles entrées dans l'historique mobile.
 
         document.getElementById('btn-back-from-statuses')?.addEventListener('click', () => {
             if (window.history.state && window.history.state.statusesPageOpen) {
@@ -212,8 +220,26 @@ const StatusesPageModule = {
             alert('Le fichier dépasse la limite de 50 Mo.');
             return;
         }
-        if (file && !['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','audio/webm','audio/mp4','audio/mpeg','audio/ogg'].includes(file.type)) {
-            alert('Format non pris en charge. Utilisez une image, une vidéo MP4/WEBM/MOV ou un audio MP3/M4A/OGG/WEBM.');
+
+        const allowedMimeTypes = [
+            'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+            'video/mp4', 'video/webm', 'video/quicktime',
+            'audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg'
+        ];
+        const extension = file?.name?.split('.').pop()?.toLowerCase() || '';
+        const mimeByExtension = {
+            jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
+            webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4',
+            webm: file?.type?.startsWith('audio/') ? 'audio/webm' : 'video/webm',
+            mov: 'video/quicktime', mp3: 'audio/mpeg', m4a: 'audio/mp4',
+            ogg: 'audio/ogg'
+        };
+        const fileType = allowedMimeTypes.includes(file?.type)
+            ? file.type
+            : (mimeByExtension[extension] || '');
+
+        if (file && !fileType) {
+            alert('Format non pris en charge. Utilisez une image JPG/PNG/WEBP/GIF, une vidéo MP4/WEBM/MOV ou un audio MP3/M4A/OGG/WEBM.');
             return;
         }
         if (!this.currentUserId) {
@@ -229,16 +255,20 @@ const StatusesPageModule = {
             let mediaUrl = null;
 
             if (file) {
-                const isVideo = file.type.startsWith('video/');
-                const isAudio = file.type.startsWith('audio/');
+                const isVideo = fileType.startsWith('video/');
+                const isAudio = fileType.startsWith('audio/');
                 mediaType = isVideo ? 'video' : isAudio ? 'audio' : 'image';
                 const safeExtensions = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif', 'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov', 'audio/webm':'webm', 'audio/mp4':'m4a', 'audio/mpeg':'mp3', 'audio/ogg':'ogg' };
-                const ext = safeExtensions[file.type];
+                const ext = safeExtensions[fileType];
                 const filePath = this.currentUserId + '/statuses/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
 
                 const { error: uploadError } = await supabaseClient.storage
                     .from('chat-media')
-                    .upload(filePath, file, { upsert: false });
+                    .upload(filePath, file, {
+                        upsert: false,
+                        contentType: fileType,
+                        cacheControl: '3600'
+                    });
 
                 if (uploadError) throw uploadError;
                 uploadedPath = filePath;
@@ -700,6 +730,9 @@ const StatusesPageModule = {
 
             const li = document.createElement('li');
             li.className = 'status-contact-item';
+            li.tabIndex = 0;
+            li.setAttribute('role', 'button');
+            li.setAttribute('aria-label', `Voir les statuts de ${name}`);
             li.innerHTML = `
                 <div class="status-ring-wrap has-status${seen ? ' is-seen' : ''}">${avatarHtml}</div>
                 <div class="list-item-body">
@@ -710,9 +743,16 @@ const StatusesPageModule = {
                 ${preview}
             `;
 
-            li.addEventListener('click', () => {
+            const openGroup = () => {
                 this.viewerGroups = [group];
                 this.openViewer(0, 0);
+            };
+            li.addEventListener('click', openGroup);
+            li.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openGroup();
+                }
             });
 
             listEl.appendChild(li);
@@ -854,12 +894,12 @@ const StatusesPageModule = {
 
         const setPaused = (on) => {
             modal.classList.toggle('paused', on);
-            const video = modal.querySelector('video');
-            if (video) {
+            const media = modal.querySelector('video, audio');
+            if (media) {
                 if (on) {
-                    video.pause();
+                    media.pause();
                 } else {
-                    const p = video.play();
+                    const p = media.play();
                     if (p && typeof p.catch === 'function') p.catch(() => {});
                 }
             }
