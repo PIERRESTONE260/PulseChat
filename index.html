@@ -107,6 +107,10 @@
                 <div class="search-box conversations-search">
                     <input type="search" id="conversation-search-input" placeholder="Rechercher une discussion…" autocomplete="off" aria-label="Rechercher une discussion">
                 </div>
+                <div class="conversation-list-toolbar">
+                    <span class="conversation-list-label">Vos discussions</span>
+                    <button type="button" id="btn-toggle-archived" class="conversation-archive-filter" aria-pressed="false">Archives <span id="archived-conversation-count">0</span></button>
+                </div>
                 <div id="conversations-loading" class="panel-state hidden">Chargement…</div>
                 <div id="conversations-empty" class="panel-state hidden">
                     <p>Aucune discussion pour le moment.</p>
