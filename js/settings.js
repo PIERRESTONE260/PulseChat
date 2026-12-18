@@ -75,6 +75,7 @@ const SettingsModule = {
         if (!user) return;
 
         this.currentUserId = user.id;
+        await this.loadPrivacyPrefs();
         this.loadNotificationPrefs();
         this.loadGeneralPrefs();
         this.appLockConfigured = Boolean(localStorage.getItem('pulsechat_lock_hash'));
@@ -246,6 +247,9 @@ const SettingsModule = {
         const body = document.getElementById('settings-body');
         body?.addEventListener('click', (e) => this.handleClick(e));
         body?.addEventListener('change', (e) => {
+            if (e.target.matches('[data-privacy-key]')) {
+                this.savePrivacyPref(e.target.dataset.privacyKey, e.target);
+            }
             if (e.target.matches('[data-sound-select]')) this.pendingNotificationSound = e.target.value;
             if (e.target.id === 'settings-font-size') {
                 this.generalPrefs.fontSize = e.target.value;
@@ -1206,6 +1210,63 @@ const SettingsModule = {
         this.rerenderSection('privacy');
     },
 
+    async loadPrivacyPrefs() {
+        const defaults = {
+            online_visibility: true,
+            last_seen_visibility: true,
+            read_receipts_enabled: true,
+            profile_visibility: 'everyone'
+        };
+        try {
+            const { data, error } = await supabaseClient
+                .from('user_privacy_settings')
+                .select('online_visibility,last_seen_visibility,read_receipts_enabled,profile_visibility')
+                .eq('user_id', this.currentUserId)
+                .maybeSingle();
+            if (error) throw error;
+            this.privacyPrefs = { ...defaults, ...(data || {}) };
+            if (!data) {
+                const { error: insertError } = await supabaseClient
+                    .from('user_privacy_settings')
+                    .upsert({ user_id: this.currentUserId, ...defaults }, { onConflict: 'user_id' });
+                if (insertError) throw insertError;
+            }
+        } catch (error) {
+            console.error('Chargement des préférences de confidentialité impossible :', error);
+            this.privacyPrefs = defaults;
+        }
+    },
+
+    async savePrivacyPref(key, control) {
+        const allowed = ['online_visibility', 'last_seen_visibility', 'read_receipts_enabled'];
+        if (!allowed.includes(key) || !this.currentUserId) return;
+        const value = Boolean(control.checked);
+        const previous = Boolean(this.privacyPrefs?.[key]);
+        this.privacyPrefs = { ...(this.privacyPrefs || {}), [key]: value };
+        control.disabled = true;
+        try {
+            const { error } = await supabaseClient
+                .from('user_privacy_settings')
+                .upsert({ user_id: this.currentUserId, [key]: value, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+            if (error) throw error;
+            if (typeof PresenceModule !== 'undefined') {
+                await PresenceModule.applyPrivacySettings?.(this.privacyPrefs);
+            }
+            if (typeof MessagesModule !== 'undefined') {
+                MessagesModule.applyPrivacySettings?.(this.privacyPrefs);
+            }
+            control.closest('.settings-row')?.classList.remove('settings-save-error');
+        } catch (error) {
+            this.privacyPrefs[key] = previous;
+            control.checked = previous;
+            control.closest('.settings-row')?.classList.add('settings-save-error');
+            console.error('Enregistrement des préférences de confidentialité impossible :', error);
+            alert('Impossible d’enregistrer ce réglage. Vérifie ta connexion puis réessaie.');
+        } finally {
+            control.disabled = false;
+        }
+    },
+
     renderPrivacy(body) {
         const blockedHtml = this.blockedProfiles.length === 0
             ? '<li class="settings-empty">Aucun contact bloqué.</li>'
@@ -1224,6 +1285,20 @@ const SettingsModule = {
         body.innerHTML = `
             <h4 class="settings-subtitle">Contacts bloqués <span class="settings-count">${this.blockedProfiles.length}</span></h4>
             <ul class="settings-list">${blockedHtml}</ul>
+            <h4 class="settings-subtitle">Visibilité et confidentialité</h4>
+            <p class="settings-help">Choisis les informations que les autres utilisateurs peuvent voir. Tes préférences sont synchronisées avec ton compte PulseChat.</p>
+            <div class="settings-row">
+                <div class="settings-row-text"><strong>Statut en ligne</strong><span class="settings-sub">Masquer ma présence en ligne aux autres utilisateurs.</span></div>
+                <input type="checkbox" data-privacy-key="online_visibility" aria-label="Afficher mon statut en ligne" ${this.privacyPrefs?.online_visibility !== false ? 'checked' : ''}>
+            </div>
+            <div class="settings-row">
+                <div class="settings-row-text"><strong>Dernière connexion</strong><span class="settings-sub">Afficher ou masquer l’heure de ma dernière connexion.</span></div>
+                <input type="checkbox" data-privacy-key="last_seen_visibility" aria-label="Afficher ma dernière connexion" ${this.privacyPrefs?.last_seen_visibility !== false ? 'checked' : ''}>
+            </div>
+            <div class="settings-row">
+                <div class="settings-row-text"><strong>Confirmations de lecture</strong><span class="settings-sub">Autoriser l’envoi des coches bleues lorsque tu lis un message.</span></div>
+                <input type="checkbox" data-privacy-key="read_receipts_enabled" aria-label="Envoyer les confirmations de lecture" ${this.privacyPrefs?.read_receipts_enabled !== false ? 'checked' : ''}>
+            </div>
             <h4 class="settings-subtitle">Verrouillage de l’application</h4>
             <div id="settings-app-lock"></div>
             <div class="settings-links">
