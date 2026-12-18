@@ -246,6 +246,10 @@ const StatusesPageModule = {
     // PulseChat correspondants : aucun numéro n'est conservé, seuls les identifiants trouvés le sont.
     async syncStatusContacts() {
         const digits = [...this.phoneContactDigits].slice(0, 500);
+        // Ne jamais effacer les correspondances déjà synchronisées si l'utilisateur
+        // n'a pas importé de contacts sur cet appareil (liste locale vide).
+        if (digits.length === 0) return;
+
         const key = digits.join(',');
         if (key === this._contactsSyncKey) return;
 
