@@ -1247,7 +1247,7 @@ const SettingsModule = {
         try {
             const { error } = await supabaseClient
                 .from('user_privacy_settings')
-                .upsert({ user_id: this.currentUserId, [key]: value, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+                .upsert({ user_id: this.currentUserId, ...this.privacyPrefs, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
             if (error) throw error;
             if (typeof PresenceModule !== 'undefined') {
                 await PresenceModule.applyPrivacySettings?.(this.privacyPrefs);
