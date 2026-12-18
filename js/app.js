@@ -442,6 +442,7 @@ const AppController = {
         });
 
         // Panneau unifié Émojis / GIF / Stickers
+        window.PulseEmoji?.init();
         document.getElementById('btn-toggle-expressions')?.addEventListener('click', () => {
             document.getElementById('attachment-drawer')?.classList.add('hidden');
             document.getElementById('expression-picker')?.classList.toggle('hidden');
