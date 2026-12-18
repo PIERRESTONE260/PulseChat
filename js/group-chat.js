@@ -123,13 +123,17 @@ const GroupChatModule = {
   if(!host.children.length)host.textContent='Aucun autre membre à gérer.';
  },
  async issueCard(member,action){
-  if(!this.activeGroup)return;const reason=prompt(action==='yellow_card'?'Motif du carton jaune :':'Motif du carton rouge :');if(!reason?.trim())return;
-  const userId=member.id,groupId=this.activeGroup.id;
+  if(!this.activeGroup||!['yellow_card','red_card'].includes(action))return;
+  const reason=prompt(action==='yellow_card'?'Motif du carton jaune :':'Motif du carton rouge :');
+  if(!reason?.trim())return;
   try{
-   const {error}=await supabaseClient.from('group_moderation').insert({conversation_id:groupId,target_user_id:userId,moderator_id:AppController.currentUser.id,action,reason:reason.trim()});if(error)throw error;
-   if(action==='red_card'){
-    const {error:banError}=await supabaseClient.from('group_bans').upsert({conversation_id:groupId,user_id:userId,banned_by:AppController.currentUser.id,reason:reason.trim()},{onConflict:'conversation_id,user_id'});if(banError)throw banError;
-   }
+   const {error}=await supabaseClient.rpc('moderate_group_member',{
+    p_conversation_id:this.activeGroup.id,
+    p_target_user_id:member.id,
+    p_action:action,
+    p_reason:reason.trim()
+   });
+   if(error)throw error;
    alert(action==='yellow_card'?'Carton jaune enregistré.':'Carton rouge enregistré : le membre ne peut plus envoyer de messages dans ce groupe.');
   }catch(err){console.error(err);alert('Sanction impossible : '+(err.message||'erreur Supabase'))}
  },
