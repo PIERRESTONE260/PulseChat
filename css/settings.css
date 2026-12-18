@@ -537,3 +537,41 @@
 .settings-lock-form { display:grid; gap:10px; padding:12px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-gray-50); }
 .settings-lock-form label { display:grid; gap:6px; color:var(--text-main); font-size:.86rem; font-weight:600; }
 .settings-lock-form input { width:100%; padding:10px 12px; border:1px solid var(--border-color); border-radius:var(--radius-sm); background:var(--bg-white); color:var(--text-main); font:inherit; letter-spacing:.18em; }
+
+
+/* Préférences d'apparence et de confort */
+.settings-appearance-row { align-items: center; }
+.settings-theme-seg { flex-wrap: wrap; justify-content: center; }
+.settings-select {
+    min-width: 116px;
+    max-width: 100%;
+    min-height: 42px;
+    padding: 8px 30px 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-white);
+    color: var(--text-main);
+    font: inherit;
+    font-size: .88rem;
+}
+.settings-wallpapers { display:flex; gap:9px; align-items:center; }
+.settings-wallpaper {
+    width:34px; height:34px; border:2px solid transparent; border-radius:50%;
+    cursor:pointer; box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);
+}
+.settings-wallpaper.active { outline:2px solid var(--primary); outline-offset:3px; }
+.swatch-plain { background:#e9eef5; }
+.swatch-sand { background:#e8d8bd; }
+.swatch-mint { background:#cce8dc; }
+.swatch-night { background:#263448; }
+.settings-wallpaper:focus-visible, .settings-accent:focus-visible {
+    outline:2px solid var(--primary); outline-offset:3px;
+}
+@media (max-width:560px) {
+    .settings-appearance-row { align-items:flex-start; flex-wrap:wrap; }
+    .settings-appearance-row > .settings-seg,
+    .settings-appearance-row > .settings-select,
+    .settings-appearance-row > .settings-accent-options,
+    .settings-appearance-row > .settings-wallpapers { margin-left:auto; }
+    .settings-theme-seg button { padding-inline:10px; }
+}
