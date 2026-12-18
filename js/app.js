@@ -553,15 +553,17 @@ const AppController = {
         const panels = {
             conversations: document.getElementById('conversations-view'),
             groups: document.getElementById('groups-view'),
-            directory: document.getElementById('users-view')
+            directory: document.getElementById('users-view'),
+            calls: document.getElementById('call-history-view')
         };
-        if (!panels.conversations || !panels.groups || !panels.directory) return;
+        if (!panels.conversations || !panels.groups || !panels.directory || !panels.calls) return;
         Object.entries(panels).forEach(([name, panel]) => panel.classList.toggle('hidden', name !== tabName));
         if (tabName === 'directory' && typeof UsersModule !== 'undefined' &&
             Array.isArray(UsersModule.cachedUsers) && UsersModule.cachedUsers.length === 0) {
             const q = document.getElementById('user-search-input')?.value.trim() || '';
             UsersModule.searchUsers(q);
         }
+        if (tabName === 'calls') CallsModule?.loadHistory?.();
     },
 
     async startConversationWithUser(peerProfileOrId) {
