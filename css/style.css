@@ -4221,18 +4221,18 @@ html, body {
 /* =========================================================
    PULSECHAT — 10 styles de bulles, sans modifier les médias
    ========================================================= */
-:root[data-chat-bubble-style="bubble-01"] .message-row:not(.media-only) .message-bubble { border-radius:18px; box-shadow:0 2px 8px rgba(15,23,42,.09); }
-:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only).sent .message-bubble { border-radius:18px 18px 4px 18px; }
-:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only).received .message-bubble { border-radius:18px 18px 18px 4px; }
-:root[data-chat-bubble-style="bubble-03"] .message-row:not(.media-only) .message-bubble { border-radius:8px; box-shadow:none; }
-:root[data-chat-bubble-style="bubble-04"] .message-row:not(.media-only) .message-bubble { border-radius:14px; border:1px solid currentColor; box-shadow:none; }
-:root[data-chat-bubble-style="bubble-05"] .message-row:not(.media-only) .message-bubble { border-radius:16px; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
-:root[data-chat-bubble-style="bubble-06"] .message-row:not(.media-only) .message-bubble { border-radius:16px; box-shadow:0 5px 14px rgba(15,23,42,.16); }
-:root[data-chat-bubble-style="bubble-07"] .message-row:not(.media-only) .message-bubble { border-radius:12px; box-shadow:none; }
-:root[data-chat-bubble-style="bubble-08"] .message-row:not(.media-only) .message-bubble { border-radius:22px; }
-:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only).sent .message-bubble { background-image:linear-gradient(135deg,var(--primary),var(--primary-hover,var(--primary))); }
-:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only).received .message-bubble { background-image:linear-gradient(135deg,var(--bg-white),var(--bg-gray-50)); }
-:root[data-chat-bubble-style="bubble-10"] .message-row:not(.media-only) .message-bubble { border-radius:15px; outline:1px solid rgba(255,255,255,.18); outline-offset:-4px; box-shadow:0 2px 8px rgba(15,23,42,.1); }
+:root[data-chat-bubble-style="bubble-01"] .message-row:not(.media-only):not(.audio-only) .message-bubble { border-radius:18px; box-shadow:0 2px 8px rgba(15,23,42,.09); }
+:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only):not(.audio-only).sent .message-bubble { border-radius:18px 18px 4px 18px; }
+:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only):not(.audio-only).received .message-bubble { border-radius:18px 18px 18px 4px; }
+:root[data-chat-bubble-style="bubble-03"] .message-row:not(.media-only):not(.audio-only) .message-bubble { border-radius:8px; box-shadow:none; }
+:root[data-chat-bubble-style="bubble-04"] .message-row:not(.media-only):not(.audio-only) .message-bubble { border-radius:14px; border:1px solid currentColor; box-shadow:none; }
+:root[data-chat-bubble-style="bubble-05"] .message-row:not(.media-only):not(.audio-only) .message-bubble { border-radius:16px; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+:root[data-chat-bubble-style="bubble-06"] .message-row:not(.media-only):not(.audio-only) .message-bubble { border-radius:16px; box-shadow:0 5px 14px rgba(15,23,42,.16); }
+:root[data-chat-bubble-style="bubble-07"] .message-row:not(.media-only):not(.audio-only) .message-bubble { border-radius:12px; box-shadow:none; }
+:root[data-chat-bubble-style="bubble-08"] .message-row:not(.media-only):not(.audio-only) .message-bubble { border-radius:22px; }
+:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only):not(.audio-only).sent .message-bubble { background-image:linear-gradient(135deg,var(--primary),var(--primary-hover,var(--primary))); }
+:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only):not(.audio-only).received .message-bubble { background-image:linear-gradient(135deg,var(--bg-white),var(--bg-gray-50)); }
+:root[data-chat-bubble-style="bubble-10"] .message-row:not(.media-only):not(.audio-only) .message-bubble { border-radius:15px; outline:1px solid rgba(255,255,255,.18); outline-offset:-4px; box-shadow:0 2px 8px rgba(15,23,42,.1); }
 
 
 /* Pattern sizing is inherited through variables so every wallpaper renders correctly. */
@@ -4274,59 +4274,59 @@ html, body {
 :root[data-chat-wallpaper-style="wallpaper-17"] { --pulse-wallpaper-size:cover,cover,cover; }
 :root[data-chat-wallpaper-style="wallpaper-20"] { --pulse-wallpaper-size:cover,cover; }
 
-:root[data-chat-bubble-style="bubble-01"] .message-row:not(.media-only):not(.audio-only) .message-bubble {
+:root[data-chat-bubble-style="bubble-01"] .message-row:not(.media-only):not(.audio-only):not(.audio-only) .message-bubble {
     border-radius:19px;
     box-shadow:0 2px 7px rgba(15,23,42,.08);
 }
-:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only):not(.audio-only).sent .message-bubble {
+:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only):not(.audio-only):not(.audio-only).sent .message-bubble {
     border-radius:18px 18px 4px 18px;
 }
-:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only):not(.audio-only).received .message-bubble {
+:root[data-chat-bubble-style="bubble-02"] .message-row:not(.media-only):not(.audio-only):not(.audio-only).received .message-bubble {
     border-radius:18px 18px 18px 4px;
 }
-:root[data-chat-bubble-style="bubble-03"] .message-row:not(.media-only):not(.audio-only) .message-bubble {
+:root[data-chat-bubble-style="bubble-03"] .message-row:not(.media-only):not(.audio-only):not(.audio-only) .message-bubble {
     border-radius:7px;
     box-shadow:none;
 }
-:root[data-chat-bubble-style="bubble-04"] .message-row:not(.media-only):not(.audio-only) .message-bubble {
+:root[data-chat-bubble-style="bubble-04"] .message-row:not(.media-only):not(.audio-only):not(.audio-only) .message-bubble {
     border:1.5px solid currentColor;
     border-radius:13px;
     box-shadow:none;
 }
-:root[data-chat-bubble-style="bubble-05"] .message-row:not(.media-only):not(.audio-only) .message-bubble {
+:root[data-chat-bubble-style="bubble-05"] .message-row:not(.media-only):not(.audio-only):not(.audio-only) .message-bubble {
     border-radius:16px;
     backdrop-filter:blur(14px);
     -webkit-backdrop-filter:blur(14px);
     box-shadow:0 5px 16px rgba(15,23,42,.09);
 }
-:root[data-chat-bubble-style="bubble-06"] .message-row:not(.media-only):not(.audio-only) .message-bubble {
+:root[data-chat-bubble-style="bubble-06"] .message-row:not(.media-only):not(.audio-only):not(.audio-only) .message-bubble {
     border-radius:15px;
     box-shadow:0 4px 0 rgba(15,23,42,.12),0 6px 13px rgba(15,23,42,.08);
 }
-:root[data-chat-bubble-style="bubble-07"] .message-row:not(.media-only):not(.audio-only) .message-bubble {
+:root[data-chat-bubble-style="bubble-07"] .message-row:not(.media-only):not(.audio-only):not(.audio-only) .message-bubble {
     border-radius:9px;
     box-shadow:none;
 }
-:root[data-chat-bubble-style="bubble-08"] .message-row:not(.media-only):not(.audio-only) .message-bubble {
+:root[data-chat-bubble-style="bubble-08"] .message-row:not(.media-only):not(.audio-only):not(.audio-only) .message-bubble {
     border-radius:22px;
     padding-inline:17px;
 }
-:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only):not(.audio-only).sent .message-bubble {
+:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only):not(.audio-only):not(.audio-only).sent .message-bubble {
     background:linear-gradient(130deg,#2563EB,#4F46E5);
     border-color:transparent;
 }
-:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only):not(.audio-only).received .message-bubble {
+:root[data-chat-bubble-style="bubble-09"] .message-row:not(.media-only):not(.audio-only):not(.audio-only).received .message-bubble {
     background:linear-gradient(130deg,#E0F2FE,#F8FAFC);
     border-color:rgba(59,130,246,.12);
     color:#172033;
 }
-:root[data-chat-bubble-style="bubble-10"] .message-row:not(.media-only):not(.audio-only) .message-bubble {
+:root[data-chat-bubble-style="bubble-10"] .message-row:not(.media-only):not(.audio-only):not(.audio-only) .message-bubble {
     border-radius:14px;
     outline:1px solid rgba(100,116,139,.55);
     outline-offset:-4px;
     box-shadow:0 2px 8px rgba(15,23,42,.08);
 }
-:root[data-chat-bubble-style] .message-row:not(.media-only):not(.audio-only) .message-bubble {
+:root[data-chat-bubble-style] .message-row:not(.media-only):not(.audio-only):not(.audio-only) .message-bubble {
     transition:border-radius .16s ease,box-shadow .16s ease,background-color .16s ease;
 }
 @media (prefers-reduced-motion:reduce) {
