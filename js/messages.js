@@ -506,7 +506,7 @@ const MessagesModule = {
         };
 
         // The analyser is created only after a user gesture, then follows the real audio signal.
-        const startVisualizer = async () => {
+        const startVisualizer = async (prepareOnly = false) => {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
             if (!AudioContextClass) return false;
             try {
@@ -522,7 +522,9 @@ const MessagesModule = {
                     sourceConnected = true;
                 }
                 if (audioContext.state === 'suspended') await audioContext.resume();
-                if (!sourceConnected || !analyser || audio.paused) return false;
+                if (!sourceConnected || !analyser) return false;
+                if (prepareOnly) return true;
+                if (audio.paused) return false;
 
                 const bars = getBars();
                 if (!bars.length) return false;
@@ -607,6 +609,9 @@ const MessagesModule = {
                 return;
             }
             try {
+                // Prepare Web Audio inside the direct user gesture so mobile browsers
+                // allow the analyser to start without delaying or replacing playback.
+                await startVisualizer(true);
                 await audio.play();
                 player.classList.remove('has-audio-error');
             } catch (err) {
