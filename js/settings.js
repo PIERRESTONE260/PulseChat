@@ -28,6 +28,7 @@ const SettingsModule = {
     currentUserId: null,
     page: null,
     sections: [],
+    activeSection: 'account',
 
     NOTIFICATIONS_KEY: 'pulsechat_notifications_v1',
     notificationPrefs: { enabled: true, sound: true, browser: true, soundId: 'classic' },
@@ -117,6 +118,7 @@ const SettingsModule = {
                     <small>Compte, contacts et préférences</small>
                 </div>
             </header>
+            <nav class="settings-nav" id="settings-nav" aria-label="Catégories des paramètres"></nav>
             <div class="statuses-scroll-body settings-body" id="settings-body"></div>
         `;
         anchor.insertAdjacentElement('afterend', page);
@@ -146,6 +148,10 @@ const SettingsModule = {
         const container = document.getElementById('settings-body');
         if (!container) return;
         container.innerHTML = '';
+        const nav = document.getElementById('settings-nav');
+        if (nav) {
+            nav.innerHTML = this.sections.map((def) => `<button type="button" class="settings-nav-item" data-settings-section="${this.esc(def.id)}" aria-current="${def.id === this.activeSection ? 'page' : 'false'}">${this.esc(def.title || '')}</button>`).join('');
+        }
 
         this.sections.forEach((def) => {
             const card = document.createElement('section');
@@ -158,6 +164,25 @@ const SettingsModule = {
             } catch (err) {
                 console.error(`Erreur section paramètres "${def.id}" :`, err);
             }
+        });
+        if (!this.sections.some((section) => section.id === this.activeSection)) {
+            this.activeSection = this.sections[0]?.id || null;
+        }
+        this.setActiveSection(this.activeSection);
+    },
+
+    setActiveSection(id) {
+        if (!this.sections.some((section) => section.id === id)) return;
+        this.activeSection = id;
+        document.querySelectorAll('#settings-body [data-section]').forEach((card) => {
+            const active = card.dataset.section === id;
+            card.hidden = !active;
+            card.setAttribute('aria-hidden', String(!active));
+        });
+        document.querySelectorAll('#settings-nav [data-settings-section]').forEach((button) => {
+            const active = button.dataset.settingsSection === id;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-current', active ? 'page' : 'false');
         });
     },
 
@@ -244,6 +269,11 @@ const SettingsModule = {
     },
 
     handleClick(e) {
+        const sectionButton = e.target.closest('[data-settings-section]');
+        if (sectionButton) {
+            this.setActiveSection(sectionButton.dataset.settingsSection);
+            return;
+        }
         const el = e.target.closest('[data-act]');
         if (!el) return;
         const act = el.dataset.act;
@@ -289,7 +319,7 @@ const SettingsModule = {
             case 'notification-apply-sound':
                 this.notificationPrefs.soundId = this.pendingNotificationSound || this.notificationPrefs.soundId || 'classic';
                 this.notificationPrefs.sound = true;
-                this.saveNotificationPrefs();
+                this.saveNotificationPrefs(true);
                 this.rerenderSection('notifications');
                 break;
             case 'push-enable':
@@ -718,8 +748,26 @@ const SettingsModule = {
         }
     },
 
-    saveNotificationPrefs() {
-        localStorage.setItem(`${this.NOTIFICATIONS_KEY}_${this.currentUserId}`, JSON.stringify(this.notificationPrefs));
+    saveNotificationPrefs(showFeedback = false) {
+        try {
+            localStorage.setItem(`${this.NOTIFICATIONS_KEY}_${this.currentUserId}`, JSON.stringify(this.notificationPrefs));
+            if (showFeedback) this.showNotificationSaveFeedback(true);
+            return true;
+        } catch (error) {
+            console.error('Enregistrement des préférences impossible :', error);
+            if (showFeedback) this.showNotificationSaveFeedback(false);
+            return false;
+        }
+    },
+
+    showNotificationSaveFeedback(success) {
+        const feedback = document.getElementById('notification-save-feedback');
+        if (!feedback) return;
+        feedback.textContent = success
+            ? 'Préférences enregistrées sur cet appareil.'
+            : 'Impossible d’enregistrer les préférences sur cet appareil.';
+        feedback.className = `settings-feedback ${success ? 'success' : 'error'}`;
+        feedback.hidden = false;
     },
 
     async toggleNotificationPref(key) {
@@ -861,6 +909,7 @@ const SettingsModule = {
                     <button type="button" class="btn-primary-sm" data-act="notification-apply-sound">Appliquer</button>
                 </div>
             </div>
+            <p id="notification-save-feedback" class="settings-feedback hidden" role="status" aria-live="polite" hidden></p>
             <p class="settings-sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Autorisation du navigateur accordée.' : Notification.permission === 'denied' ? 'Notifications bloquées par le navigateur.' : 'Le navigateur demandera votre autorisation.') : 'Notifications du navigateur non prises en charge.'}</p>
             <p class="settings-help">Push en arrière-plan : recevez une alerte même lorsque PulseChat est fermé, après configuration des clés VAPID et de Supabase.</p>
             <div class="settings-actions">
