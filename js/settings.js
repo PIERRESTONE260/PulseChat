@@ -1137,7 +1137,7 @@ const SettingsModule = {
                 <div class="chat-customization-heading"><strong>20 arrière-plans de discussion</strong><span>Choisissez le fond de vos conversations</span></div>
                 <div class="chat-wallpaper-grid" role="group" aria-label="Vingt arrière-plans de discussion">
                     ${wallpapers.map(([id,name,color]) => `<button type="button" class="chat-wallpaper-option ${activeWallpaper===id?'active':''}" data-act="chat-wallpaper-style" data-value="${id}" aria-label="${name}" aria-pressed="${activeWallpaper===id}">
-                        <span class="chat-wallpaper-preview ${id}" style="--preview-color:${color}"><i></i><i></i><i></i></span>
+                        <span class="chat-wallpaper-preview ${id}" style="--preview-color:${color}" aria-hidden="true"><span class="preview-date"></span><span class="preview-chat-line incoming"></span><span class="preview-chat-line outgoing"></span><span class="preview-chat-line incoming short"></span></span>
                         <span class="chat-wallpaper-name">${name}</span><span class="chat-option-check">${activeWallpaper===id?'✓':''}</span>
                     </button>`).join('')}
                 </div>
@@ -1146,7 +1146,7 @@ const SettingsModule = {
                 <div class="chat-customization-heading"><strong>10 modèles de bulles</strong><span>Style des messages envoyés et reçus</span></div>
                 <div class="chat-bubble-grid" role="group" aria-label="Dix modèles de bulles de discussion">
                     ${bubbles.map(([id,name]) => `<button type="button" class="chat-bubble-option ${activeBubble===id?'active':''}" data-act="chat-bubble-style" data-value="${id}" aria-pressed="${activeBubble===id}">
-                        <span class="chat-bubble-preview ${id}"><i></i><b></b></span><span class="chat-bubble-name">${name}</span><span class="chat-option-check">${activeBubble===id?'✓':''}</span>
+                        <span class="chat-bubble-preview ${id}" aria-hidden="true"><span class="preview-bubble incoming"></span><span class="preview-bubble outgoing"></span></span><span class="chat-bubble-name">${name}</span><span class="chat-option-check">${activeBubble===id?'✓':''}</span>
                     </button>`).join('')}
                 </div>
             </section>
