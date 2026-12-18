@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v4.9-audio-chat-polish';
+const CACHE_NAME = 'pulsechat-v5.0-live-audio-player';
 const STATIC_ASSETS = [
   './',
   './index.html',
