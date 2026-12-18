@@ -1384,14 +1384,17 @@ html, body {
     background-color: var(--bg-white);
     border-top: 1px solid var(--border-color);
     padding: 8px 14px 12px;
-    max-height: 230px;
+    max-height: min(285px, 34vh);
     overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .expr-tabs {
     display: flex;
-    gap: 8px;
+    gap: 4px;
     border-bottom: 1px solid var(--border-color);
+    overflow-x: auto;
+    overflow-y: hidden;
     margin-bottom: 10px;
 }
 
@@ -3580,3 +3583,9 @@ html, body {
     animation-duration:.01ms !important; animation-iteration-count:1 !important;
     scroll-behavior:auto !important; transition-duration:.01ms !important;
 }
+
+/* Expression picker mobile: hauteur maîtrisée et onglets lisibles */
+.expression-picker{max-height:min(285px,34vh);padding:7px 8px 9px;overflow-x:hidden;overscroll-behavior:contain}
+.expr-tabs{gap:3px}
+.expr-tab{flex:0 0 auto;min-width:76px;min-height:42px;padding:8px 10px;white-space:nowrap}
+.emojis-grid{min-width:0}
