@@ -697,55 +697,28 @@ const MessagesModule = {
     // =========================================================================
     // RÉACTIONS RAPIDES PAR ÉMOJIS (v2.2)
     // =========================================================================
-    toggleReaction(messageId, emoji) {
+    async toggleReaction(messageId, emoji) {
         const msg = this.messages.find((m) => m.id === messageId);
-        if (!msg || !this.currentUserId) return;
+        if (!msg || !this.currentUserId || !this.quickReactions.includes(emoji)) return;
 
-        const meta = (msg.media_meta && typeof msg.media_meta === 'object')
-            ? { ...msg.media_meta }
-            : {};
-        const reactions = (meta.reactions && typeof meta.reactions === 'object')
-            ? { ...meta.reactions }
-            : {};
-
-        const currentUsers = Array.isArray(reactions[emoji]) ? [...reactions[emoji]] : [];
-        const userIndex = currentUsers.indexOf(this.currentUserId);
-
-        if (userIndex === -1) {
-            currentUsers.push(this.currentUserId);
-        } else {
-            currentUsers.splice(userIndex, 1);
-        }
-
-        if (currentUsers.length > 0) {
-            reactions[emoji] = currentUsers;
-        } else {
-            delete reactions[emoji];
-        }
-
-        meta.reactions = reactions;
-        msg.media_meta = meta;
-
-        this.renderMessageReactions(messageId, reactions);
-
-        this.messagesChannel?.send({
-            type: 'broadcast',
-            event: 'reaction',
-            payload: {
-                message_id: messageId,
-                reactions
-            }
-        });
-
-        supabaseClient
-            .from('messages')
-            .update({ media_meta: meta })
-            .eq('id', messageId)
-            .then(({ error }) => {
-                if (error) {
-                    console.warn('Réaction diffusée en temps réel :', error.message);
-                }
+        try {
+            const { data: reactions, error } = await supabaseClient.rpc('toggle_message_reaction', {
+                p_message_id: messageId,
+                p_emoji: emoji
             });
+            if (error) throw error;
+
+            msg.reactions = reactions || {};
+            this.renderMessageReactions(messageId, msg.reactions);
+
+            this.messagesChannel?.send({
+                type: 'broadcast',
+                event: 'reaction',
+                payload: { message_id: messageId, reactions: msg.reactions }
+            });
+        } catch (error) {
+            console.warn('Impossible d’enregistrer la réaction :', error);
+        }
     },
 
     renderMessageReactions(messageId, reactions = {}) {
@@ -1255,7 +1228,7 @@ const MessagesModule = {
         listEl.appendChild(row);
         if (isMine) this.updateReadIndicator(msg.id);
 
-        const existingReactions = msg.media_meta?.reactions;
+        const existingReactions = msg.reactions || msg.media_meta?.reactions;
         if (existingReactions && Object.keys(existingReactions).length > 0) {
             this.renderMessageReactions(msg.id, existingReactions);
         }
@@ -1558,8 +1531,8 @@ const MessagesModule = {
                         if (indicator && updated.is_read) {
                             indicator.textContent = '✓✓';
                         }
-                        if (updated.media_meta?.reactions) {
-                            this.renderMessageReactions(updated.id, updated.media_meta.reactions);
+                        if (updated.reactions) {
+                            this.renderMessageReactions(updated.id, updated.reactions);
                         }
                     }
                 }
