@@ -5,10 +5,19 @@ const CallsModule = {
   queuedIce:[], muted:false, cameraOff:false, listener:null,
   async init(userId){
     this.userId=userId; this.bindUI();
-    await this.loadPendingCalls();
     this.listener=supabaseClient.channel('pulsechat-calls-inbox')
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'calls'},p=>this.handleIncomingRow(p.new))
+      .on('postgres_changes',{event:'UPDATE',schema:'public',table:'calls'},p=>this.handleCallUpdate(p.new))
       .subscribe();
+    await new Promise(resolve=>{
+      const started=Date.now();
+      const check=()=>{
+        if(this.listener?.state==='joined'||Date.now()-started>5000)resolve();
+        else setTimeout(check,100);
+      };
+      check();
+    });
+    await this.loadPendingCalls();
   },
   setActiveConversation(id,peer){
     this.activeConversationId=id; this.activePeer=peer||null;
@@ -31,15 +40,25 @@ const CallsModule = {
     (data||[]).forEach(row=>this.handleIncomingRow(row));
   },
   async handleIncomingRow(row){
-    if(!row||row.initiator_id===this.userId||row.status!=='ringing'||this.currentCall||this.incomingCall)return;
+    if(!row||row.initiator_id===this.userId||row.status!=='ringing'||this.currentCall||this.incomingCall||this.incomingLookup)return;
+    this.incomingLookup=true;
     const {data:member}=await supabaseClient.from('conversation_members').select('conversation_id').eq('conversation_id',row.conversation_id).eq('user_id',this.userId).maybeSingle();
-    if(!member)return;
-    this.incomingCall=row;this.callType=row.call_type;
+    if(!member){this.incomingLookup=false;return;}
+    this.incomingCall=row;this.callType=row.call_type;this.incomingLookup=false;
     this.showUI(row.call_type==='video'?'Appel vidéo entrant':'Appel audio entrant','Votre correspondant vous appelle.');
     document.getElementById('call-incoming-actions')?.classList.remove('hidden');
     document.getElementById('btn-call-end')?.classList.add('hidden');
     document.getElementById('btn-call-camera')?.classList.toggle('hidden',row.call_type!=='video');
-    await this.connectChannel(row.id);
+    try{await this.connectChannel(row.id);}catch(err){console.error('Canal appel entrant:',err);this.incomingCall=null;this.incomingLookup=false;this.resetUI();}
+  },
+  handleCallUpdate(row){
+    if(!row)return;
+    const active=this.currentCall||this.incomingCall;
+    if(!active||active.id!==row.id)return;
+    if(['rejected','cancelled','ended','missed'].includes(row.status)){
+      this.updateText(row.status==='rejected'?'Appel refusé':row.status==='missed'?'Appel manqué':'Appel terminé');
+      this.currentCall=null;this.incomingCall=null;this.resetUI();
+    }
   },
   async startCall(type){
     if(!this.activeConversationId||!this.activePeer||this.activePeer.is_group)return;
@@ -88,7 +107,10 @@ const CallsModule = {
     }));
   },
   async createPeer(){
-    this.pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+    const configuredIce=Array.isArray(window.PULSECHAT_ICE_SERVERS)&&window.PULSECHAT_ICE_SERVERS.length
+      ? window.PULSECHAT_ICE_SERVERS
+      : [{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}];
+    this.pc=new RTCPeerConnection({iceServers:configuredIce});
     this.localStream?.getTracks().forEach(t=>this.pc.addTrack(t,this.localStream));
     this.pc.onicecandidate=e=>{if(e.candidate)this.sendSignal('ice',e.candidate.toJSON()).catch(console.warn);};
     this.pc.ontrack=e=>{
