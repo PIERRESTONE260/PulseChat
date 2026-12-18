@@ -777,21 +777,26 @@ const SettingsModule = {
 
     async toggleNotificationPref(key) {
         if (!['enabled', 'sound', 'browser'].includes(key)) return;
+        const previous = { ...this.notificationPrefs };
+
         if (key === 'browser' && !this.notificationPrefs.browser) {
             const granted = await this.requestNotificationPermission();
             if (!granted) {
                 this.rerenderSection('notifications');
                 return;
             }
-            this.notificationPrefs.browser = true;
-            this.saveNotificationPrefs();
-            this.syncPushPreference();
+        }
+
+        this.notificationPrefs[key] = !this.notificationPrefs[key];
+        if (!this.saveNotificationPrefs(true)) {
+            this.notificationPrefs = previous;
             this.rerenderSection('notifications');
             return;
         }
-        this.notificationPrefs[key] = !this.notificationPrefs[key];
-        this.saveNotificationPrefs();
-        if (key === 'enabled' || key === 'browser') this.syncPushPreference();
+
+        if (key === 'enabled' || key === 'browser') {
+            await this.syncPushPreference();
+        }
         this.rerenderSection('notifications');
     },
 
@@ -900,11 +905,20 @@ const SettingsModule = {
     async syncPushPreference() {
         try {
             const enabled = this.notificationPrefs.enabled && this.notificationPrefs.browser;
-            await supabaseClient.from('push_subscriptions')
+            const { error } = await supabaseClient.from('push_subscriptions')
                 .update({ enabled, updated_at: new Date().toISOString() })
                 .eq('user_id', this.currentUserId);
+            if (error) throw error;
+            return true;
         } catch (error) {
             console.warn('Synchronisation des préférences Push impossible :', error);
+            const feedback = document.getElementById('notification-save-feedback');
+            if (feedback) {
+                feedback.textContent = 'Préférence enregistrée sur cet appareil, mais la synchronisation Push a échoué.';
+                feedback.className = 'settings-feedback error';
+                feedback.hidden = false;
+            }
+            return false;
         }
     },
 
