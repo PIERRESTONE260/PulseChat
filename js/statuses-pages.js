@@ -178,7 +178,11 @@ const StatusesPageModule = {
         document.querySelectorAll('[data-status-filter]').forEach((button) => {
             button.addEventListener('click', () => {
                 this.activeStatusFilter = button.dataset.statusFilter || 'all';
-                document.querySelectorAll('[data-status-filter]').forEach((item) => item.classList.toggle('active', item === button));
+                document.querySelectorAll('[data-status-filter]').forEach((item) => {
+                    const selected = item === button;
+                    item.classList.toggle('active', selected);
+                    item.setAttribute('aria-pressed', String(selected));
+                });
                 this.renderContactsList();
             });
         });
@@ -1084,7 +1088,14 @@ const StatusesPageModule = {
         modal.classList.remove('paused');
 
         const bodyEl = document.getElementById('status-viewer-body');
-        if (bodyEl) bodyEl.innerHTML = '';
+        if (bodyEl) {
+            bodyEl.querySelectorAll('video, audio').forEach((media) => {
+                media.pause();
+                media.removeAttribute('src');
+                media.load();
+            });
+            bodyEl.innerHTML = '';
+        }
         const bar = document.getElementById('status-viewer-progress');
         if (bar) bar.innerHTML = '';
 
