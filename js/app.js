@@ -85,19 +85,29 @@ const AppController = {
     initTheme() {
         const savedTheme = localStorage.getItem('pulsechat_theme') || 'light';
         this.applyTheme(savedTheme);
+        if (!this._systemThemeListenerBound && window.matchMedia) {
+            this._systemThemeListenerBound = true;
+            this._systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
+            this._systemThemeQuery.addEventListener?.('change', () => {
+                if (localStorage.getItem('pulsechat_theme') === 'system') this.applyTheme('system');
+            });
+        }
         const accent = localStorage.getItem('pulsechat_accent') || 'blue';
         document.documentElement.setAttribute('data-accent', ['blue','violet','green','rose'].includes(accent) ? accent : 'blue');
         document.documentElement.classList.toggle('reduce-motion', localStorage.getItem('pulsechat_reduce_motion') === 'true');
     },
 
     applyTheme(theme) {
-        const isDark = theme === 'dark';
+        const preference = ['light','dark','system'].includes(theme) ? theme : 'light';
+        const isDark = preference === 'system'
+            ? Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+            : preference === 'dark';
         if (isDark) {
             document.documentElement.setAttribute('data-theme', 'dark');
         } else {
             document.documentElement.removeAttribute('data-theme');
         }
-        localStorage.setItem('pulsechat_theme', isDark ? 'dark' : 'light');
+        localStorage.setItem('pulsechat_theme', preference);
 
         document.getElementById('icon-theme-moon')?.classList.toggle('hidden', isDark);
         document.getElementById('icon-theme-sun')?.classList.toggle('hidden', !isDark);
@@ -162,7 +172,9 @@ const AppController = {
         if (!this._lockListenersBound) {
             this._lockListenersBound = true;
             ['pointerdown','keydown','touchstart'].forEach(type => document.addEventListener(type, () => this.resetLockTimer(), {passive:true}));
-            document.addEventListener('visibilitychange', () => { if(document.hidden && localStorage.getItem('pulsechat_lock_hash')) this.lockApp(); });
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden && localStorage.getItem('pulsechat_lock_hash') && localStorage.getItem('pulsechat_lock_on_background') !== 'false') this.lockApp();
+            });
         }
         this.lockApp();
     },
@@ -170,7 +182,9 @@ const AppController = {
     resetLockTimer() {
         if (!localStorage.getItem('pulsechat_lock_hash') || this.lockOverlay?.classList.contains('hidden') === false) return;
         clearTimeout(this.lockTimer);
-        this.lockTimer = setTimeout(() => this.lockApp(), 5 * 60 * 1000);
+        const savedMinutes = Number(localStorage.getItem('pulsechat_lock_timeout_minutes') || 5);
+        const minutes = [1,5,10,30].includes(savedMinutes) ? savedMinutes : 5;
+        this.lockTimer = setTimeout(() => this.lockApp(), minutes * 60 * 1000);
     },
 
     lockApp() {
