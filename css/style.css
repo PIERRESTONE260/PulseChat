@@ -3786,3 +3786,176 @@ html, body {
 .call-history-recall:disabled { opacity:.45; cursor:not-allowed; }
 
 .call-avatar.has-photo{background-size:cover;background-position:center;background-repeat:no-repeat;color:transparent}
+
+
+/* Conversation list: keep the contact name and activity time visually distinct. */
+#conversations-list .item-content {
+    min-width: 0;
+}
+#conversations-list .item-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    width: 100%;
+    min-width: 0;
+    flex-wrap: nowrap;
+}
+#conversations-list .item-title {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.35;
+}
+#conversations-list .item-time {
+    display: block;
+    flex: 0 0 auto;
+    margin-left: auto;
+    padding-left: 8px;
+    white-space: nowrap;
+    font-size: .74rem;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary, #64748b);
+}
+
+/* Voice note: wide, balanced WhatsApp-style player with one counter. */
+.message-row.audio-only .message-bubble {
+    width: min(390px, 86vw);
+    max-width: 100%;
+}
+.message-row.audio-only .custom-audio-player {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    width: min(370px, 82vw);
+    min-width: 0;
+    max-width: 100%;
+    gap: 11px;
+    padding: 9px 12px;
+    border-radius: 20px;
+    overflow: hidden;
+}
+.message-row.audio-only .custom-audio-player .audio-play-toggle {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+}
+.message-row.audio-only .custom-audio-player .audio-waveform-wrap {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 72px;
+    max-width: none;
+    height: 44px;
+    overflow: visible;
+    touch-action: pan-y;
+}
+.message-row.audio-only .custom-audio-player .audio-waveform {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 40px;
+    min-height: 40px;
+    gap: 2px;
+    padding: 0;
+    overflow: hidden;
+    background: transparent;
+    pointer-events: none;
+}
+.message-row.audio-only .custom-audio-player .audio-waveform span {
+    display: block;
+    flex: 1 1 0;
+    min-width: 1px;
+    max-width: 4px;
+    height: var(--bar-height, 30%);
+    min-height: 3px;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: .38;
+}
+.message-row.audio-only .custom-audio-player .audio-waveform span.played {
+    opacity: 1;
+}
+.message-row.audio-only .custom-audio-player .audio-waveform-wrap::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: var(--audio-progress, 0%);
+    width: 7px;
+    height: 7px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    background: #f59e0b;
+    box-shadow: 0 0 0 2px rgba(245,158,11,.16);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 2;
+}
+.message-row.audio-only .custom-audio-player .audio-time-display {
+    display: block;
+    flex: 0 0 auto;
+    min-width: 70px;
+    max-width: 76px;
+    margin: 0;
+    text-align: right;
+    white-space: nowrap;
+    font-size: .72rem;
+    line-height: 1.2;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.02em;
+}
+.message-row.audio-only .custom-audio-player .audio-speed-toggle {
+    flex: 0 0 38px;
+    min-width: 38px;
+    min-height: 34px;
+    padding: 4px 5px;
+    border-radius: 10px;
+}
+@media (max-width: 480px) {
+    #conversations-list .item-top-row {
+        gap: 10px;
+    }
+    #conversations-list .item-time {
+        padding-left: 5px;
+        font-size: .7rem;
+    }
+    .message-row.audio-only .message-bubble {
+        width: min(390px, 90vw);
+    }
+    .message-row.audio-only .custom-audio-player {
+        width: min(370px, 86vw);
+        gap: 8px;
+        padding: 8px 9px;
+    }
+    .message-row.audio-only .custom-audio-player .audio-play-toggle {
+        flex-basis: 38px;
+        width: 38px;
+        height: 38px;
+    }
+    .message-row.audio-only .custom-audio-player .audio-waveform-wrap {
+        min-width: 58px;
+        height: 38px;
+    }
+    .message-row.audio-only .custom-audio-player .audio-waveform {
+        height: 36px;
+        min-height: 36px;
+    }
+    .message-row.audio-only .custom-audio-player .audio-time-display {
+        min-width: 64px;
+        max-width: 68px;
+        font-size: .68rem;
+    }
+    .message-row.audio-only .custom-audio-player .audio-speed-toggle {
+        flex-basis: 34px;
+        min-width: 34px;
+        min-height: 32px;
+        font-size: .68rem;
+    }
+}
