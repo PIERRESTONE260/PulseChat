@@ -83,7 +83,7 @@ const AppController = {
     },
 
     initTheme() {
-        const savedTheme = localStorage.getItem('pulsechat_theme') || 'light';
+        const savedTheme = localStorage.getItem('pulsechat_color_mode') || 'light';
         this.applyTheme(savedTheme);
         if (!this._systemThemeListenerBound && window.matchMedia) {
             this._systemThemeListenerBound = true;
@@ -102,19 +102,14 @@ const AppController = {
         const isDark = preference === 'system'
             ? Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
             : preference === 'dark';
-        if (isDark) {
-            document.documentElement.setAttribute('data-theme', 'dark');
-        } else {
-            document.documentElement.removeAttribute('data-theme');
-        }
-        localStorage.setItem('pulsechat_theme', preference);
-
+        document.documentElement.setAttribute('data-color-mode', isDark ? 'dark' : 'light');
+        localStorage.setItem('pulsechat_color_mode', preference);
         document.getElementById('icon-theme-moon')?.classList.toggle('hidden', isDark);
         document.getElementById('icon-theme-sun')?.classList.toggle('hidden', !isDark);
     },
 
     toggleTheme() {
-        const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+        const current = document.documentElement.getAttribute('data-color-mode') === 'dark' ? 'dark' : 'light';
         this.applyTheme(current === 'dark' ? 'light' : 'dark');
     },
 
