@@ -508,9 +508,9 @@ const StatusesPageModule = {
 
     completeStatusView(statusId, group) {
         if (!statusId || !group || group.isMine) return;
+        // Le rendu de la liste est rafraîchi à la fermeture du lecteur pour
+        // éviter de réordonner les groupes pendant que la personne regarde.
         this.markSeen(statusId);
-        // Rafraîchir l'anneau seulement après la fin réelle de l'affichage.
-        this.renderContactsList();
     },
 
     timeAgo(iso) {
