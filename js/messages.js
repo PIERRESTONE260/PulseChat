@@ -373,7 +373,7 @@ const MessagesModule = {
         const fallbackPeaks = [24, 42, 31, 58, 76, 45, 66, 35, 52, 83, 61, 39, 72, 48, 28, 57, 78, 43, 64, 34, 55, 88, 47, 69, 37, 59, 76, 44, 63, 30, 51, 81, 42, 67, 35, 56, 73, 46, 62, 28, 53, 79, 40, 65, 34, 57, 75, 45];
         return `
             <div class="custom-audio-player" data-audio-url="${safeAudioUrl}">
-                <audio preload="metadata" src="${safeAudioUrl}" class="hidden"></audio>
+                <audio preload="metadata" crossorigin="anonymous" src="${safeAudioUrl}" class="hidden"></audio>
                 <button type="button" class="audio-play-toggle" title="Lire le message vocal" aria-label="Lire le message vocal">
                     <svg class="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                         <polygon points="5 3 19 12 5 21 5 3"></polygon>
@@ -385,7 +385,7 @@ const MessagesModule = {
                 </button>
                 <div class="audio-waveform-wrap">
                     <div class="audio-waveform" role="presentation">
-                        ${fallbackPeaks.map((height) => `<span style="--bar-height:${height}%"></span>`).join('')}
+                        ${fallbackPeaks.map((height) => `<span data-peak="${height}" style="--bar-height:${height}%"></span>`).join('')}
                     </div>
                     <input type="range" class="audio-seek-slider" min="0" max="100" value="0" step="0.1"
                         aria-label="Déplacer la lecture du message vocal" aria-valuemin="0" aria-valuemax="100">
@@ -424,8 +424,8 @@ const MessagesModule = {
                 }
                 const maxPeak = Math.max(...peaks, 0.001);
                 waveform.innerHTML = peaks.map((peak) => {
-                    const height = Math.max(8, Math.round((peak / maxPeak) * 100));
-                    return `<span style="--bar-height:${height}%"></span>`;
+                    const height = Math.max(9, Math.round((peak / maxPeak) * 100));
+                    return `<span data-peak="${height}" style="--bar-height:${height}%"></span>`;
                 }).join('');
                 player.dataset.waveformReady = 'true';
             }).finally(() => context.close());
@@ -448,15 +448,38 @@ const MessagesModule = {
         const slider = player.querySelector('.audio-seek-slider');
         const timeDisplay = player.querySelector('.audio-time-display');
         const speedBtn = player.querySelector('.audio-speed-toggle');
+        const waveform = player.querySelector('.audio-waveform');
+        const waveformWrap = player.querySelector('.audio-waveform-wrap');
         const playbackRates = [1, 1.5, 2];
         let playbackRateIndex = 0;
+        let audioContext = null;
+        let analyser = null;
+        let frequencyData = null;
+        let animationFrame = 0;
+        let sourceConnected = false;
 
-        if (!audio || !toggleBtn || !slider || !timeDisplay) return;
+        if (!audio || !toggleBtn || !slider || !timeDisplay || !waveform) return;
         player.dataset.audioBound = 'true';
         slider.disabled = true;
         this._loadAudioWaveform(player, audio);
 
         const getDuration = () => Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+        const getBars = () => Array.from(waveform.querySelectorAll('span'));
+        const restoreWaveform = () => {
+            getBars().forEach((bar) => {
+                const peak = Number(bar.dataset.peak || 30);
+                bar.style.height = `${peak}%`;
+                bar.classList.remove('is-live');
+            });
+        };
+        const stopVisualizer = () => {
+            if (animationFrame) {
+                cancelAnimationFrame(animationFrame);
+                animationFrame = 0;
+            }
+            player.classList.remove('is-visualizing');
+            restoreWaveform();
+        };
         const updateProgress = (time = audio.currentTime) => {
             const duration = getDuration();
             if (!duration) return;
@@ -466,7 +489,7 @@ const MessagesModule = {
             slider.setAttribute('aria-valuenow', String(Math.round(pct)));
             slider.setAttribute('aria-valuetext', `${this._formatAudioTime(safeTime)} sur ${this._formatAudioTime(duration)}`);
             player.style.setProperty('--audio-progress', `${pct}%`);
-            const bars = player.querySelectorAll('.audio-waveform span');
+            const bars = getBars();
             bars.forEach((bar, index) => bar.classList.toggle('played', index < (pct / 100) * bars.length));
             timeDisplay.textContent = `${this._formatAudioTime(safeTime)} / ${this._formatAudioTime(duration)}`;
         };
@@ -482,6 +505,61 @@ const MessagesModule = {
             player.classList.toggle('is-playing', playing);
         };
 
+        // The analyser is created only after a user gesture, then follows the real audio signal.
+        const startVisualizer = async () => {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (!AudioContextClass) return false;
+            try {
+                if (!audioContext) {
+                    audioContext = new AudioContextClass();
+                    analyser = audioContext.createAnalyser();
+                    analyser.fftSize = 256;
+                    analyser.smoothingTimeConstant = 0.78;
+                    frequencyData = new Uint8Array(analyser.frequencyBinCount);
+                    const source = audioContext.createMediaElementSource(audio);
+                    source.connect(analyser);
+                    analyser.connect(audioContext.destination);
+                    sourceConnected = true;
+                }
+                if (audioContext.state === 'suspended') await audioContext.resume();
+                if (!sourceConnected || !analyser || audio.paused) return false;
+
+                const bars = getBars();
+                if (!bars.length) return false;
+                const binCount = frequencyData.length;
+                const draw = () => {
+                    if (audio.paused || audio.ended || !analyser) {
+                        stopVisualizer();
+                        return;
+                    }
+                    analyser.getByteFrequencyData(frequencyData);
+                    const count = bars.length;
+                    bars.forEach((bar, index) => {
+                        const from = Math.floor((index / count) * binCount);
+                        const to = Math.max(from + 1, Math.floor(((index + 1) / count) * binCount));
+                        let total = 0;
+                        for (let bin = from; bin < to && bin < binCount; bin += 1) total += frequencyData[bin];
+                        const level = total / Math.max(1, to - from) / 255;
+                        const peak = Number(bar.dataset.peak || 30);
+                        const liveHeight = Math.max(8, Math.min(100, peak * 0.3 + level * 72));
+                        bar.style.height = `${liveHeight}%`;
+                        bar.classList.add('is-live');
+                    });
+                    animationFrame = requestAnimationFrame(draw);
+                };
+                if (!animationFrame) {
+                    player.classList.add('is-visualizing');
+                    animationFrame = requestAnimationFrame(draw);
+                }
+                return true;
+            } catch (error) {
+                // Playback remains available even if the browser blocks Web Audio analysis.
+                player.classList.add('visualizer-unavailable');
+                console.info('Visualiseur audio indisponible dans ce navigateur :', error.message);
+                return false;
+            }
+        };
+
         audio.addEventListener('loadedmetadata', syncDuration);
         audio.addEventListener('durationchange', syncDuration);
         audio.addEventListener('timeupdate', () => updateProgress());
@@ -495,16 +573,22 @@ const MessagesModule = {
                 if (other !== audio && !other.paused) other.pause();
             });
             syncPlayState(true);
+            startVisualizer();
         });
-        audio.addEventListener('pause', () => syncPlayState(false));
+        audio.addEventListener('pause', () => {
+            syncPlayState(false);
+            stopVisualizer();
+        });
         audio.addEventListener('ended', () => {
             syncPlayState(false);
+            stopVisualizer();
             updateProgress(0);
         });
         audio.addEventListener('error', () => {
             syncPlayState(false);
+            stopVisualizer();
             slider.disabled = true;
-            timeDisplay.textContent = 'Audio indisponible';
+            timeDisplay.textContent = 'Indisponible';
             player.classList.add('has-audio-error');
         });
 
@@ -527,10 +611,10 @@ const MessagesModule = {
                 player.classList.remove('has-audio-error');
             } catch (err) {
                 console.warn('Lecture du message vocal impossible :', err);
-                timeDisplay.textContent = 'Lecture impossible';
+                timeDisplay.textContent = 'Échec';
             }
         });
-        const waveformWrap = player.querySelector('.audio-waveform-wrap');
+
         const seekFromPointer = (event) => {
             const duration = getDuration();
             if (!duration || !waveformWrap) return;
@@ -543,7 +627,6 @@ const MessagesModule = {
             updateProgress(targetTime);
         };
 
-        // Touch/pointer seeking on the visible waveform itself (reliable on Android).
         if (waveformWrap) {
             waveformWrap.addEventListener('pointerdown', (event) => {
                 if (event.pointerType === 'mouse' && event.button !== 0) return;
@@ -569,7 +652,6 @@ const MessagesModule = {
             waveformWrap.addEventListener('lostpointercapture', () => player.classList.remove('is-seeking'));
         }
 
-        // Keep keyboard and assistive-technology access through the range control.
         slider.addEventListener('input', () => {
             const duration = getDuration();
             if (!duration) return;
