@@ -172,7 +172,7 @@
                 </button>
                 <div class="statuses-header-titles">
                     <h2>Statuts</h2>
-                    <small id="statuses-contacts-hint">Correspondants &amp; discussions</small>
+                    <small id="statuses-contacts-hint">Les moments partagés par vos correspondants</small>
                 </div>
                 <button type="button" class="btn-secondary-sm" id="btn-sync-phone-contacts" title="Importer les contacts du téléphone">
                     Contacts tél.
@@ -202,7 +202,7 @@
                         <div class="status-composer-actions">
                             <input type="color" id="status-bg-color" value="#1d4ed8" title="Couleur de fond">
                             <label class="btn-secondary-sm status-file-label">
-                                Photo / Vidéo
+                                Photo / Vidéo / Audio
                                 <input type="file" id="status-media-input" accept="image/*,video/*,audio/webm,audio/mp4,audio/mpeg,audio/ogg" class="hidden">
                             </label>
                             <button type="submit" class="btn-primary-sm" id="btn-publish-status">Publier</button>
@@ -211,11 +211,11 @@
                 </div>
 
                 <div class="status-filter-row" id="status-filter-row" role="group" aria-label="Filtrer les statuts">
-                    <button type="button" class="status-filter-chip active" data-status-filter="all">Tout</button>
-                    <button type="button" class="status-filter-chip" data-status-filter="image">Photos</button>
-                    <button type="button" class="status-filter-chip" data-status-filter="video">Vidéos</button>
-                    <button type="button" class="status-filter-chip" data-status-filter="audio">Audios</button>
-                    <button type="button" class="status-filter-chip" data-status-filter="poll">Sondages</button>
+                    <button type="button" class="status-filter-chip active" data-status-filter="all" aria-pressed="true">Tout</button>
+                    <button type="button" class="status-filter-chip" data-status-filter="image" aria-pressed="false">Photos</button>
+                    <button type="button" class="status-filter-chip" data-status-filter="video" aria-pressed="false">Vidéos</button>
+                    <button type="button" class="status-filter-chip" data-status-filter="audio" aria-pressed="false">Audios</button>
+                    <button type="button" class="status-filter-chip" data-status-filter="poll" aria-pressed="false" disabled title="Les sondages seront activés dans une prochaine version">Sondages · bientôt</button>
                 </div>
                 <div class="statuses-section">
                     <h3 class="statuses-section-title">Récentes mises à jour</h3>
