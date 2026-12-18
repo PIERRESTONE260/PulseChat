@@ -3,6 +3,7 @@ const CallsModule = {
   userId:null, activeConversationId:null, activePeer:null, channel:null, pc:null,
   localStream:null, currentCall:null, incomingCall:null, callType:'audio',
   queuedIce:[], muted:false, cameraOff:false, listener:null, ringTimer:null,
+  historyFilter:'all', historyRequest:0,
   async init(userId){
     this.userId=userId; this.bindUI();
     this.listener=supabaseClient.channel('pulsechat-calls-inbox')
@@ -30,6 +31,117 @@ const CallsModule = {
     document.getElementById('btn-call-mute')?.addEventListener('click',()=>this.toggleMute());
     document.getElementById('btn-call-camera')?.addEventListener('click',()=>this.toggleCamera());
     document.getElementById('btn-call-speaker')?.addEventListener('click',()=>this.toggleSpeaker());
+    document.getElementById('btn-refresh-call-history')?.addEventListener('click',()=>this.loadHistory());
+    document.querySelectorAll('[data-call-filter]').forEach(button=>{
+      button.addEventListener('click',()=>{
+        this.historyFilter=button.dataset.callFilter==='missed'?'missed':'all';
+        document.querySelectorAll('[data-call-filter]').forEach(item=>{
+          const active=item===button;
+          item.classList.toggle('active',active);
+          item.setAttribute('aria-pressed',String(active));
+        });
+        this.renderHistory();
+      });
+    });
+  },
+  async loadHistory(){
+    const list=document.getElementById('call-history-list');
+    const loading=document.getElementById('call-history-loading');
+    const empty=document.getElementById('call-history-empty');
+    if(!list||!this.userId)return;
+    const request=++this.historyRequest;
+    loading?.classList.remove('hidden');
+    empty?.classList.add('hidden');
+    try{
+      const {data:calls,error}=await supabaseClient.from('calls')
+        .select('id,conversation_id,initiator_id,call_type,status,created_at,answered_at,ended_at,ended_by')
+        .order('created_at',{ascending:false}).limit(100);
+      if(error)throw error;
+      if(request!==this.historyRequest)return;
+      this.historyRows=calls||[];
+      const conversationIds=[...new Set(this.historyRows.map(row=>row.conversation_id).filter(Boolean))];
+      this.historyPeers=new Map();
+      if(conversationIds.length){
+        const {data:members,error:membersError}=await supabaseClient.from('conversation_members')
+          .select('conversation_id,user_id,profiles:user_id (id,full_name,username,avatar_url)')
+          .in('conversation_id',conversationIds).neq('user_id',this.userId);
+        if(membersError)throw membersError;
+        (members||[]).forEach(member=>{
+          if(member.profiles)this.historyPeers.set(member.conversation_id,member.profiles);
+        });
+      }
+      if(request===this.historyRequest)this.renderHistory();
+    }catch(error){
+      if(request!==this.historyRequest)return;
+      console.warn('Historique des appels indisponible:',error);
+      list.replaceChildren();
+      if(empty){empty.textContent='Impossible de charger les appels. Réessayez.';empty.classList.remove('hidden');}
+    }finally{
+      if(request===this.historyRequest)loading?.classList.add('hidden');
+    }
+  },
+  renderHistory(){
+    const list=document.getElementById('call-history-list');
+    const empty=document.getElementById('call-history-empty');
+    if(!list)return;
+    list.replaceChildren();
+    const rows=(this.historyRows||[]).filter(call=>
+      this.historyFilter==='all' || (call.status==='missed' && call.initiator_id!==this.userId)
+    );
+    if(!rows.length){
+      if(empty){
+        empty.textContent=this.historyFilter==='missed'?'Aucun appel manqué.':'Aucun appel pour le moment.';
+        empty.classList.remove('hidden');
+      }
+      return;
+    }
+    empty?.classList.add('hidden');
+    rows.forEach(call=>{
+      const incoming=call.initiator_id!==this.userId;
+      const missed=call.status==='missed'&&incoming;
+      const peer=this.historyPeers?.get(call.conversation_id)||null;
+      const name=peer?.full_name||peer?.username||'Correspondant';
+      const li=document.createElement('li');
+      li.className='call-history-row';
+      const avatar=document.createElement('div');
+      avatar.className='call-history-avatar';
+      if(peer?.avatar_url){
+        const img=document.createElement('img');img.src=peer.avatar_url;img.alt='';img.loading='lazy';
+        img.onerror=()=>img.remove();avatar.append(img);
+      }else avatar.textContent=(name.trim().charAt(0)||'?').toUpperCase();
+      const direction=document.createElement('span');
+      direction.className='call-history-direction'+(missed?' missed':'');
+      direction.textContent=incoming?'↙':'↗';
+      avatar.append(direction);
+      const body=document.createElement('div');body.className='call-history-body';
+      const title=document.createElement('strong');title.textContent=name;
+      const meta=document.createElement('span');meta.className='call-history-meta';
+      const kind=call.call_type==='video'?'Appel vidéo':'Appel audio';
+      const outcome=missed?'Appel manqué':
+        call.status==='rejected'?(incoming?'Refusé':'Refusé par le correspondant'):
+        call.status==='cancelled'?'Annulé':
+        call.status==='ringing'?'Sans réponse':
+        call.status==='active'?'En cours':'Terminé';
+      meta.textContent=kind+' · '+outcome;
+      if(missed)meta.classList.add('missed');
+      const time=document.createElement('small');time.className='call-history-time';
+      const date=new Date(call.created_at);
+      time.textContent=Number.isNaN(date.getTime())?'':date.toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+      body.append(title,meta,time);
+      const actions=document.createElement('div');actions.className='call-history-actions';
+      const recall=document.createElement('button');recall.type='button';recall.className='call-history-recall';
+      recall.textContent='Rappeler';recall.setAttribute('aria-label','Rappeler '+name);
+      recall.disabled=!peer;
+      recall.addEventListener('click',()=>this.callBack(call,peer));
+      actions.append(recall);
+      li.append(avatar,body,actions);list.append(li);
+    });
+  },
+  async callBack(call,peer){
+    if(!call?.conversation_id||!peer)return;
+    const profile={...peer,id:peer.id,is_group:false};
+    await AppController.openConversation(call.conversation_id,profile);
+    await this.startCall(call.call_type==='video'?'video':'audio');
   },
   async loadPendingCalls(){
     const {data,error}=await supabaseClient.from('calls').select('*').eq('status','ringing').neq('initiator_id',this.userId).order('created_at',{ascending:false}).limit(5);
