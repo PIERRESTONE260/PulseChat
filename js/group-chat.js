@@ -1,5 +1,5 @@
 const GroupChatModule = {
- selected:new Map(), timer:null, activeGroup:null,
+ selected:new Map(), timer:null, activeGroup:null, searchRequest:0,
  init(){
   document.getElementById('btn-create-group')?.addEventListener('click',()=>this.open());
   document.getElementById('group-member-search')?.addEventListener('input',()=>{clearTimeout(this.timer);this.timer=setTimeout(()=>this.search(),250)});
@@ -43,9 +43,13 @@ const GroupChatModule = {
   }catch(err){console.error(err);list.innerHTML='<li class="panel-state">Contacts récents indisponibles. Utilisez la recherche.</li>'}
  },
  async search(){
-  const q=document.getElementById('group-member-search').value.trim();if(!q)return this.loadRecentContacts();
+  const q=document.getElementById('group-member-search').value.trim();
+  const request=++this.searchRequest;
+  if(!q)return this.loadRecentContacts();
   const list=document.getElementById('group-member-results');list.innerHTML='<li class="panel-state">Recherche…</li>';
   const {data,error}=await supabaseClient.rpc('search_users',{search_query:q});
+  // Ignore les réponses anciennes si une recherche plus récente est déjà lancée.
+  if(request!==this.searchRequest)return;
   if(error){list.innerHTML='<li class="panel-state">Recherche impossible.</li>';console.error(error);return}
   this.renderUsers((data||[]).filter(u=>u.id!==AppController.currentUser.id),'Résultats de recherche');
  },
@@ -56,7 +60,7 @@ const GroupChatModule = {
   users.forEach(user=>{
    const li=document.createElement('li');li.className='list-item group-member-row';
    const label=document.createElement('label');label.className='group-member-label';
-   const check=document.createElement('input');check.type='checkbox';check.checked=this.selected.has(user.id);
+   const check=document.createElement('input');check.type='checkbox';check.dataset.userId=user.id;check.checked=this.selected.has(user.id);
    const identity=document.createElement('span');identity.className='group-picker-identity';identity.append(this.avatar(user));
    const meta=document.createElement('span');meta.className='group-picker-name';
    const name=document.createElement('strong');name.textContent=user.full_name||user.username||'Utilisateur';
@@ -67,7 +71,7 @@ const GroupChatModule = {
    check.addEventListener('change',()=>{if(check.checked)this.selected.set(user.id,user);else this.selected.delete(user.id);this.updateCount()});
   });
  },
- refreshChecks(){document.querySelectorAll('#group-member-results input[type=checkbox]').forEach(c=>{const label=c.closest('label');const name=label?.querySelector('.group-picker-name strong')?.textContent;c.checked=[...this.selected.values()].some(u=>(u.full_name||u.username||'Utilisateur')===name)})},
+ refreshChecks(){document.querySelectorAll('#group-member-results input[type=checkbox][data-user-id]').forEach(c=>{c.checked=this.selected.has(c.dataset.userId)})},
  async create(){
   const title=document.getElementById('group-title-input').value.trim(),button=document.getElementById('btn-confirm-create-group');if(!title||!this.selected.size)return;
   button.disabled=true;button.textContent='Création…';
