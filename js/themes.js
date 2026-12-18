@@ -18,7 +18,11 @@
       button.classList.toggle('active', active);
       button.setAttribute('aria-pressed', String(active));
     });
-    document.querySelectorAll('[data-pulse-theme]').forEach(button => {\n      const check = button.querySelector('.theme-check');\n      if (check) check.textContent = button.dataset.pulseTheme === theme ? '✓' : '';\n    });\n    document.dispatchEvent(new CustomEvent('pulsechat:themechange', { detail: { theme } }));
+    document.querySelectorAll('[data-pulse-theme]').forEach(button => {
+      const check = button.querySelector('.theme-check');
+      if (check) check.textContent = button.dataset.pulseTheme === theme ? '✓' : '';
+    });
+    document.dispatchEvent(new CustomEvent('pulsechat:themechange', { detail: { theme } }));
     return theme;
   };
   apply(getSaved(), false);
