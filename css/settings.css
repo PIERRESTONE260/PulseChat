@@ -463,3 +463,50 @@
 .settings-switch:disabled { opacity: .45; cursor: not-allowed; }
 .settings-switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .settings-notification-row { align-items: center; }
+
+
+/* Navigation par catégories : conserve la palette existante de PulseChat. */
+.settings-nav {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 12px 16px 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    background: var(--bg-app);
+}
+.settings-nav-item {
+    flex: 0 0 auto;
+    min-height: 42px;
+    padding: 9px 15px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-full);
+    background: var(--bg-white);
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: .86rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.settings-nav-item.active {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #fff;
+}
+.settings-nav-item:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+.settings-card[hidden] { display: none !important; }
+@media (min-width: 769px) {
+    .settings-nav { padding-top: 18px; }
+    .settings-body { padding-top: 14px; }
+}
+@media (max-width: 420px) {
+    .settings-nav { gap: 6px; padding-inline: 12px; }
+    .settings-nav-item { padding-inline: 12px; font-size: .82rem; }
+}
