@@ -480,7 +480,11 @@ const SettingsModule = {
             localStorage.setItem(this.CONTACTS_KEY, JSON.stringify(this.contacts));
             // Liste simple des numéros, relue par la page Statuts
             localStorage.setItem(this.LEGACY_DIGITS_KEY, JSON.stringify(this.contacts.map((c) => c.digits)));
-        } catch { /* stockage indisponible */ }
+            return true;
+        } catch (error) {
+            console.warn('Enregistrement des contacts impossible :', error);
+            return false;
+        }
     },
 
     showContactsFeedback(message, type = 'info') {
