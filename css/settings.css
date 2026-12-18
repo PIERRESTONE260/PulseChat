@@ -526,3 +526,14 @@
 .media-upload-progress-meta { display: flex; justify-content: space-between; gap: 12px; color: var(--text-main); font-size: .86rem; }
 .media-upload-progress progress { width: 100%; height: 8px; accent-color: var(--primary); }
 .media-upload-progress small { color: var(--text-muted); font-size: .76rem; }
+
+.settings-accent-options { display:flex; gap:9px; align-items:center; }
+.settings-accent { width:34px; height:34px; border:2px solid transparent; border-radius:50%; background:var(--bg-gray-100); display:grid; place-items:center; cursor:pointer; }
+.settings-accent.active { border-color:var(--text-main); }
+.accent-dot { width:19px; height:19px; border-radius:50%; background:#1d4ed8; }
+.accent-violet { background:#7c3aed; } .accent-green { background:#059669; } .accent-rose { background:#e11d48; }
+.settings-comfort-row { cursor:pointer; }
+.settings-comfort-row input { width:20px; height:20px; accent-color:var(--primary); }
+.settings-lock-form { display:grid; gap:10px; padding:12px; border:1px solid var(--border-color); border-radius:var(--radius-md); background:var(--bg-gray-50); }
+.settings-lock-form label { display:grid; gap:6px; color:var(--text-main); font-size:.86rem; font-weight:600; }
+.settings-lock-form input { width:100%; padding:10px 12px; border:1px solid var(--border-color); border-radius:var(--radius-sm); background:var(--bg-white); color:var(--text-main); font:inherit; letter-spacing:.18em; }
