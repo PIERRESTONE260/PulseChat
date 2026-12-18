@@ -710,3 +710,132 @@
 @media (max-width:360px) {
     .chat-wallpaper-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+
+/* =========================================================
+   PULSECHAT — Aperçus réalistes des fonds et bulles
+   ========================================================= */
+.chat-customization-section {
+    padding: 18px 0 20px;
+    border-bottom: 1px solid color-mix(in srgb,var(--border-color,#dbe2ea) 72%,transparent);
+}
+.chat-customization-section:last-of-type { border-bottom:0; }
+.chat-customization-heading { margin-bottom:13px; }
+.chat-customization-heading strong { font-size:.98rem; letter-spacing:-.015em; }
+.chat-customization-heading > span { font-size:.8rem; line-height:1.45; }
+.chat-wallpaper-option,.chat-bubble-option {
+    border:1px solid color-mix(in srgb,var(--border-color,#dbe2ea) 88%,transparent);
+    border-radius:14px;
+    padding:6px;
+    box-shadow:0 1px 2px rgba(15,23,42,.035);
+    overflow:hidden;
+}
+.chat-wallpaper-option:hover,.chat-bubble-option:hover {
+    border-color:color-mix(in srgb,var(--primary,#2563eb) 48%,var(--border-color,#dbe2ea));
+    box-shadow:0 5px 16px rgba(15,23,42,.075);
+}
+.chat-wallpaper-option:focus-visible,.chat-bubble-option:focus-visible {
+    outline:3px solid color-mix(in srgb,var(--primary,#2563eb) 45%,transparent);
+    outline-offset:2px;
+}
+.chat-wallpaper-option.active,.chat-bubble-option.active {
+    border:2px solid var(--primary,#2563eb);
+    padding:5px;
+    box-shadow:0 0 0 3px color-mix(in srgb,var(--primary,#2563eb) 12%,transparent),0 5px 15px rgba(15,23,42,.07);
+}
+.chat-wallpaper-preview {
+    height:76px;
+    border:1px solid rgba(100,116,139,.12);
+    border-radius:9px;
+    background-color:var(--preview-color,#e2e8f0);
+    background-image:linear-gradient(145deg,rgba(255,255,255,.16),transparent 58%);
+    overflow:hidden;
+}
+.chat-wallpaper-preview::before {
+    left:7px; top:8px; width:31%; height:9px; border-radius:8px;
+    background:rgba(255,255,255,.84);
+    box-shadow:0 14px 0 rgba(255,255,255,.62);
+}
+.chat-wallpaper-preview::after {
+    right:7px; top:36px; width:39%; height:10px; border-radius:8px 8px 3px 8px;
+    background:rgba(37,99,235,.86);
+}
+.chat-wallpaper-preview .preview-date {
+    position:absolute; z-index:2; top:5px; left:50%; width:27%; height:7px;
+    transform:translateX(-50%); border-radius:99px; background:rgba(255,255,255,.58);
+}
+.chat-wallpaper-preview .preview-chat-line {
+    position:absolute; z-index:2; left:7px; top:34px; width:34%; height:10px;
+    border-radius:7px 7px 7px 2px; background:rgba(255,255,255,.92);
+    box-shadow:0 1px 2px rgba(15,23,42,.09);
+}
+.chat-wallpaper-preview .preview-chat-line.outgoing {
+    left:auto; right:7px; top:50px; width:43%; border-radius:7px 7px 2px 7px;
+    background:rgba(37,99,235,.92);
+}
+.chat-wallpaper-preview .preview-chat-line.short {
+    top:48px; width:23%; height:7px; opacity:.75;
+}
+.chat-wallpaper-preview.wallpaper-01 { background-image:radial-gradient(circle,rgba(37,99,235,.12) 1px,transparent 1.8px),linear-gradient(145deg,#F8FAFC,#EFF6FF); background-size:15px 15px,cover; }
+.chat-wallpaper-preview.wallpaper-02 { background-image:linear-gradient(rgba(34,211,238,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.12) 1px,transparent 1px),radial-gradient(circle at 75% 20%,rgba(14,165,233,.34),transparent 55%); background-size:12px 12px,12px 12px,cover; }
+.chat-wallpaper-preview.wallpaper-03 { background-image:radial-gradient(circle at 13px 13px,rgba(148,163,184,.24) 1px,transparent 2px),linear-gradient(145deg,#000,#101318); background-size:22px 22px,cover; }
+.chat-wallpaper-preview.wallpaper-04 { background-image:linear-gradient(135deg,transparent 48%,rgba(100,116,139,.14) 49% 51%,transparent 52%),linear-gradient(45deg,transparent 48%,rgba(100,116,139,.1) 49% 51%,transparent 52%),linear-gradient(145deg,#F1F5F9,#E8EEF5); background-size:22px 22px,22px 22px,cover; }
+.chat-wallpaper-preview.wallpaper-05 { background-image:repeating-radial-gradient(ellipse at 0 0,transparent 0 12px,rgba(8,145,178,.16) 13px 14px,transparent 15px 23px),linear-gradient(145deg,#ECFEFF,#DFF7FA); }
+.chat-wallpaper-preview.wallpaper-06 { background-image:radial-gradient(ellipse at 15% 15%,rgba(99,102,241,.55),transparent 55%),radial-gradient(ellipse at 90% 85%,rgba(236,72,153,.34),transparent 50%),linear-gradient(145deg,#1E1B4B,#2E1065); }
+.chat-wallpaper-preview.wallpaper-07 { background-image:repeating-linear-gradient(135deg,transparent 0 13px,rgba(52,211,153,.12) 14px 15px,transparent 16px 25px),linear-gradient(145deg,#064E3B,#022C22); }
+.chat-wallpaper-preview.wallpaper-08 { background-image:radial-gradient(circle at 9px 9px,rgba(180,83,9,.12) 1px,transparent 1.8px),linear-gradient(145deg,#FAF7F2,#F5EBE0); background-size:15px 15px,cover; }
+.chat-wallpaper-preview.wallpaper-09 { background-image:radial-gradient(circle at 12px 12px,rgba(248,113,113,.18) 1px,transparent 2px),linear-gradient(145deg,#450A0A,#311010); background-size:23px 23px,cover; }
+.chat-wallpaper-preview.wallpaper-10 { background-image:linear-gradient(135deg,rgba(255,255,255,.055) 25%,transparent 25% 50%,rgba(255,255,255,.055) 50% 75%,transparent 75%),linear-gradient(145deg,#18181B,#27272A); background-size:22px 22px,cover; }
+.chat-wallpaper-preview.wallpaper-11 { background-image:radial-gradient(circle,transparent 0 9px,rgba(96,165,250,.22) 10px 11px,transparent 12px),linear-gradient(145deg,#081426,#10294A); background-size:28px 28px,cover; }
+.chat-wallpaper-preview.wallpaper-12 { background-image:linear-gradient(115deg,transparent 0 46%,rgba(96,165,250,.24) 47% 49%,transparent 50%),radial-gradient(ellipse at 50% 0,rgba(37,99,235,.5),transparent 65%),linear-gradient(145deg,#102B50,#0B1D36); background-size:30px 30px,cover,cover; }
+.chat-wallpaper-preview.wallpaper-13 { background-image:radial-gradient(ellipse at 80% 18%,rgba(251,146,60,.5),transparent 52%),linear-gradient(180deg,rgba(30,41,59,.08),rgba(15,23,42,.48)),linear-gradient(135deg,#64748B,#293A5B); }
+.chat-wallpaper-preview.wallpaper-14 { background-image:conic-gradient(from 35deg at 50% 50%,rgba(249,115,22,.24),rgba(59,130,246,.24),rgba(16,185,129,.22),rgba(168,85,247,.28),rgba(249,115,22,.24)),linear-gradient(145deg,#111426,#17152C); background-size:60px 60px,cover; }
+.chat-wallpaper-preview.wallpaper-15 { background-image:radial-gradient(ellipse at 15% 20%,rgba(45,212,191,.4),transparent 52%),radial-gradient(ellipse at 85% 80%,rgba(129,140,248,.3),transparent 50%),linear-gradient(145deg,#102C3A,#10243A); }
+.chat-wallpaper-preview.wallpaper-16 { background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 1px,transparent 1px 4px),linear-gradient(145deg,#20242C,#303641); }
+.chat-wallpaper-preview.wallpaper-17 { background-image:radial-gradient(ellipse at 15% 20%,rgba(167,139,250,.35),transparent 50%),radial-gradient(ellipse at 85% 80%,rgba(244,114,182,.2),transparent 50%),linear-gradient(145deg,#F1EEFF,#F8F5FF); }
+.chat-wallpaper-preview.wallpaper-18 { background-image:linear-gradient(rgba(96,165,250,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(96,165,250,.16) 1px,transparent 1px),radial-gradient(circle at 50% 50%,rgba(14,165,233,.32),transparent 60%),linear-gradient(145deg,#0D1B2A,#10243A); background-size:13px 13px,13px 13px,cover,cover; }
+.chat-wallpaper-preview.wallpaper-19 { background-image:radial-gradient(circle at 12px 12px,rgba(244,114,182,.18) 1.5px,transparent 2px),linear-gradient(145deg,#FFF1F4,#FCE7F3); background-size:21px 21px,cover; }
+.chat-wallpaper-preview.wallpaper-20 { background-image:repeating-radial-gradient(ellipse at 100% 0,transparent 0 13px,rgba(52,211,153,.18) 14px 15px,transparent 16px 25px),linear-gradient(145deg,#062B27,#064E3B); }
+.chat-option-check { display:none; }
+.chat-wallpaper-option.active .chat-option-check,.chat-bubble-option.active .chat-option-check { display:grid; }
+.chat-wallpaper-name,.chat-bubble-name { font-size:.72rem; line-height:1.3; white-space:normal; min-height:1.9em; }
+.chat-bubble-option { min-height:92px; padding:8px; }
+.chat-bubble-preview {
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    min-height:48px; padding:5px 2px;
+}
+.chat-bubble-preview .preview-bubble {
+    display:block; width:48%; height:26px; border-radius:12px 12px 12px 4px;
+    background:#E8EDF5; border:1px solid rgba(100,116,139,.16);
+    box-shadow:0 1px 2px rgba(15,23,42,.06);
+}
+.chat-bubble-preview .preview-bubble.outgoing {
+    width:43%; border-radius:12px 12px 4px 12px;
+    background:#2563EB; border-color:transparent;
+}
+.chat-bubble-preview.bubble-01 .preview-bubble { border-radius:17px; }
+.chat-bubble-preview.bubble-02 .preview-bubble.incoming { border-radius:15px 15px 15px 4px; }
+.chat-bubble-preview.bubble-02 .preview-bubble.outgoing { border-radius:15px 15px 4px 15px; }
+.chat-bubble-preview.bubble-03 .preview-bubble { border-radius:5px; box-shadow:none; }
+.chat-bubble-preview.bubble-04 .preview-bubble { background:transparent; border:1.5px solid #94A3B8; box-shadow:none; }
+.chat-bubble-preview.bubble-04 .preview-bubble.outgoing { border-color:#2563EB; }
+.chat-bubble-preview.bubble-05 .preview-bubble { background:rgba(226,232,240,.65); backdrop-filter:blur(7px); box-shadow:0 4px 9px rgba(15,23,42,.13); }
+.chat-bubble-preview.bubble-05 .preview-bubble.outgoing { background:rgba(37,99,235,.76); }
+.chat-bubble-preview.bubble-06 .preview-bubble { box-shadow:0 4px 0 rgba(15,23,42,.13),0 5px 10px rgba(15,23,42,.08); }
+.chat-bubble-preview.bubble-07 .preview-bubble { border-radius:8px; box-shadow:none; }
+.chat-bubble-preview.bubble-08 .preview-bubble { border-radius:999px; }
+.chat-bubble-preview.bubble-09 .preview-bubble.outgoing { background:linear-gradient(120deg,#2563EB,#8B5CF6); }
+.chat-bubble-preview.bubble-09 .preview-bubble.incoming { background:linear-gradient(120deg,#E0F2FE,#F1F5F9); }
+.chat-bubble-preview.bubble-10 .preview-bubble { border-radius:13px; outline:1px solid rgba(100,116,139,.65); outline-offset:-4px; }
+.chat-bubble-preview.bubble-10 .preview-bubble.outgoing { outline-color:rgba(255,255,255,.65); }
+@media (hover:none) {
+    .chat-wallpaper-option:hover,.chat-bubble-option:hover { box-shadow:0 1px 2px rgba(15,23,42,.035); }
+}
+@media (max-width:520px) {
+    .chat-wallpaper-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+    .chat-wallpaper-preview { height:68px; }
+    .chat-wallpaper-name,.chat-bubble-name { font-size:.69rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+    .chat-wallpaper-option,.chat-bubble-option { transition:none; }
+}
