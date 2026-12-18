@@ -2,7 +2,7 @@
 const CallsModule = {
   userId:null, activeConversationId:null, activePeer:null, channel:null, pc:null,
   localStream:null, currentCall:null, incomingCall:null, callType:'audio',
-  queuedIce:[], muted:false, cameraOff:false, listener:null,
+  queuedIce:[], muted:false, cameraOff:false, listener:null, ringTimer:null,
   async init(userId){
     this.userId=userId; this.bindUI();
     this.listener=supabaseClient.channel('pulsechat-calls-inbox')
@@ -52,7 +52,14 @@ const CallsModule = {
     if(!row)return;
     const active=this.currentCall||this.incomingCall;
     if(!active||active.id!==row.id)return;
+    if(row.status==='active'){
+      if(this.ringTimer){clearTimeout(this.ringTimer);this.ringTimer=null;}
+      if(this.currentCall)this.currentCall.status='active';
+      this.updateText('Connexion…');
+      return;
+    }
     if(['rejected','cancelled','ended','missed'].includes(row.status)){
+      if(this.ringTimer){clearTimeout(this.ringTimer);this.ringTimer=null;}
       this.updateText(row.status==='rejected'?'Appel refusé':row.status==='missed'?'Appel manqué':'Appel terminé');
       this.currentCall=null;this.incomingCall=null;this.resetUI();
     }
@@ -71,7 +78,13 @@ const CallsModule = {
       document.getElementById('btn-call-camera')?.classList.toggle('hidden',type!=='video');
       await this.prepareMedia(type);await this.connectChannel(data.id);await this.createPeer();
       this.updateText('Sonnerie…');
-    }catch(err){console.error('Appel impossible:',err);alert(this.mediaError(err));await this.endCall(true);}
+      this.ringTimer=setTimeout(async()=>{
+        if(this.currentCall?.id===data.id&&this.currentCall.status==='ringing'){
+          await supabaseClient.from('calls').update({status:'missed',ended_at:new Date().toISOString(),ended_by:this.userId}).eq('id',data.id);
+          this.currentCall=null;this.resetUI();
+        }
+      },45000);
+    }catch(err){console.error('Appel impossible:',err);alert(this.mediaError(err));await this.endCall(false);}
   },
   async acceptIncoming(){
     if(!this.incomingCall)return;
@@ -85,7 +98,7 @@ const CallsModule = {
       document.getElementById('btn-call-end')?.classList.remove('hidden');
       await this.sendSignal('ready',{});
       this.updateText('Connexion en cours…');
-    }catch(err){console.error('Acceptation appel:',err);alert(this.mediaError(err));await this.endCall(true);}
+    }catch(err){console.error('Acceptation appel:',err);alert(this.mediaError(err));await this.endCall(false);}
   },
   async prepareMedia(type){
     this.localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:type==='video'?{facingMode:'user'}:false});
@@ -174,6 +187,7 @@ const CallsModule = {
     this.pc?.close();this.pc=null;this.localStream?.getTracks().forEach(t=>t.stop());this.localStream=null;
     if(this.channel){supabaseClient.removeChannel(this.channel);this.channel=null;}
     this.queuedIce=[];this.muted=false;this.cameraOff=false;
+    if(this.ringTimer){clearTimeout(this.ringTimer);this.ringTimer=null;}
     document.getElementById('call-modal')?.classList.add('hidden');
     ['call-remote-video','call-local-video','call-remote-audio'].forEach(id=>{const el=document.getElementById(id);if(el)el.srcObject=null;});
     document.getElementById('call-video-stage')?.classList.add('hidden');
