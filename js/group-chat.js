@@ -140,12 +140,15 @@ const GroupChatModule = {
  async removeMember(member){
   if(!this.activeGroup||!confirm('Retirer '+(member.full_name||'ce membre')+' du groupe ?'))return;
   try{
-   const {error}=await supabaseClient.from('conversation_members').delete().eq('conversation_id',this.activeGroup.id).eq('user_id',member.id);if(error)throw error;
-   await supabaseClient.from('group_moderation').insert({conversation_id:this.activeGroup.id,target_user_id:member.id,moderator_id:AppController.currentUser.id,action:'member_removed',reason:'Retrait décidé par un administrateur.'});
+   const {error}=await supabaseClient.rpc('remove_group_member',{
+    p_conversation_id:this.activeGroup.id,
+    p_target_user_id:member.id,
+    p_reason:'Retrait décidé par un administrateur.'
+   });
+   if(error)throw error;
    this.activeGroup.members=this.activeGroup.members.filter(m=>m.id!==member.id);this.renderModerationMembers(this.activeGroup);await ConversationsModule.loadConversations();
   }catch(err){console.error(err);alert('Retrait impossible : '+(err.message||'erreur Supabase'))}
  },
-
  async setAdmin(member,makeAdmin){
   if(!this.activeGroup||this.activeGroup.created_by!==AppController.currentUser.id)return;
   const verb=makeAdmin?'nommer administrateur':'retirer le role administrateur';
