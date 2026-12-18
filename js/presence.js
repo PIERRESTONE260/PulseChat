@@ -80,11 +80,12 @@ const PresenceModule = {
             }
             this.onlineUserIds.delete(this.currentUserId);
         } else if (!this.tracked) {
-            const { error } = await this.channel.track({
+            const status = await this.channel.track({
                 user_id: this.currentUserId,
                 online_at: new Date().toISOString()
             });
-            if (!error) this.tracked = true;
+            if (status === 'ok') this.tracked = true;
+            else console.warn('Publication du statut en ligne impossible :', status);
         }
     },
 
