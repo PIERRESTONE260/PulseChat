@@ -3784,3 +3784,5 @@ html, body {
     background:var(--bg-gray-50); color:var(--primary); font-size:.73rem; font-weight:700; cursor:pointer;
 }
 .call-history-recall:disabled { opacity:.45; cursor:not-allowed; }
+
+.call-avatar.has-photo{background-size:cover;background-position:center;background-repeat:no-repeat;color:transparent}
