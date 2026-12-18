@@ -34,6 +34,7 @@ const SettingsModule = {
     notificationPrefs: { enabled: true, sound: true, browser: true, soundId: 'classic' },
     pendingNotificationSound: null,
     pushBusy: false,
+    pushStatus: 'unknown',
     // À renseigner avec la clé publique VAPID du projet. Ne jamais mettre la clé privée ici.
     PUSH_VAPID_PUBLIC_KEY: PULSECHAT_VAPID_PUBLIC_KEY,
 
@@ -205,6 +206,7 @@ const SettingsModule = {
         this.renderAll();
         this.loadBlocked();
         this.detectContacts();
+        this.refreshPushStatus();
     },
 
     close() {
@@ -818,6 +820,25 @@ const SettingsModule = {
         return await navigator.serviceWorker.getRegistration('./') || await navigator.serviceWorker.register('./sw.js');
     },
 
+    async refreshPushStatus() {
+        try {
+            if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+                this.pushStatus = 'unsupported';
+            } else if (Notification.permission === 'denied') {
+                this.pushStatus = 'blocked';
+            } else {
+                const registration = await navigator.serviceWorker.getRegistration('./');
+                const subscription = await registration?.pushManager.getSubscription();
+                this.pushStatus = subscription ? 'active' : (Notification.permission === 'granted' ? 'permitted' : 'inactive');
+            }
+        } catch (error) {
+            console.warn('Vérification du Push impossible :', error);
+            this.pushStatus = 'unknown';
+        }
+        this.rerenderSection('notifications');
+        return this.pushStatus;
+    },
+
     urlBase64ToUint8Array(value) {
         const padding = '='.repeat((4 - value.length % 4) % 4);
         const raw = atob((value + padding).replace(/-/g, '+').replace(/_/g, '/'));
@@ -849,6 +870,7 @@ const SettingsModule = {
                 updated_at: new Date().toISOString()
             }, { onConflict: 'endpoint' });
             if (error) throw error;
+            this.pushStatus = 'active';
             alert('Notifications en arrière-plan enregistrées pour cet appareil.');
         } catch (error) {
             console.error('Activation Web Push impossible :', error);
@@ -867,6 +889,7 @@ const SettingsModule = {
                 if (error) throw error;
                 await subscription.unsubscribe();
             }
+            this.pushStatus = 'inactive';
         } catch (error) {
             console.error('Désactivation Web Push impossible :', error);
             alert('Impossible de désactiver le Push sur cet appareil.');
@@ -914,7 +937,10 @@ const SettingsModule = {
             </div>
             <p id="notification-save-feedback" class="settings-feedback hidden" role="status" aria-live="polite" hidden></p>
             <p class="settings-sub">${'Notification' in window ? (Notification.permission === 'granted' ? 'Autorisation du navigateur accordée.' : Notification.permission === 'denied' ? 'Notifications bloquées par le navigateur.' : 'Le navigateur demandera votre autorisation.') : 'Notifications du navigateur non prises en charge.'}</p>
-            <p class="settings-help">Push en arrière-plan : recevez une alerte même lorsque PulseChat est fermé, après configuration des clés VAPID et de Supabase.</p>
+            <p class="settings-help">Push en arrière-plan : recevez une alerte même lorsque PulseChat est fermé.</p>
+            <p id="push-status-line" class="settings-feedback" role="status" aria-live="polite">
+                ${this.pushStatus === 'active' ? 'Push actif sur cet appareil.' : this.pushStatus === 'permitted' ? 'Autorisation accordée : activez le Push pour terminer.' : this.pushStatus === 'blocked' ? 'Notifications bloquées dans les paramètres du navigateur.' : this.pushStatus === 'unsupported' ? 'Ce navigateur ne prend pas en charge les notifications Push.' : this.pushStatus === 'inactive' ? 'Push désactivé sur cet appareil.' : 'État du Push non vérifié.'}
+            </p>
             <div class="settings-actions">
                 <button type="button" class="btn-primary-sm" data-act="push-enable">Activer sur cet appareil</button>
                 <button type="button" class="btn-secondary-sm" data-act="push-disable">Désactiver sur cet appareil</button>
