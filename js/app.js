@@ -402,6 +402,9 @@ const AppController = {
             tab.addEventListener('click', () => {
                 const targetTab = tab.getAttribute('data-tab');
                 if (targetTab === 'statuses') {
+                    document.querySelectorAll('.tab-btn').forEach((button) => {
+                        button.classList.toggle('active', button === tab);
+                    });
                     StatusesPageModule?.openPage?.();
                     return;
                 }
