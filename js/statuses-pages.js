@@ -474,7 +474,13 @@ const StatusesPageModule = {
                 const button = event.target.closest('[data-delete-managed-status]');
                 if (!button) return;
                 const status = this.myStatuses.find((item) => String(item.id) === button.dataset.deleteManagedStatus);
-                if (status && await this.deleteMyStatus(status)) this.openManageMyStatuses();
+                if (status && await this.deleteMyStatus(status)) {
+                    if (this.myStatuses.length) this.openManageMyStatuses();
+                    else {
+                        modal.classList.remove('is-open');
+                        document.body.classList.remove('status-manage-open');
+                    }
+                }
             });
         }
 
