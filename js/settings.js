@@ -45,6 +45,7 @@ const SettingsModule = {
     contacts: [],              // [{ digits, name, raw }]
     matches: new Map(),        // digits normalisés -> utilisateur PulseChat trouvé
     detecting: false,
+    contactsImporting: false,
     detectError: null,
     lastDetectAt: null,
     blockedProfiles: [],
@@ -494,6 +495,7 @@ const SettingsModule = {
     },
 
     async importFromPhone() {
+        if (this.contactsImporting) return;
         if (!(navigator.contacts && typeof navigator.contacts.select === 'function')) {
             this.showContactsFeedback(
                 "L'import depuis votre répertoire n'est pas disponible sur cet appareil. Utilisez « Ajouter un numéro ».",
@@ -502,11 +504,21 @@ const SettingsModule = {
             return;
         }
 
+        const button = document.querySelector('#settings-body [data-act="import-contacts"]');
+        const originalLabel = button?.textContent || 'Importer mes contacts';
+        this.contactsImporting = true;
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Importation…';
+            button.setAttribute('aria-busy', 'true');
+        }
+
         try {
             const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
             if (!Array.isArray(picked) || picked.length === 0) return;
 
             let added = 0;
+            let updatedNames = 0;
             picked.forEach((contact) => {
                 const name = (contact.name && contact.name[0]) ? String(contact.name[0]).slice(0, 40) : '';
                 (contact.tel || []).forEach((tel) => {
@@ -514,7 +526,10 @@ const SettingsModule = {
                     if (digits.length < 8) return;
                     const existing = this.contacts.find((c) => c.digits === digits);
                     if (existing) {
-                        if (!existing.name && name) existing.name = name;
+                        if (!existing.name && name) {
+                            existing.name = name;
+                            updatedNames += 1;
+                        }
                         return;
                     }
                     if (this.contacts.length >= this.MAX_CONTACTS) return;
@@ -523,16 +538,28 @@ const SettingsModule = {
                 });
             });
 
-            this.saveContacts();
-            this.showContactsFeedback(
-                added > 0 ? `${added} numéro(s) importé(s).` : 'Aucun nouveau numéro à importer.',
-                added > 0 ? 'ok' : 'info'
-            );
+            if (!this.saveContacts()) {
+                this.showContactsFeedback("L'importation n'a pas pu être enregistrée sur cet appareil.", 'warn');
+                return;
+            }
+            const message = added > 0
+                ? `${added} numéro(s) importé(s).${updatedNames ? ` ${updatedNames} contact(s) mis à jour.` : ''}`
+                : updatedNames > 0
+                    ? `${updatedNames} contact(s) mis à jour. Aucun nouveau numéro.`
+                    : 'Aucun nouveau numéro à importer.';
+            this.showContactsFeedback(message, added > 0 || updatedNames > 0 ? 'ok' : 'info');
             await this.detectContacts(true);
         } catch (err) {
-            // Annulation par l'utilisateur ou refus d'accès : rien à faire
             if (err && err.name !== 'AbortError') {
+                console.error('Importation des contacts impossible :', err);
                 this.showContactsFeedback("Impossible d'accéder à vos contacts. Vérifiez l'autorisation de l'application.", 'warn');
+            }
+        } finally {
+            this.contactsImporting = false;
+            if (button) {
+                button.disabled = false;
+                button.textContent = originalLabel;
+                button.removeAttribute('aria-busy');
             }
         }
     },
