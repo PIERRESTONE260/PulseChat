@@ -1,4 +1,7 @@
 -- Secure, working phonebook discovery for Settings and the Contacts tab.
+-- Replace the retired RPC signature safely.
+drop function if exists public.find_contacts_on_pulsechat(text[]);
+
 -- Only returns profiles matching numbers explicitly supplied by the signed-in user.
 
 create or replace function public.find_contacts_on_pulsechat(phone_digits text[])
