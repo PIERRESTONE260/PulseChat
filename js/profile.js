@@ -11,7 +11,7 @@ const ProfileModule = {
 
         const { data, error } = await supabaseClient
             .from('profiles')
-            .select('*')
+            .select('id, username, full_name, avatar_url, bio, last_seen, is_online, show_online_status, show_read_receipts, disappearing_ttl_seconds, app_lock_enabled, created_at, updated_at')
             .eq('id', user.id)
             .single();
 
@@ -87,7 +87,7 @@ const ProfileModule = {
                 .from('profiles')
                 .update({ avatar_url: publicUrl })
                 .eq('id', this.currentUser.id)
-                .select()
+                .select('id, username, full_name, avatar_url, bio, last_seen, is_online, show_online_status, show_read_receipts, disappearing_ttl_seconds, app_lock_enabled, created_at, updated_at')
                 .single();
 
             if (updateError) throw updateError;
