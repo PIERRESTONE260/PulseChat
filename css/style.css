@@ -694,6 +694,56 @@ html, body {
     background-color: var(--bg-white);
 }
 
+/* Synchronisation privée du carnet d'adresses dans l'onglet Contacts */
+.contacts-sync-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 14px;
+    margin: 12px 14px 2px;
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    background: var(--bg-white);
+}
+.contacts-sync-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+.contacts-sync-copy strong {
+    color: var(--text-main);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+.contacts-sync-copy span,
+.contacts-sync-status {
+    color: var(--text-muted);
+    font-size: 0.76rem;
+    line-height: 1.4;
+}
+.contacts-sync-panel button {
+    min-height: 42px;
+    white-space: nowrap;
+}
+.contacts-sync-panel button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+.contacts-sync-status {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+@media (max-width: 380px) {
+    .contacts-sync-panel {
+        grid-template-columns: 1fr;
+    }
+    .contacts-sync-panel button {
+        width: 100%;
+    }
+}
+
 .search-box input {
     width: 100%;
     padding: 9px 32px 9px 14px;
