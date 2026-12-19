@@ -787,3 +787,67 @@ on public.notifications for all
 to authenticated
 using (user_id = auth.uid())
 with check (user_id = auth.uid());
+
+
+-- ----------------------------------------------------------------------------
+-- PRIVATE PHONEBOOK DISCOVERY HARDENING
+-- Applied to the linked Supabase project in migration secure_private_phonebook_discovery.
+-- Profiles are visible only to their owner, matched phone contacts, or existing chat peers.
+-- Phone columns are not selectable through the public profiles Data API.
+-- Directory RPC returns only contacts matched by sync_status_contacts.
+-- ----------------------------------------------------------------------------
+
+drop policy if exists "profiles_select_authenticated" on public.profiles;
+drop policy if exists "Profiles visibles par utilisateurs connectés" on public.profiles;
+drop policy if exists "profiles_select_self_or_contacts" on public.profiles;
+
+create policy "profiles_select_self_or_contacts"
+on public.profiles for select to authenticated
+using (
+  id = (select auth.uid())
+  or exists (
+    select 1 from public.status_contacts sc
+    where sc.viewer_id = (select auth.uid())
+      and sc.publisher_id = profiles.id
+  )
+  or exists (
+    select 1
+    from public.conversation_members mine
+    join public.conversation_members peer on peer.conversation_id = mine.conversation_id
+    where mine.user_id = (select auth.uid()) and peer.user_id = profiles.id
+  )
+);
+
+revoke select on table public.profiles from authenticated;
+grant select (
+  id, username, full_name, avatar_url, bio, last_seen,
+  is_online, show_online_status, show_read_receipts,
+  disappearing_ttl_seconds, app_lock_enabled, created_at, updated_at
+) on table public.profiles to authenticated;
+
+create or replace function public.search_users(search_query text)
+returns table (id uuid, full_name text, username text, avatar_url text, bio text, last_seen timestamptz, created_at timestamptz)
+language plpgsql stable security definer set search_path = public
+as $function$
+declare uid uuid := auth.uid(); q text := lower(btrim(coalesce(search_query, '')));
+begin
+  if uid is null then raise exception 'Utilisateur non authentifié'; end if;
+  return query
+  select p.id, p.full_name, p.username, p.avatar_url, p.bio, p.last_seen, p.created_at
+  from public.status_contacts sc
+  join public.profiles p on p.id = sc.publisher_id
+  where sc.viewer_id = uid and p.id <> uid
+    and not exists (
+      select 1 from public.blocked_users b
+      where (b.blocker_id = p.id and b.blocked_id = uid)
+         or (b.blocker_id = uid and b.blocked_id = p.id)
+    )
+    and (q = '' or position(regexp_replace(q, '^@', '') in lower(coalesce(p.full_name, ''))) > 0
+         or position(regexp_replace(q, '^@', '') in lower(coalesce(p.username, ''))) > 0)
+  order by p.full_name asc limit 100;
+end;
+$function$;
+revoke all on function public.search_users(text) from public, anon;
+grant execute on function public.search_users(text) to authenticated;
+revoke all on function public.sync_status_contacts(text[]) from public, anon;
+grant execute on function public.sync_status_contacts(text[]) to authenticated;
