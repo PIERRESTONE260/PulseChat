@@ -19,9 +19,9 @@ const CallsModule = {
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'calls'},p=>this.handleIncomingRow(p.new))
       .on('postgres_changes',{event:'UPDATE',schema:'public',table:'calls'},p=>this.handleCallUpdate(p.new));
     await new Promise(resolve=>{
-      this.listener.subscribe(status=>{
+      this.listener.subscribe((status,err)=>{
         if(status==='SUBSCRIBED'){this.inboxReady=true;resolve();}
-        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){this.inboxReady=false;console.warn('Écoute des appels indisponible:',status,error);resolve();}
+        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){this.inboxReady=false;console.warn('Écoute des appels indisponible:',status,err);resolve();}
       });
     });
     await this.loadPendingCalls();
@@ -333,7 +333,7 @@ const CallsModule = {
   resetUI(){
     this.pc?.close();this.pc=null;this.localStream?.getTracks().forEach(t=>t.stop());this.localStream=null;
     if(this.channel){supabaseClient.removeChannel(this.channel);this.channel=null;}
-    this.queuedIce=[];this.pendingSignals=[];this.muted=false;this.cameraOff=false;this.incomingPeer=null;this.inboxReady=false;
+    this.queuedIce=[];this.pendingSignals=[];this.muted=false;this.cameraOff=false;this.incomingPeer=null;
     if(this.ringTimer){clearTimeout(this.ringTimer);this.ringTimer=null;}
     document.getElementById('call-modal')?.classList.add('hidden');
     ['call-remote-video','call-local-video','call-remote-audio'].forEach(id=>{const el=document.getElementById(id);if(el)el.srcObject=null;});
