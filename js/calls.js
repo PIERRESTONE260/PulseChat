@@ -40,6 +40,7 @@ const CallsModule = {
     document.getElementById('btn-call-mute')?.addEventListener('click',()=>this.toggleMute());
     document.getElementById('btn-call-camera')?.addEventListener('click',()=>this.toggleCamera());
     document.getElementById('btn-call-speaker')?.addEventListener('click',()=>this.toggleSpeaker());
+    document.getElementById('btn-call-enable-audio')?.addEventListener('click',()=>this.playRemoteMedia());
     document.getElementById('btn-refresh-call-history')?.addEventListener('click',()=>this.loadHistory());
     document.querySelectorAll('[data-call-filter]').forEach(button=>{
       button.addEventListener('click',()=>{
@@ -262,7 +263,11 @@ const CallsModule = {
     this.pc.ontrack=e=>{
       const stream=e.streams[0];
       const target=this.callType==='video'?document.getElementById('call-remote-video'):document.getElementById('call-remote-audio');
-      if(target)target.srcObject=stream;
+      if(target){
+        target.srcObject=stream;
+        if(this.callType==='video')target.playsInline=true;
+        this.playRemoteMedia();
+      }
     };
     this.pc.onconnectionstatechange=()=>{
       if(this.pc?.connectionState==='connected')this.updateText('Connecté');
@@ -315,7 +320,28 @@ const CallsModule = {
   updateText(s){const el=document.getElementById('call-subtitle');if(el)el.textContent=s;},
   toggleMute(){this.muted=!this.muted;this.localStream?.getAudioTracks().forEach(t=>t.enabled=!this.muted);document.getElementById('btn-call-mute')?.classList.toggle('is-off',this.muted);},
   toggleCamera(){this.cameraOff=!this.cameraOff;this.localStream?.getVideoTracks().forEach(t=>t.enabled=!this.cameraOff);document.getElementById('btn-call-camera')?.classList.toggle('is-off',this.cameraOff);},
-  toggleSpeaker(){const a=document.getElementById('call-remote-audio');if(a)a.muted=!a.muted;document.getElementById('btn-call-speaker')?.classList.toggle('is-off',!!a?.muted);},
+  async playRemoteMedia(){
+    const targets=[document.getElementById('call-remote-audio'),document.getElementById('call-remote-video')].filter(Boolean);
+    const active=targets.find(el=>el.srcObject);
+    if(!active)return false;
+    try{
+      await active.play();
+      document.getElementById('btn-call-enable-audio')?.classList.add('hidden');
+      return true;
+    }catch(error){
+      console.warn('Lecture audio/vidéo bloquée par le navigateur:',error);
+      document.getElementById('btn-call-enable-audio')?.classList.remove('hidden');
+      this.updateText('Touchez « Activer le son » pour entendre votre correspondant.');
+      return false;
+    }
+  },
+  toggleSpeaker(){
+    const audio=document.getElementById('call-remote-audio');
+    const video=document.getElementById('call-remote-video');
+    const active=(this.callType==='video'?video:audio);
+    if(active)active.muted=!active.muted;
+    document.getElementById('btn-call-speaker')?.classList.toggle('is-off',!!active?.muted);
+  },
   async rejectIncoming(){
     if(!this.incomingCall)return;
     await supabaseClient.from('calls').update({status:'rejected',ended_at:new Date().toISOString(),ended_by:this.userId}).eq('id',this.incomingCall.id);
@@ -336,6 +362,7 @@ const CallsModule = {
     this.queuedIce=[];this.pendingSignals=[];this.muted=false;this.cameraOff=false;this.incomingPeer=null;
     if(this.ringTimer){clearTimeout(this.ringTimer);this.ringTimer=null;}
     document.getElementById('call-modal')?.classList.add('hidden');
+    document.getElementById('btn-call-enable-audio')?.classList.add('hidden');
     ['call-remote-video','call-local-video','call-remote-audio'].forEach(id=>{const el=document.getElementById(id);if(el)el.srcObject=null;});
     document.getElementById('call-video-stage')?.classList.add('hidden');
     document.getElementById('call-incoming-actions')?.classList.add('hidden');
