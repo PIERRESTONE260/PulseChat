@@ -895,3 +895,34 @@ revoke all on function public.sync_status_contacts(text[]) from public, anon;
 grant execute on function public.sync_status_contacts(text[]) to authenticated;
 revoke all on function public.find_contacts_on_pulsechat(text[]) from public, anon, authenticated;
 revoke all on function public.match_phone_contacts(text[]) from public, anon, authenticated;
+
+
+-- Directory lookup runs as invoker and is constrained by both profiles and
+-- status_contacts RLS; no elevated profile-reading privilege is needed.
+create or replace function public.search_users(search_query text)
+returns table (
+  id uuid, full_name text, username text, avatar_url text,
+  bio text, last_seen timestamptz, created_at timestamptz
+)
+language sql stable security invoker set search_path = public
+as $function$
+  select p.id, p.full_name, p.username, p.avatar_url, p.bio, p.last_seen, p.created_at
+  from public.status_contacts sc
+  join public.profiles p on p.id = sc.publisher_id
+  where sc.viewer_id = (select auth.uid())
+    and p.id <> (select auth.uid())
+    and not exists (
+      select 1 from public.blocked_users b
+      where (b.blocker_id = p.id and b.blocked_id = (select auth.uid()))
+         or (b.blocker_id = (select auth.uid()) and b.blocked_id = p.id)
+    )
+    and (
+      lower(btrim(coalesce(search_query, ''))) = ''
+      or position(regexp_replace(lower(btrim(search_query)), '^@', '') in lower(coalesce(p.full_name, ''))) > 0
+      or position(regexp_replace(lower(btrim(search_query)), '^@', '') in lower(coalesce(p.username, ''))) > 0
+    )
+  order by p.full_name asc
+  limit 100;
+$function$;
+revoke all on function public.search_users(text) from public, anon;
+grant execute on function public.search_users(text) to authenticated;
