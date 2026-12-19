@@ -851,3 +851,47 @@ revoke all on function public.search_users(text) from public, anon;
 grant execute on function public.search_users(text) to authenticated;
 revoke all on function public.sync_status_contacts(text[]) from public, anon;
 grant execute on function public.sync_status_contacts(text[]) to authenticated;
+
+
+-- Legacy phone matching RPCs are disabled; phonebook sync no longer returns matched IDs.
+drop function if exists public.sync_status_contacts(text[]);
+create function public.sync_status_contacts(phone_digits text[])
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'Utilisateur non authentifié'; end if;
+  if phone_digits is not null and cardinality(phone_digits) > 500 then
+    raise exception 'Trop de numéros à la fois (500 maximum).';
+  end if;
+  delete from public.status_contacts where viewer_id = uid;
+  if phone_digits is null or cardinality(phone_digits) = 0 then return; end if;
+  with wanted as (
+    select distinct regexp_replace(regexp_replace(d, '\D', '', 'g'), '^0+', '') as digits
+    from unnest(phone_digits) as d
+  ),
+  matched as (
+    select distinct pp.user_id as matched_id
+    from public.profile_phones pp
+    join wanted w
+      on char_length(w.digits) >= 8
+     and right(regexp_replace(coalesce(pp.phone_e164, ''), '\D', '', 'g'), char_length(w.digits)) = w.digits
+    where pp.user_id <> uid
+      and not exists (
+        select 1 from public.blocked_users bu
+        where (bu.blocker_id = pp.user_id and bu.blocked_id = uid)
+           or (bu.blocker_id = uid and bu.blocked_id = pp.user_id)
+      )
+  )
+  insert into public.status_contacts (viewer_id, publisher_id)
+  select uid, matched.matched_id from matched
+  on conflict do nothing;
+end;
+$function$;
+revoke all on function public.sync_status_contacts(text[]) from public, anon;
+grant execute on function public.sync_status_contacts(text[]) to authenticated;
+revoke all on function public.find_contacts_on_pulsechat(text[]) from public, anon, authenticated;
+revoke all on function public.match_phone_contacts(text[]) from public, anon, authenticated;
