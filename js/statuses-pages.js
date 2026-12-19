@@ -58,6 +58,30 @@ const StatusesPageModule = {
         return String(val || '').replace(/\D/g, '');
     },
 
+    // Envoie uniquement les numéros explicitement sélectionnés par l'utilisateur.
+    // Le RPC fait la correspondance côté serveur sans exposer les numéros des autres comptes.
+    async syncStatusContacts() {
+        const phoneDigits = [...this.phoneContactDigits]
+            .map((value) => this.normalizeDigits(value))
+            .filter((digits) => digits.length >= 6);
+
+        if (!this.currentUserId) {
+            throw new Error('Utilisateur non authentifié pour la synchronisation des contacts.');
+        }
+
+        const { error } = await supabaseClient.rpc('sync_status_contacts', {
+            phone_digits: phoneDigits
+        });
+
+        if (error) {
+            console.error('Erreur RPC sync_status_contacts :', error);
+            throw error;
+        }
+
+        this._contactsSyncKey = phoneDigits.slice().sort().join(',');
+        return true;
+    },
+
     async importPhoneContacts() {
         const button = document.getElementById('btn-sync-phone-contacts');
         const statusEl = document.getElementById('contacts-sync-status');
