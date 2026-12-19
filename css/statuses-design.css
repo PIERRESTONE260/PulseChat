@@ -32,13 +32,6 @@
     font-size: 0.78rem;
 }
 
-.statuses-page #btn-sync-phone-contacts {
-    border-radius: var(--radius-full);
-    padding: 7px 14px;
-    font-size: 0.8rem;
-    font-weight: 600;
-    white-space: nowrap;
-}
 
 .statuses-scroll-body {
     padding: 16px 16px 32px;
