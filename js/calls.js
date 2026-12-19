@@ -2,17 +2,26 @@
 const CallsModule = {
   userId:null, activeConversationId:null, activePeer:null, incomingPeer:null, channel:null, pc:null,
   localStream:null, currentCall:null, incomingCall:null, callType:'audio',
-  queuedIce:[], muted:false, cameraOff:false, listener:null, ringTimer:null,
+  queuedIce:[], pendingSignals:[], muted:false, cameraOff:false, listener:null, ringTimer:null, inboxReady:false,
   historyFilter:'all', historyRequest:0,
   async init(userId){
     this.userId=userId; this.bindUI();
-    this.listener=supabaseClient.channel('pulsechat-calls-inbox')
+    try{
+      const {data:{session},error}=await supabaseClient.auth.getSession();
+      if(error)throw error;
+      if(!session?.access_token)throw new Error('Session utilisateur absente pour la signalisation des appels.');
+      await supabaseClient.realtime.setAuth(session.access_token);
+    }catch(error){
+      console.error('Authentification Realtime des appels:',error);
+      throw error;
+    }
+    this.listener=supabaseClient.channel('pulsechat-calls-inbox',{config:{private:true}})
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'calls'},p=>this.handleIncomingRow(p.new))
       .on('postgres_changes',{event:'UPDATE',schema:'public',table:'calls'},p=>this.handleCallUpdate(p.new));
     await new Promise(resolve=>{
       this.listener.subscribe(status=>{
         if(status==='SUBSCRIBED'){this.inboxReady=true;resolve();}
-        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){console.warn('Écoute des appels indisponible:',status);resolve();}
+        if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){this.inboxReady=false;console.warn('Écoute des appels indisponible:',status,error);resolve();}
       });
     });
     await this.loadPendingCalls();
@@ -259,9 +268,13 @@ const CallsModule = {
       if(this.pc?.connectionState==='connected')this.updateText('Connecté');
       if(['failed','disconnected'].includes(this.pc?.connectionState))this.updateText('Connexion interrompue…');
     };
+    const pending=this.pendingSignals.splice(0);
+    for(const signal of pending)await this.onSignal(signal);
   },
   async onSignal(s){
     if(!s||s.from===this.userId)return;
+    if(s.type==='hangup'){await this.endCall(true);return;}
+    if(!this.pc){this.pendingSignals.push(s);return;}
     try{
       if(s.type==='ready'&&this.currentCall&&this.pc&&!this.pc.localDescription){
         const offer=await this.pc.createOffer();await this.pc.setLocalDescription(offer);await this.sendSignal('offer',offer);
@@ -273,7 +286,7 @@ const CallsModule = {
         await this.pc.setRemoteDescription(new RTCSessionDescription(s.data));
       }else if(s.type==='ice'&&this.pc){
         if(this.pc.remoteDescription)await this.pc.addIceCandidate(new RTCIceCandidate(s.data));else this.queuedIce.push(s.data);
-      }else if(s.type==='hangup'){await this.endCall(true);}
+      }
       if(this.pc?.remoteDescription&&this.queuedIce.length){
         for(const c of this.queuedIce.splice(0))await this.pc.addIceCandidate(new RTCIceCandidate(c));
       }
@@ -281,8 +294,8 @@ const CallsModule = {
   },
   async sendSignal(type,data){
     if(!this.channel)throw new Error('Canal de signalisation absent.');
-    const {error}=await this.channel.send({type:'broadcast',event:'signal',payload:{type,data,from:this.userId}});
-    if(error)throw error;
+    const status=await this.channel.send({type:'broadcast',event:'signal',payload:{type,data,from:this.userId}});
+    if(status!=='ok')throw new Error('Échec de transmission du signal Realtime ('+status+').');
   },
   showUI(title,subtitle){
     document.getElementById('call-modal')?.classList.remove('hidden');
@@ -320,7 +333,7 @@ const CallsModule = {
   resetUI(){
     this.pc?.close();this.pc=null;this.localStream?.getTracks().forEach(t=>t.stop());this.localStream=null;
     if(this.channel){supabaseClient.removeChannel(this.channel);this.channel=null;}
-    this.queuedIce=[];this.muted=false;this.cameraOff=false;this.incomingPeer=null;
+    this.queuedIce=[];this.pendingSignals=[];this.muted=false;this.cameraOff=false;this.incomingPeer=null;this.inboxReady=false;
     if(this.ringTimer){clearTimeout(this.ringTimer);this.ringTimer=null;}
     document.getElementById('call-modal')?.classList.add('hidden');
     ['call-remote-video','call-local-video','call-remote-audio'].forEach(id=>{const el=document.getElementById(id);if(el)el.srcObject=null;});
