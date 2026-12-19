@@ -59,39 +59,67 @@ const StatusesPageModule = {
     },
 
     async importPhoneContacts() {
-        const hintEl = document.getElementById('statuses-contacts-hint');
+        const button = document.getElementById('btn-sync-phone-contacts');
+        const statusEl = document.getElementById('contacts-sync-status');
 
-        if (navigator.contacts && typeof navigator.contacts.select === 'function') {
-            try {
-                const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
-                if (Array.isArray(picked)) {
-                    picked.forEach((contact) => {
-                        (contact.tel || []).forEach((num) => {
-                            const digits = this.normalizeDigits(num);
-                            if (digits.length >= 6) {
-                                this.phoneContactDigits.add(digits);
-                            }
-                        });
-                    });
-                    localStorage.setItem(
-                        'pulsechat_phone_contacts_v23',
-                        JSON.stringify([...this.phoneContactDigits])
-                    );
-                }
-                if (hintEl) {
-                    hintEl.textContent = `${this.phoneContactDigits.size} numéro(s) téléphone synchronisé(s)`;
-                }
-                await this.loadStatuses();
-                return;
-            } catch {
-                // Annulation ou API indisponible : conserver les correspondants de discussion
+        if (!navigator.contacts || typeof navigator.contacts.select !== 'function') {
+            if (statusEl) {
+                statusEl.textContent = 'La synchronisation des contacts n’est pas prise en charge par ce navigateur. Essayez Chrome sur Android.';
+            }
+            return false;
+        }
+
+        if (button) {
+            button.disabled = true;
+            button.textContent = 'Synchronisation…';
+        }
+        if (statusEl) statusEl.textContent = 'Sélectionnez les contacts à rechercher sur PulseChat.';
+
+        try {
+            const picked = await navigator.contacts.select(['name', 'tel'], { multiple: true });
+            if (!Array.isArray(picked) || picked.length === 0) {
+                if (statusEl) statusEl.textContent = 'Aucun contact sélectionné. Votre liste actuelle est conservée.';
+                return false;
+            }
+
+            const imported = new Set();
+            picked.forEach((contact) => {
+                (contact.tel || []).forEach((num) => {
+                    const digits = this.normalizeDigits(num);
+                    if (digits.length >= 6) imported.add(digits);
+                });
+            });
+
+            if (imported.size === 0) {
+                if (statusEl) statusEl.textContent = 'Aucun numéro de téléphone valide dans la sélection.';
+                return false;
+            }
+
+            imported.forEach((digits) => this.phoneContactDigits.add(digits));
+            localStorage.setItem(
+                'pulsechat_phone_contacts_v23',
+                JSON.stringify([...this.phoneContactDigits])
+            );
+
+            await this.syncStatusContacts();
+            if (statusEl) {
+                statusEl.textContent = `${imported.size} numéro(s) ajouté(s). Vos correspondants PulseChat sont actualisés.`;
+            }
+
+            if (typeof UsersModule !== 'undefined') {
+                await UsersModule.searchUsers(document.getElementById('user-search-input')?.value || '');
+            }
+            return true;
+        } catch (err) {
+            // Une annulation du sélecteur ne doit ni effacer ni modifier les contacts existants.
+            if (statusEl) statusEl.textContent = 'Sélection annulée. Aucun changement effectué.';
+            return false;
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.innerHTML = '<span aria-hidden="true">↻</span> Synchroniser';
             }
         }
-
-        if (hintEl) {
-            hintEl.textContent = 'Vos correspondants : personnes avec qui vous échangez des messages';
-        }
-        await this.loadStatuses();
     },
 
     openPage() {
@@ -155,10 +183,6 @@ const StatusesPageModule = {
         window.addEventListener('popstate', () => {
             this.closeViewer();
             this.closePage();
-        });
-
-        document.getElementById('btn-sync-phone-contacts')?.addEventListener('click', () => {
-            this.importPhoneContacts();
         });
 
         const openComposer = () => {
