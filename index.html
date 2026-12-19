@@ -117,6 +117,16 @@
 
             <!-- Vue 3 : Annuaire / Recherche d'utilisateurs -->
             <div id="users-view" class="sidebar-panel hidden">
+                <div class="contacts-sync-panel">
+                    <div class="contacts-sync-copy">
+                        <strong>Retrouver vos contacts</strong>
+                        <span>Repérez les personnes de votre répertoire qui utilisent PulseChat.</span>
+                    </div>
+                    <button type="button" id="btn-sync-phone-contacts" class="btn-primary-sm">
+                        <span aria-hidden="true">↻</span> Synchroniser
+                    </button>
+                    <p id="contacts-sync-status" class="contacts-sync-status" role="status" aria-live="polite">Vos contacts restent privés.</p>
+                </div>
                 <div class="search-box">
                     <input type="search" id="user-search-input" placeholder="Rechercher parmi vos contacts synchronisés…" autocomplete="off">
                     <button type="button" id="btn-clear-search" class="clear-search-btn hidden" title="Effacer">&times;</button>
@@ -157,9 +167,6 @@
                     <h2>Statuts</h2>
                     <small id="statuses-contacts-hint">Les moments partagés par vos correspondants</small>
                 </div>
-                <button type="button" class="btn-secondary-sm" id="btn-sync-phone-contacts" title="Importer les contacts du téléphone">
-                    Contacts tél.
-                </button>
             </header>
 
             <div class="statuses-scroll-body">
