@@ -102,7 +102,6 @@ const UsersModule = {
                 ? `<img src="${this.escapeHtml(user.avatar_url)}" alt="${this.escapeHtml(user.full_name)}" class="avatar-img">`
                 : `<div class="avatar-initials">${this.escapeHtml(initials)}</div>`;
 
-            const phoneLabel = user.phone_e164 ? ` • ${this.escapeHtml(user.phone_e164)}` : '';
 
             li.innerHTML = `
                 <div class="avatar-wrapper">
@@ -113,7 +112,7 @@ const UsersModule = {
                     <div class="list-item-top">
                         <span class="list-item-title user-name">${this.escapeHtml(user.full_name)}</span>
                     </div>
-                    <span class="list-item-sub user-handle">@${this.escapeHtml(user.username)}${phoneLabel}</span>
+                    <span class="list-item-sub user-handle">@${this.escapeHtml(user.username)}</span>
                 </div>
             `;
 
