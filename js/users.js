@@ -1,8 +1,7 @@
 /**
  * MODULE ANNUAIRE / CONTACTS V2.2 :
- * - Recherche par nom, @pseudo ou numéro de téléphone
- * - Communication ouverte entre utilisateurs ayant un compte PulseChat
- * - Aucun blocage ni suspension de compte
+ * - Annuaire privé basé exclusivement sur les contacts téléphoniques synchronisés
+ * - Aucun compte inconnu n'est affiché
  */
 
 const UsersModule = {
@@ -59,8 +58,12 @@ const UsersModule = {
         listEl.innerHTML = '';
 
         try {
-            // La recherche passe par une fonction sécurisée du serveur :
-            // les numéros de téléphone ne sont jamais envoyés au navigateur.
+            // Synchroniser les numéros déjà autorisés dans le sélecteur de contacts.
+            // Le serveur ne renvoie ensuite que les comptes correspondant au carnet du propriétaire.
+            if (typeof StatusesPageModule !== 'undefined') {
+                await StatusesPageModule.syncStatusContacts?.();
+            }
+
             const { data, error } = await supabaseClient.rpc('search_users', {
                 search_query: query || ''
             });
