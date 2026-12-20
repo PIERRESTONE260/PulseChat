@@ -6,22 +6,22 @@ const colors={faces:['#1d4ed8','#60a5fa'],reactions:['#ea580c','#facc15'],love:[
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const map=new Map(catalog.map(x=>[x.code,x]));
 const imageAssets={
-':pulse_faces_03:':'joy-laugh.png',
-':pulse_faces_05:':'heart-eyes.png',
-':pulse_faces_29:':'cool.png',
-':pulse_faces_07:':'surprised.png',
-':pulse_faces_15:':'blush.png',
-':pulse_faces_09:':'crying.png',
-':pulse_faces_14:':'playful.png',
-':pulse_faces_08:':'thinking.png',
-':pulse_brand_01:':'pulse-chat.png',
-':pulse_brand_16:':'star-mascot.png',
-':pulse_love_04:':'crystal-heart.png',
-':pulse_brand_20:':'infinity-heart.png',
-':pulse_faces_23:':'robot.png',
-':pulse_brand_07:':'ghost.png',
-':pulse_reactions_06:':'crown.png',
-':pulse_brand_03:':'verified-shield.png'
+':pulse_faces_03:':'joy-laugh.svg',
+':pulse_faces_05:':'heart-eyes.svg',
+':pulse_faces_29:':'cool.svg',
+':pulse_faces_07:':'surprised.svg',
+':pulse_faces_15:':'blush.svg',
+':pulse_faces_09:':'crying.svg',
+':pulse_faces_14:':'playful.svg',
+':pulse_faces_08:':'thinking.svg',
+':pulse_brand_01:':'pulse-chat.svg',
+':pulse_brand_16:':'star-mascot.svg',
+':pulse_love_04:':'crystal-heart.svg',
+':pulse_brand_20:':'infinity-heart.svg',
+':pulse_faces_23:':'robot.svg',
+':pulse_brand_07:':'ghost.svg',
+':pulse_reactions_06:':'crown.svg',
+':pulse_brand_03:':'verified-shield.svg'
 };
 const svg=x=>{const asset=imageAssets[x.code];return asset
  ? '<img class="pulse-emoji-glyph pulse-emoji-image" src="./assets/pulse-emojis/'+asset+'" alt="'+esc(x.label)+'" loading="lazy" decoding="async">'
@@ -34,6 +34,6 @@ const key='pulsechat_emoji_favorites_v1',favorites=()=>{try{return JSON.parse(lo
 const state={category:'all',filter:'all',query:'',initialized:false};
 const insert=value=>{const el=document.getElementById('message-input');if(!el)return;const a=el.selectionStart??el.value.length,b=el.selectionEnd??a;el.value=el.value.slice(0,a)+value+el.value.slice(b);el.focus();const p=a+value.length;el.setSelectionRange(p,p);el.dispatchEvent(new Event('input',{bubbles:true}));};
 const render=()=>{const grid=document.getElementById('emojis-grid');if(!grid)return;const fav=favorites(),q=state.query.toLowerCase();const list=catalog.filter(x=>(state.category==='all'||x.category===state.category)&&(state.filter==='all'||(state.filter==='animated'&&x.animated)||(state.filter==='favorites'&&fav.includes(x.code)))&&(!q||x.label.toLowerCase().includes(q)||x.code.includes(q)));grid.innerHTML='';if(!list.length){grid.textContent='Aucun emoji trouvé.';return;}list.forEach(x=>{const b=document.createElement('button');b.type='button';b.className='pulse-emoji-btn'+(x.animated?' is-animated':'');b.title=x.label+' · '+x.code;b.setAttribute('aria-label','Insérer '+x.label);b.innerHTML=svg(x);b.onclick=()=>insert(imageAssets[x.code]?x.code:x.glyph);b.oncontextmenu=e=>{e.preventDefault();const next=favorites();localStorage.setItem(key,JSON.stringify(next.includes(x.code)?next.filter(v=>v!==x.code):next.concat(x.code)));render();};grid.appendChild(b);});};
-const init=()=>{if(state.initialized)return;const panel=document.getElementById('expr-panel-pulse-emojis');if(!panel)return;state.initialized=true;panel.insertAdjacentHTML('afterbegin','<div class="pulse-emoji-toolbar"><input id="pulse-emoji-search" type="search" placeholder="Rechercher un emoji…" aria-label="Rechercher un emoji"><div class="pulse-emoji-filters"><button data-filter="all" class="active">Tous</button><button data-filter="animated">Animés ✨</button><button data-filter="favorites">Favoris ★</button></div></div><nav class="pulse-emoji-categories"><button data-category="all" class="active">Tout</button>'+categories.map(c=>'<button data-category="'+c.id+'">'+c.label+'</button>').join('')+'</nav><div class="pulse-emoji-count">300 emojis · 16 créations 3D · appui long pour favoris</div>');panel.querySelector('#pulse-emoji-search').oninput=e=>{state.query=e.target.value;render();};panel.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{state.filter=b.dataset.filter;panel.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));render();});panel.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{state.category=b.dataset.category;panel.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});render();};
+const init=()=>{if(state.initialized)return;const panel=document.getElementById('expr-panel-pulse-emojis');if(!panel)return;state.initialized=true;panel.insertAdjacentHTML('afterbegin','<div class="pulse-emoji-toolbar"><input id="pulse-emoji-search" type="search" placeholder="Rechercher un emoji…" aria-label="Rechercher un emoji"><div class="pulse-emoji-filters"><button data-filter="all" class="active">Tous</button><button data-filter="animated">Animés ✨</button><button data-filter="favorites">Favoris ★</button></div></div><nav class="pulse-emoji-categories"><button data-category="all" class="active">Tout</button>'+categories.map(c=>'<button data-category="'+c.id+'">'+c.label+'</button>').join('')+'</nav><div class="pulse-emoji-count">300 emojis · 60 animés · 16 créations originales 3D · appui long pour favoris</div>');panel.querySelector('#pulse-emoji-search').oninput=e=>{state.query=e.target.value;render();};panel.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{state.filter=b.dataset.filter;panel.querySelectorAll('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));render();});panel.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{state.category=b.dataset.category;panel.querySelectorAll('[data-category]').forEach(x=>x.classList.toggle('active',x===b));render();});render();};
 window.PulseEmoji=Object.freeze({catalog,categories,renderText,renderCode,init,insert});
 })();
