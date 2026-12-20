@@ -46,6 +46,26 @@ const MediaModule = {
         source: '2026',
         isBuiltIn: true
     })),
+    // Collection officielle PS JOHH — mêmes 12 stickers PNG que le pack WhatsApp.
+    psJohhStickers: [
+        ['ok.png', 'OK'],
+        ['jecoute.png', 'J’écoute'],
+        ['haha.png', 'Haha'],
+        ['bonne-nuit.png', 'Bonne nuit'],
+        ['salut.png', 'Salut !'],
+        ['je-taime.png', 'Je t’aime ❤️'],
+        ['dieu-merci.png', 'Dieu merci !'],
+        ['je-reflechis.png', 'Je réfléchis…'],
+        ['triste.png', 'Triste…'],
+        ['courage.png', 'Courage !'],
+        ['joyeux-anniversaire.png', 'Joyeux anniversaire !'],
+        ['merci-beaucoup.png', 'Merci beaucoup !']
+    ].map(([file, label]) => ({
+        url: `assets/stickers/2026/${file}`,
+        label,
+        source: 'ps-johh',
+        isBuiltIn: true
+    })),
     favoriteGifs: [],
     gifLibraryFilter: 'all',
     gifSearchResults: [],
@@ -934,6 +954,10 @@ const MediaModule = {
 
         if (filter === 'all' || filter === '2026') {
             this.builtInStickers2026.forEach((sticker) => sources.push(sticker));
+        }
+
+        if (filter === 'all' || filter === 'psjohh') {
+            this.psJohhStickers.forEach((sticker) => sources.push(sticker));
         }
 
         if (filter === 'all' || filter === 'mine') {
