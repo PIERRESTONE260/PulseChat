@@ -21,6 +21,31 @@ const MediaModule = {
     userStickers: [],
     favoriteStickers: [],
     stickerLibraryFilter: 'all',
+    // Collection officielle PulseChat — stickers 2026 (fichiers SVG servis avec l'application).
+    builtInStickers2026: [
+        ['year-2026.svg', 'Mon année 2026'],
+        ['globe-connect.svg', 'Globe connecté'],
+        ['chat-audio-bubbles.svg', 'Discussion audio'],
+        ['audio-player.svg', 'Lecteur audio'],
+        ['profile-card.svg', 'Profil'],
+        ['calendar-to-pdf.svg', 'Calendrier vers PDF'],
+        ['app-grid.svg', 'PulseChat connecté'],
+        ['idea-notebook.svg', 'Carnet d’idées'],
+        ['test-audio-phone.svg', 'Test audio'],
+        ['waveform-headphones.svg', 'Ondes et casque'],
+        ['album-sans-visage.svg', 'Album sans visage'],
+        ['afro-rnb.svg', 'Afro-R&B'],
+        ['power-elements.svg', 'Power Elements'],
+        ['element-crystals.svg', 'Cristaux élémentaires'],
+        ['power-elements-comic.svg', 'BD Power Elements'],
+        ['video-editor.svg', 'Montage vidéo'],
+        ['drawing-studio.svg', 'Studio de dessin']
+    ].map(([file, label]) => ({
+        url: `assets/stickers/2026/${file}`,
+        label,
+        source: '2026',
+        isBuiltIn: true
+    })),
     favoriteGifs: [],
     gifLibraryFilter: 'all',
     gifSearchResults: [],
@@ -907,6 +932,10 @@ const MediaModule = {
         const filter = this.stickerLibraryFilter || 'all';
         const sources = [];
 
+        if (filter === 'all' || filter === '2026') {
+            this.builtInStickers2026.forEach((sticker) => sources.push(sticker));
+        }
+
         if (filter === 'all' || filter === 'mine') {
             this.userStickers.forEach((st) => {
                 sources.push({
@@ -943,7 +972,9 @@ const MediaModule = {
                     ? 'Vous n’avez pas encore créé de sticker.'
                     : filter === 'favorites'
                         ? 'Vous n’avez pas encore de stickers favoris.'
-                        : 'Aucun sticker. Créez le vôtre ou ajoutez un sticker reçu en favori.')
+                        : filter === '2026'
+                            ? 'La collection 2026 est momentanément indisponible.'
+                            : 'Aucun sticker. Créez le vôtre ou ajoutez un sticker reçu en favori.')
                 : 'Aucun sticker ne correspond à votre recherche.';
             const empty = document.createElement('p');
             empty.className = 'picker-empty';
