@@ -10,11 +10,30 @@
 .pulse-emoji-btn{display:grid;place-items:center;min-width:44px;min-height:48px;padding:2px;border:1px solid transparent;border-radius:12px;background:transparent;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
 .pulse-emoji-btn:hover,.pulse-emoji-btn:focus-visible{background:var(--primary-light);border-color:var(--primary-border);transform:translateY(-1px);outline:none}
 .pulse-emoji-glyph{display:inline-grid;place-items:center;min-width:1em;min-height:1em;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:30px;line-height:1.25;font-weight:400;font-variant-emoji:emoji;user-select:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.10))}
-.pulse-emoji-btn.is-animated .pulse-emoji-glyph,.pulse-emoji-inline.is-animated .pulse-emoji-glyph{animation:pulseEmojiFloat 1.8s ease-in-out infinite}
+.pulse-emoji-btn.is-animated .pulse-emoji-glyph,.pulse-emoji-inline.is-animated .pulse-emoji-glyph{will-change:transform;transform-origin:50% 60%}
+.pulse-emoji-btn.is-animated [data-motion="bounce"],.pulse-emoji-inline.is-animated [data-motion="bounce"]{animation:pulseBounce 1.25s ease-in-out infinite}
+.pulse-emoji-btn.is-animated [data-motion="wiggle"],.pulse-emoji-inline.is-animated [data-motion="wiggle"]{animation:pulseWiggle 1.7s ease-in-out infinite}
+.pulse-emoji-btn.is-animated [data-motion="heartbeat"],.pulse-emoji-inline.is-animated [data-motion="heartbeat"]{animation:pulseHeartbeat 1.35s ease-in-out infinite}
+.pulse-emoji-btn.is-animated [data-motion="pulse"],.pulse-emoji-inline.is-animated [data-motion="pulse"]{animation:pulseGlow 1.8s ease-in-out infinite}
+.pulse-emoji-btn.is-animated [data-motion="orbit"],.pulse-emoji-inline.is-animated [data-motion="orbit"]{animation:pulseOrbit 3s ease-in-out infinite}
+.pulse-emoji-btn.is-animated [data-motion="wave"],.pulse-emoji-inline.is-animated [data-motion="wave"]{animation:pulseWave 1.5s ease-in-out infinite}
+.pulse-emoji-btn.is-animated [data-motion="sparkle"],.pulse-emoji-inline.is-animated [data-motion="sparkle"]{animation:pulseSparkle 1.65s ease-in-out infinite}
+.pulse-emoji-btn.is-animated [data-motion="float"],.pulse-emoji-inline.is-animated [data-motion="float"]{animation:pulseFloat 2.4s ease-in-out infinite}
+.pulse-emoji-btn.is-animated [data-motion="bob"],.pulse-emoji-inline.is-animated [data-motion="bob"]{animation:pulseBob 1.9s ease-in-out infinite}
+.pulse-emoji-btn.is-animated [data-motion="shine"],.pulse-emoji-inline.is-animated [data-motion="shine"]{animation:pulseShine 2.2s ease-in-out infinite}
 .pulse-emoji-inline{display:inline-flex;align-items:center;justify-content:center;vertical-align:-.28em;margin:0 .06em;min-width:1.35em;min-height:1.35em}
 .pulse-emoji-inline .pulse-emoji-glyph{font-size:1.35em;line-height:1}
 .pulse-emoji-empty{grid-column:1/-1;padding:18px;text-align:center;color:var(--text-secondary)}
-@keyframes pulseEmojiFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.09)}}
+@keyframes pulseBounce{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-5px) scale(1.07)}}
+@keyframes pulseWiggle{0%,100%{transform:rotate(0)}20%{transform:rotate(-7deg)}40%{transform:rotate(6deg)}60%{transform:rotate(-4deg)}80%{transform:rotate(3deg)}}
+@keyframes pulseHeartbeat{0%,100%{transform:scale(1)}18%{transform:scale(1.13)}32%{transform:scale(1)}48%{transform:scale(1.09)}62%{transform:scale(1)}}
+@keyframes pulseGlow{0%,100%{transform:scale(1);filter:drop-shadow(0 1px 2px rgba(59,130,246,.12))}50%{transform:scale(1.08);filter:drop-shadow(0 3px 7px rgba(59,130,246,.42))}}
+@keyframes pulseOrbit{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-3px)}}
+@keyframes pulseWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-9deg)}75%{transform:rotate(9deg)}}
+@keyframes pulseSparkle{0%,100%{transform:scale(1) rotate(0);filter:brightness(1)}50%{transform:scale(1.1) rotate(5deg);filter:brightness(1.18)}}
+@keyframes pulseFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes pulseBob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-3px) rotate(2deg)}}
+@keyframes pulseShine{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.06);filter:brightness(1.2) drop-shadow(0 2px 5px rgba(59,130,246,.35))}}
 @media(prefers-reduced-motion:reduce){.pulse-emoji-btn.is-animated .pulse-emoji-glyph,.pulse-emoji-inline.is-animated .pulse-emoji-glyph{animation:none!important}}
 @media(max-width:600px){#emojis-grid.emojis-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;max-height:36vh}.pulse-emoji-glyph{font-size:29px}.pulse-emoji-btn{min-height:46px}.pulse-emoji-toolbar{padding:9px}.pulse-emoji-categories{padding-inline:8px}}
 
