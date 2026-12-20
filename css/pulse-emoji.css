@@ -47,3 +47,9 @@
 #expr-panel-pulse-emojis .pulse-emoji-btn{overflow:hidden}
 .msg-text-body .pulse-emoji-inline{display:inline-flex;vertical-align:-.38em;width:1.85em;height:1.85em;min-width:1.85em;min-height:1.85em;margin:0 .08em}
 .msg-text-body .pulse-emoji-inline .pulse-emoji-image{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+
+/* Créations originales PulseChat : rendu vectoriel net sur tous les écrans */
+#expr-panel-pulse-emojis .pulse-emoji-image{image-rendering:auto;transform-origin:center;transition:filter .2s,transform .2s}
+#expr-panel-pulse-emojis .pulse-emoji-btn:hover .pulse-emoji-image{filter:drop-shadow(0 4px 7px rgba(59,130,246,.32))}
+.msg-text-body .pulse-emoji-inline .pulse-emoji-image{max-width:none;max-height:none}
+@media(prefers-reduced-motion:reduce){#expr-panel-pulse-emojis .pulse-emoji-image{transition:none!important}}
