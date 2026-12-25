@@ -4413,3 +4413,13 @@ html, body {
 .group-tool-option{display:flex;align-items:flex-start;gap:7px;padding:8px;border:1px solid var(--border-color);border-radius:9px;background:var(--bg-white);font-size:.76rem;font-weight:550;color:var(--text-secondary)}
 .group-tool-option input{margin-top:2px;accent-color:var(--primary);flex:0 0 auto}
 @media(max-width:480px){.group-tools-list{grid-template-columns:1fr}}
+
+
+/* Espace d'outils adapté à l'objectif du groupe */
+.group-toolbox-card{width:min(560px,calc(100vw - 28px));max-height:min(78vh,720px);overflow:auto}
+.group-toolbox-purpose{padding:13px 15px;margin:12px 0;border:1px solid var(--border-color,rgba(148,163,184,.22));border-radius:13px;background:var(--surface-secondary,rgba(148,163,184,.08));font-size:.92rem;line-height:1.5}
+.group-toolbox-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.group-tool-launch{min-height:48px;padding:11px 13px;text-align:left;border:1px solid var(--border-color,rgba(148,163,184,.25));border-radius:12px;background:var(--surface-color,transparent);color:var(--text-color,inherit);font:inherit;cursor:pointer;transition:background .18s,border-color .18s}
+.group-tool-launch:hover,.group-tool-launch:focus-visible{border-color:var(--primary-color,#3b82f6);background:var(--surface-secondary,rgba(59,130,246,.08));outline:none}
+.group-toolbox-hint{margin:14px 0 0;color:var(--text-muted,#94a3b8);font-size:.82rem;line-height:1.45}
+@media(max-width:480px){.group-toolbox-list{grid-template-columns:1fr}}
