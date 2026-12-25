@@ -104,6 +104,52 @@ const MessagesModule = {
         }
     },
 
+    handleTaskNotification(notification) {
+        if (!notification || !['group_task','group_task_due'].includes(notification.category)) return;
+        const prefs = typeof SettingsModule !== 'undefined' ? SettingsModule.notificationPrefs : null;
+        if (prefs && !prefs.enabled) return;
+        const title = String(notification.title || 'Notification PulseChat');
+        const body = String(notification.body || '').slice(0, 220);
+        let toast = document.getElementById('pulsechat-task-notification');
+        if (!toast) {
+            toast = document.createElement('button');
+            toast.type = 'button';
+            toast.id = 'pulsechat-task-notification';
+            toast.className = 'pulsechat-task-notification hidden';
+            toast.setAttribute('aria-live', 'polite');
+            document.body.append(toast);
+        }
+        toast.innerHTML = '';
+        const heading = document.createElement('strong');
+        heading.textContent = title;
+        const detail = document.createElement('span');
+        detail.textContent = body;
+        toast.append(heading, detail);
+        toast.classList.remove('hidden');
+        clearTimeout(this.taskNotificationTimer);
+        this.taskNotificationTimer = setTimeout(() => toast.classList.add('hidden'), 6500);
+        toast.onclick = () => {
+            toast.classList.add('hidden');
+            const conversationId = notification.data?.conversation_id;
+            if (conversationId) document.dispatchEvent(new CustomEvent('pulsechat:open-conversation', { detail: { conversationId } }));
+        };
+        if (!document.hidden && (!prefs || prefs.sound)) this.playNotificationSound(prefs?.soundId || 'classic');
+        if (document.hidden && (!prefs || prefs.browser) && 'Notification' in window && Notification.permission === 'granted') {
+            try {
+                const browserNotification = new Notification(title, {
+                    body, icon: './assets/icons/icon-192.png',
+                    tag: 'pulsechat-task-' + (notification.data?.task_id || notification.id)
+                });
+                browserNotification.onclick = () => {
+                    window.focus();
+                    browserNotification.close();
+                    const conversationId = notification.data?.conversation_id;
+                    if (conversationId) document.dispatchEvent(new CustomEvent('pulsechat:open-conversation', { detail: { conversationId } }));
+                };
+            } catch (error) { console.warn('Notification de tâche impossible :', error); }
+        }
+    },
+
     subscribeToTypingInbox() {
         if (this.typingInboxChannel) supabaseClient.removeChannel(this.typingInboxChannel);
         this.typingInboxChannel = supabaseClient
@@ -176,6 +222,10 @@ const MessagesModule = {
                     this.showIncomingBrowserNotification(message, conversation);
                 }
             })
+            .on('postgres_changes', {
+                event: 'INSERT', schema: 'public', table: 'notifications',
+                filter: `user_id=eq.${this.currentUserId}`
+            }, (payload) => this.handleTaskNotification(payload.new))
             .subscribe();
     },
 
