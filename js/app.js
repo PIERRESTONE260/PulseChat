@@ -491,6 +491,7 @@ const AppController = {
         // Mise à jour dynamique des statuts en ligne
         document.addEventListener('presence:updated', () => {
             UsersModule?.refreshPresenceIndicators?.();
+            ConversationsModule?.renderConversationsList?.();
             this.updateActivePeerHeaderStatus();
         });
 
