@@ -61,7 +61,37 @@ create policy "pulsechat_typing_inbox_read_own"
 on realtime.messages for select to authenticated
 using (
   extension = 'broadcast'
-  and realtime.topic() = 'typing-inbox-' || auth.uid()::text
+  and realtime.topic() like 'typing-inbox-%'
+  and substring(realtime.topic() from 14) ~* '^[0-9a-f-]{36}
+
+drop policy if exists "pulsechat_typing_inbox_write_shared_conversation" on realtime.messages;
+create policy "pulsechat_typing_inbox_write_shared_conversation"
+on realtime.messages for insert to authenticated
+with check (
+  extension = 'broadcast'
+  and realtime.topic() like 'typing-inbox-%'
+  and substring(realtime.topic() from 14) ~* '^[0-9a-f-]{36}$'
+  and exists (
+    select 1
+    from public.conversation_members sender_member
+    join public.conversation_members recipient_member
+      on recipient_member.conversation_id = sender_member.conversation_id
+    where sender_member.user_id = auth.uid()
+      and recipient_member.user_id::text = substring(realtime.topic() from 14)
+  )
+);
+
+  and (
+    substring(realtime.topic() from 14) = auth.uid()::text
+    or exists (
+      select 1
+      from public.conversation_members sender_member
+      join public.conversation_members recipient_member
+        on recipient_member.conversation_id = sender_member.conversation_id
+      where sender_member.user_id = auth.uid()
+        and recipient_member.user_id::text = substring(realtime.topic() from 14)
+    )
+  )
 );
 
 drop policy if exists "pulsechat_typing_inbox_write_shared_conversation" on realtime.messages;
