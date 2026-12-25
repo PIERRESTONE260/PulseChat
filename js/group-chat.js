@@ -19,6 +19,10 @@ const GroupChatModule = {
   document.getElementById('btn-group-settings')?.addEventListener('click',()=>this.openSettings());
   document.getElementById('btn-group-toolbox')?.addEventListener('click',()=>this.openToolbox());
   document.getElementById('group-toolbox-close')?.addEventListener('click',()=>document.getElementById('group-toolbox-modal')?.classList.add('hidden'));
+  document.getElementById('group-poll-close')?.addEventListener('click',()=>document.getElementById('group-poll-modal')?.classList.add('hidden'));
+  document.getElementById('group-poll-add-option')?.addEventListener('click',()=>this.addPollOption());
+  document.getElementById('group-poll-create')?.addEventListener('click',()=>this.createPoll());
+
   document.getElementById('btn-save-group-settings')?.addEventListener('click',()=>this.saveSettings());
   document.getElementById('group-settings-close')?.addEventListener('click',()=>this.closeSettings());
   document.getElementById('group-avatar-file')?.addEventListener('change',e=>{if(e.target.files?.[0])this.uploadGroupAvatar(e.target.files[0])});
@@ -141,6 +145,8 @@ const GroupChatModule = {
   title.textContent=group.title||'Espace du groupe';subtitle.textContent=definition.label;
   purposeHost.textContent=settings.purpose_answer||'Cet espace est organisé pour '+definition.label.toLocaleLowerCase('fr')+'.';
   host.innerHTML='';
+  const pollAction=document.createElement('button');pollAction.type='button';pollAction.className='group-tool-launch group-poll-create-launch';pollAction.textContent='＋ Créer un sondage';pollAction.addEventListener('click',()=>this.openPollComposer());host.append(pollAction);
+  await this.renderGroupPolls(group.id);
   const prompts={
    'Tableau de tâches':'📋 Nouvelle tâche à organiser :\n- Titre :\n- Responsable :\n- Échéance :\n- Priorité :',
    'Répartition des responsabilités':'🤝 Répartissons les responsabilités de notre projet :\n- Activité :\n- Responsable :\n- Résultat attendu :',
@@ -164,6 +170,62 @@ const GroupChatModule = {
   selected.forEach(tool=>{const button=document.createElement('button');button.type='button';button.className='group-tool-launch';button.textContent=tool;button.addEventListener('click',()=>{const input=document.getElementById('message-input');if(!input)return;input.value=prompts[tool]||('💡 '+tool+' : lançons une discussion sur ce sujet.');input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();document.getElementById('group-toolbox-modal').classList.add('hidden')});host.append(button)});
   if(!selected.length){const empty=document.createElement('p');empty.className='panel-state';empty.textContent='Aucun outil n’a été sélectionné. Un administrateur peut modifier la sélection dans les paramètres du groupe.';host.append(empty)}
   document.getElementById('group-toolbox-modal').classList.remove('hidden');
+ },
+ openPollComposer(){
+  const editor=document.getElementById('group-poll-options-editor');editor.innerHTML='';
+  this.addPollOption();this.addPollOption();
+  document.getElementById('group-poll-question').value='';
+  document.getElementById('group-poll-modal').classList.remove('hidden');
+ },
+ addPollOption(){
+  const editor=document.getElementById('group-poll-options-editor');
+  if(editor.children.length>=8)return;
+  const input=document.createElement('input');input.type='text';input.maxLength=120;input.placeholder='Option '+(editor.children.length+1);editor.append(input);
+ },
+ async createPoll(){
+  const group=ConversationsModule.conversations.find(c=>c.id===MessagesModule.activeConversationId&&c.is_group);
+  const question=document.getElementById('group-poll-question').value.trim();
+  const options=[...document.querySelectorAll('#group-poll-options-editor input')].map(x=>x.value.trim()).filter(Boolean);
+  const button=document.getElementById('group-poll-create');
+  if(!group||question.length<3||options.length<2){alert('Ajoutez une question et au moins deux options.');return}
+  button.disabled=true;button.textContent='Publication…';
+  try{
+   const {data:poll,error}=await supabaseClient.from('group_polls').insert({conversation_id:group.id,question,created_by:AppController.currentUser.id}).select().single();
+   if(error)throw error;
+   const {error:optionError}=await supabaseClient.from('group_poll_options').insert(options.map((label,position)=>({poll_id:poll.id,label,position})));
+   if(optionError)throw optionError;
+   document.getElementById('group-poll-modal').classList.add('hidden');
+   await this.renderGroupPolls(group.id);
+  }catch(error){console.error('Création sondage impossible:',error);alert('Impossible de publier le sondage : '+(error.message||'erreur'))}
+  finally{button.disabled=false;button.textContent='Publier le sondage'}
+ },
+ async renderGroupPolls(conversationId){
+  const host=document.getElementById('group-toolbox-list');
+  const {data:polls,error}=await supabaseClient.from('group_polls').select('id,question,created_at,closes_at,group_poll_options(id,label,position),group_poll_votes(option_id,user_id)').eq('conversation_id',conversationId).order('created_at',{ascending:false}).limit(20);
+  if(error){console.warn('Sondages indisponibles:',error);return}
+  const section=document.createElement('section');section.className='group-polls-section';
+  const heading=document.createElement('h4');heading.textContent='Sondages du groupe';section.append(heading);
+  if(!polls?.length){const empty=document.createElement('p');empty.className='group-toolbox-hint';empty.textContent='Aucun sondage pour le moment.';section.append(empty)}
+  (polls||[]).forEach(poll=>{
+   const card=document.createElement('article');card.className='group-poll-card-item';
+   const q=document.createElement('strong');q.textContent=poll.question;card.append(q);
+   const total=poll.group_poll_votes?.length||0, mine=poll.group_poll_votes?.find(v=>v.user_id===AppController.currentUser.id);
+   (poll.group_poll_options||[]).sort((a,b)=>a.position-b.position).forEach(option=>{
+    const count=poll.group_poll_votes?.filter(v=>v.option_id===option.id).length||0;
+    const vote=document.createElement('button');vote.type='button';vote.className='group-poll-vote'+(mine?.option_id===option.id?' selected':'');
+    vote.textContent=option.label+' · '+count;
+    vote.disabled=!!poll.closes_at&&new Date(poll.closes_at).getTime()<=Date.now();
+    vote.addEventListener('click',()=>this.castPollVote(poll.id,option.id,conversationId));card.append(vote);
+   });
+   const meta=document.createElement('small');meta.textContent=total+' vote(s)'+(mine?' · Votre vote est enregistré':'');card.append(meta);section.append(card);
+  });
+  host.append(section);
+ },
+ async castPollVote(pollId,optionId,conversationId){
+  try{
+   const {error}=await supabaseClient.from('group_poll_votes').upsert({poll_id:pollId,option_id:optionId,user_id:AppController.currentUser.id},{onConflict:'poll_id'});if(error)throw error;
+   await this.renderGroupPolls(conversationId);
+  }catch(error){console.error('Vote impossible:',error);alert('Votre vote n’a pas pu être enregistré : '+(error.message||'erreur'))}
  },
  async openSettings(){
   const id=MessagesModule.activeConversationId,group=ConversationsModule.conversations.find(c=>c.id===id&&c.is_group);if(!group)return;
