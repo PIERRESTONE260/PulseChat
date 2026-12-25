@@ -225,7 +225,10 @@ const MessagesModule = {
             .on('postgres_changes', {
                 event: 'INSERT', schema: 'public', table: 'notifications',
                 filter: `user_id=eq.${this.currentUserId}`
-            }, (payload) => this.handleTaskNotification(payload.new))
+            }, (payload) => {
+                NotificationsModule?.onIncoming?.(payload.new);
+                this.handleTaskNotification(payload.new);
+            })
             .subscribe();
     },
 
@@ -273,6 +276,7 @@ const MessagesModule = {
 
     init(userId) {
         this.currentUserId = userId;
+        NotificationsModule?.init?.(userId);
         this.privacyPrefsReady = this.loadPrivacySettings();
         document.addEventListener('pointerdown', () => this.unlockNotificationAudio(), { once: true, passive: true });
         document.addEventListener('keydown', () => this.unlockNotificationAudio(), { once: true });
