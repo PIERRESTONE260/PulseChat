@@ -158,6 +158,11 @@ const MessagesModule = {
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
                 const message = payload.new;
                 if (!message || message.sender_id === this.currentUserId) return;
+                // Refresh the sidebar immediately so unread badges and previews update
+                // even when the recipient is no longer inside the conversation.
+                ConversationsModule?.loadConversations?.().catch((error) => {
+                    console.warn('Actualisation de la liste des discussions impossible :', error);
+                });
                 const conversation = ConversationsModule.conversations.find((item) => item.id === message.conversation_id);
                 if (!conversation) return;
                 const isViewingConversation = this.activeConversationId === message.conversation_id && !document.hidden;
