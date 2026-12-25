@@ -201,6 +201,7 @@ const GroupChatModule = {
  },
  async renderGroupPolls(conversationId){
   const host=document.getElementById('group-toolbox-list');
+  host.querySelector('.group-polls-section')?.remove();
   const {data:polls,error}=await supabaseClient.from('group_polls').select('id,question,created_at,closes_at,group_poll_options(id,label,position),group_poll_votes(option_id,user_id)').eq('conversation_id',conversationId).order('created_at',{ascending:false}).limit(20);
   if(error){console.warn('Sondages indisponibles:',error);return}
   const section=document.createElement('section');section.className='group-polls-section';
