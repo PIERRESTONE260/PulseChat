@@ -4447,3 +4447,12 @@ html, body {
 .group-task-card p{margin:0;font-size:.84rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .group-task-card small{color:var(--text-muted,#94a3b8);font-size:.76rem}
 .group-task-status{max-width:180px;justify-self:end}
+
+
+/* Notifications de tâches en temps réel */
+.pulsechat-task-notification{position:fixed;z-index:10050;right:18px;bottom:22px;display:grid;gap:5px;width:min(390px,calc(100vw - 28px));padding:14px 16px;text-align:left;border:1px solid var(--border-color,rgba(148,163,184,.3));border-left:4px solid var(--primary-color,#3b82f6);border-radius:13px;background:var(--surface-color,#fff);color:var(--text-color,#111827);box-shadow:0 12px 36px rgba(0,0,0,.2);cursor:pointer;animation:pulsechat-task-toast-in .2s ease-out}
+.pulsechat-task-notification strong{font-size:.9rem}
+.pulsechat-task-notification span{font-size:.82rem;line-height:1.4;color:var(--text-muted,#64748b)}
+@keyframes pulsechat-task-toast-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:520px){.pulsechat-task-notification{right:10px;bottom:calc(12px + env(safe-area-inset-bottom));width:calc(100vw - 20px)}}
+@media(prefers-reduced-motion:reduce){.pulsechat-task-notification{animation:none}}
