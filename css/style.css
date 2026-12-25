@@ -4434,3 +4434,16 @@ html, body {
 .group-poll-card-item small{color:var(--text-muted,#94a3b8)}
 .group-poll-options-editor{display:grid;gap:8px}
 .group-poll-card{width:min(520px,calc(100vw - 28px))}
+
+
+/* Tableau de tâches collaboratif des groupes */
+.group-tasks-section{grid-column:1/-1;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-color,rgba(148,163,184,.2))}
+.group-tasks-section h4{margin:4px 0 10px;font-size:.96rem}
+.group-task-form{display:grid;gap:8px;padding:12px;border:1px solid var(--border-color,rgba(148,163,184,.2));border-radius:12px;margin-bottom:12px}
+.group-task-form input,.group-task-form textarea,.group-task-form select,.group-task-status{width:100%;min-width:0;padding:10px;border:1px solid var(--border-color,rgba(148,163,184,.25));border-radius:9px;background:var(--surface-color,transparent);color:inherit;font:inherit}
+.group-task-form textarea{resize:vertical}
+.group-task-list{display:grid;gap:8px}
+.group-task-card{display:grid;gap:7px;padding:11px;border:1px solid var(--border-color,rgba(148,163,184,.2));border-radius:11px}
+.group-task-card p{margin:0;font-size:.84rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.group-task-card small{color:var(--text-muted,#94a3b8);font-size:.76rem}
+.group-task-status{max-width:180px;justify-self:end}
