@@ -163,17 +163,28 @@ const CallsModule = {
   async handleIncomingRow(row){
     if(!row||row.initiator_id===this.userId||row.status!=='ringing'||this.currentCall||this.incomingCall||this.incomingLookup)return;
     this.incomingLookup=true;
-    const {data:member}=await supabaseClient.from('conversation_members').select('conversation_id').eq('conversation_id',row.conversation_id).eq('user_id',this.userId).maybeSingle();
-    if(!member){this.incomingLookup=false;return;}
-    this.incomingCall=row;this.callType=row.call_type;this.incomingLookup=false;
-    const {data:caller}=await supabaseClient.from('profiles').select('id,full_name,username,avatar_url').eq('id',row.initiator_id).maybeSingle();
-    this.incomingPeer=caller||null;
-    const callerName=caller?.full_name||caller?.username||'Votre correspondant';
-    this.showUI(row.call_type==='video'?'Appel vidéo entrant':'Appel audio entrant',callerName+' vous appelle.');
-    document.getElementById('call-incoming-actions')?.classList.remove('hidden');
-    document.getElementById('btn-call-end')?.classList.add('hidden');
-    document.getElementById('btn-call-camera')?.classList.toggle('hidden',row.call_type!=='video');
-    try{await this.connectChannel(row.id);}catch(err){console.error('Canal appel entrant:',err);this.incomingCall=null;this.incomingLookup=false;this.resetUI();}
+    try{
+      const {data:member,error:memberError}=await supabaseClient.from('conversation_members')
+        .select('conversation_id').eq('conversation_id',row.conversation_id).eq('user_id',this.userId).maybeSingle();
+      if(memberError)throw memberError;
+      if(!member)return;
+      this.incomingCall=row;this.callType=row.call_type;
+      const {data:caller,error:callerError}=await supabaseClient.from('profiles')
+        .select('id,full_name,username,avatar_url').eq('id',row.initiator_id).maybeSingle();
+      if(callerError)throw callerError;
+      this.incomingPeer=caller||null;
+      const callerName=caller?.full_name||caller?.username||'Votre correspondant';
+      this.showUI(row.call_type==='video'?'Appel vidéo entrant':'Appel audio entrant',callerName+' vous appelle.');
+      document.getElementById('call-incoming-actions')?.classList.remove('hidden');
+      document.getElementById('btn-call-end')?.classList.add('hidden');
+      document.getElementById('btn-call-camera')?.classList.toggle('hidden',row.call_type!=='video');
+      await this.connectChannel(row.id);
+    }catch(err){
+      console.error('Traitement de l’appel entrant:',err);
+      if(this.incomingCall?.id===row.id){this.incomingCall=null;this.resetUI();}
+    }finally{
+      this.incomingLookup=false;
+    }
   },
   handleCallUpdate(row){
     if(!row)return;
