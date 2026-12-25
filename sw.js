@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v5.6-task-notifications';
+const CACHE_NAME = 'pulsechat-v5.7-notification-center';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   './js/conversations.js',
   './js/group-chat.js',
   './js/messages.js',
+  './js/notifications.js',
   './js/classic-emojis.js',
   './js/pulse-emoji.js',
   './js/calls.js',
