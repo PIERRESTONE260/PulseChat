@@ -7,6 +7,8 @@ const ConversationsModule = {
     conversations: [], // Liste enrichie avec peerProfile et unreadCount
     activeConversationId: null,
     realtimeChannel: null,
+    typingByConversation: new Map(),
+    typingTimers: new Map(),
     searchQuery: '',
     _searchBound: false,
     showArchived: false,
@@ -181,7 +183,8 @@ const ConversationsModule = {
             const isGroup = !!conv.is_group;
             const isOnline = !isGroup && peer ? PresenceModule.isOnline(peer.id) : false;
             const isActive = conv.id === this.activeConversationId;
-            const preview = conv.group_deleted_at ? 'Groupe supprimé par son créateur' : (conv.last_message_preview || (isGroup ? 'Groupe créé' : 'Nouvelle conversation'));
+            const isPeerTyping = !isGroup && this.typingByConversation.has(conv.id);
+            const preview = isPeerTyping ? 'En train d’écrire…' : (conv.group_deleted_at ? 'Groupe supprimé par son créateur' : (conv.last_message_preview || (isGroup ? 'Groupe créé' : 'Nouvelle conversation')));
             const timeLabel = AppUtils.formatConversationTime(conv.last_message_at);
             const displayName = isGroup ? (conv.title || 'Groupe') : (peer?.full_name || 'Contact');
             const li = document.createElement('li');
@@ -299,6 +302,26 @@ const ConversationsModule = {
         }
     },
 
+    setTypingState(conversationId, senderId, isTyping) {
+        if (!conversationId || !senderId) return;
+        clearTimeout(this.typingTimers.get(conversationId));
+        if (isTyping) {
+            this.typingByConversation.set(conversationId, senderId);
+            const timer = setTimeout(() => {
+                if (this.typingByConversation.get(conversationId) === senderId) {
+                    this.typingByConversation.delete(conversationId);
+                    this.renderConversationsList();
+                }
+                this.typingTimers.delete(conversationId);
+            }, 2800);
+            this.typingTimers.set(conversationId, timer);
+        } else if (this.typingByConversation.get(conversationId) === senderId) {
+            this.typingByConversation.delete(conversationId);
+            this.typingTimers.delete(conversationId);
+        }
+        this.renderConversationsList();
+    },
+
     setActiveConversation(conversationId) {
         this.activeConversationId = conversationId;
         const target = this.conversations.find((c) => c.id === conversationId);
@@ -312,7 +335,7 @@ const ConversationsModule = {
     subscribeToConversationUpdates() {
         // Écoute les mises à jour de la table conversations et les nouveaux messages entrants
         this.realtimeChannel = supabaseClient
-            .channel('sidebar-conversations-sync')
+            .channel('sidebar-conversations-sync', { config: { private: true } })
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'conversations' },
