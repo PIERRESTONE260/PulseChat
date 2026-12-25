@@ -747,6 +747,12 @@
                     <label class="group-setting-toggle"><input type="checkbox" id="group-approval"><span><b>Approbation des nouveaux membres</b><small>Les demandes devront être validées par un administrateur.</small></span></label>
                     <label class="group-setting-toggle group-lock-toggle"><input type="checkbox" id="group-discussions-locked"><span><b>Bloquer les discussions</b><small>Les membres ne pourront plus envoyer de messages. Le createur et les administrateurs gardent la parole.</small></span></label>
                 </div>
+                <div class="group-settings-section">
+                    <strong>Objectif et outils du groupe</strong>
+                    <label><span>Objectif</span><select id="group-purpose-settings"><option value="general">Discussion générale</option><option value="project">Projet / Collaboration</option><option value="study">Études / Révisions</option><option value="friends">Groupe d’amis</option><option value="couple">Espace privé à deux</option><option value="community">Communauté / Association</option><option value="professional">Équipe professionnelle</option></select></label>
+                    <label><span>Précision sur l’objectif</span><textarea id="group-purpose-settings-answer" rows="2" maxlength="500" placeholder="Décrivez l’objectif du groupe…"></textarea></label>
+                    <div id="group-purpose-settings-tools" class="group-tools-list"></div>
+                </div>
                 <label><span>Règles du groupe</span><textarea id="group-rules" rows="5" maxlength="3000" placeholder="Écrivez les règles que les membres doivent respecter…"></textarea></label>
                 <div id="group-owner-tools" class="group-settings-section hidden"><strong>Actions du createur</strong><small>Seul le createur peut nommer ou retirer les administrateurs et supprimer le groupe.</small><button type="button" id="btn-delete-group" class="btn-danger">Supprimer le groupe pour tous les membres</button></div>
                 <div class="group-settings-section"><strong>Gestion et modération des membres</strong><small>Un carton jaune enregistre un avertissement. Un carton rouge bloque l'envoi des messages de ce membre dans ce groupe.</small><div id="group-moderation-members" class="group-moderation-members"></div></div>
