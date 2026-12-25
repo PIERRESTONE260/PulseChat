@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v5.5-contacts-menu';
+const CACHE_NAME = 'pulsechat-v5.6-task-notifications';
 const STATIC_ASSETS = [
   './',
   './index.html',
