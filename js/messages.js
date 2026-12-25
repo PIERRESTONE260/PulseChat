@@ -986,7 +986,7 @@ const MessagesModule = {
             is_typing: isTyping
         };
         // Le canal personnel du destinataire reste actif même lorsqu'il quitte cette discussion.
-        if (this.typingPeerChannel && this.typingPeerId === AppController.activePeer?.id) {
+        if (this.typingPeerChannel && !AppController.activePeer?.is_group && this.typingPeerId === AppController.activePeer?.id) {
             this.typingPeerChannel.send({ type: 'broadcast', event: 'typing', payload: typingPayload })
                 .then((status) => { if (status !== 'ok') console.warn('Statut de saisie non transmis :', status); })
                 .catch((error) => console.warn('Envoi du statut de saisie impossible :', error));
@@ -1083,7 +1083,7 @@ const MessagesModule = {
             await supabaseClient.removeChannel(this.messagesChannel);
             this.messagesChannel = null;
         }
-        await this.ensureTypingPeerChannel(AppController.activePeer?.id);
+        await this.ensureTypingPeerChannel(AppController.activePeer?.is_group ? null : AppController.activePeer?.id);
 
         try {
             const { data, error } = await supabaseClient
