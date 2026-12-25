@@ -224,7 +224,7 @@ const GroupChatModule = {
  },
  async castPollVote(pollId,optionId,conversationId){
   try{
-   const {error}=await supabaseClient.from('group_poll_votes').upsert({poll_id:pollId,option_id:optionId,user_id:AppController.currentUser.id},{onConflict:'poll_id'});if(error)throw error;
+   const {error}=await supabaseClient.from('group_poll_votes').upsert({poll_id:pollId,option_id:optionId,user_id:AppController.currentUser.id},{onConflict:'poll_id,user_id'});if(error)throw error;
    await this.renderGroupPolls(conversationId);
   }catch(error){console.error('Vote impossible:',error);alert('Votre vote n’a pas pu être enregistré : '+(error.message||'erreur'))}
  },
