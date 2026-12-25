@@ -706,6 +706,21 @@
         <div class="modal-card">
             <div class="modal-header"><h3>Créer un groupe</h3><button type="button" class="modal-close" data-close="modal-create-group">&times;</button></div>
             <div class="modal-body stacked-form">
+                <section class="group-purpose-step" aria-labelledby="group-purpose-heading">
+                    <div class="group-purpose-intro"><span class="group-purpose-kicker">PERSONNALISATION DU GROUPE</span><h4 id="group-purpose-heading">À quoi servira ce groupe ?</h4><p>Choisissez son objectif. PulseChat préparera un espace et des outils adaptés à vos échanges.</p></div>
+                    <label class="group-purpose-select-label" for="group-purpose-select">Objectif du groupe</label>
+                    <select id="group-purpose-select" required>
+                        <option value="general">Discussion générale</option>
+                        <option value="project">Projet / Collaboration</option>
+                        <option value="study">Études / Révisions</option>
+                        <option value="friends">Groupe d’amis</option>
+                        <option value="couple">Espace privé à deux</option>
+                        <option value="community">Communauté / Association</option>
+                        <option value="professional">Équipe professionnelle</option>
+                    </select>
+                    <div id="group-purpose-question" class="group-purpose-question" aria-live="polite"></div>
+                    <div class="group-tools-preview"><strong>Outils proposés</strong><p id="group-tools-description">Discussion, partage de médias et organisation simple.</p><div id="group-tools-list" class="group-tools-list"></div></div>
+                </section>
                 <label><span>Nom du groupe</span><input id="group-title-input" type="text" maxlength="60" placeholder="Ex. Amis, Famille…" required></label>
                 <label><span>Ajouter des amis</span><input id="group-member-search" type="search" placeholder="Rechercher un nom ou @pseudo…" autocomplete="off"></label>
                 <small id="group-selected-count">0 contact sélectionné</small>
