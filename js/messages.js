@@ -117,7 +117,12 @@ const MessagesModule = {
     },
 
     async ensureTypingPeerChannel(peerId) {
-        if (!peerId) return;
+        if (!peerId) {
+            if (this.typingPeerChannel) await supabaseClient.removeChannel(this.typingPeerChannel);
+            this.typingPeerChannel = null;
+            this.typingPeerId = null;
+            return;
+        }
         if (this.typingPeerId === peerId && this.typingPeerChannel) return;
         if (this.typingPeerChannel) await supabaseClient.removeChannel(this.typingPeerChannel);
         this.typingPeerChannel = null;
