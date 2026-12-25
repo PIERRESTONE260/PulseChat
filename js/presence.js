@@ -19,7 +19,7 @@ const PresenceModule = {
         await this.updateLastSeen();
 
         this.channel = supabaseClient.channel('global-online-users', {
-            config: { presence: { key: userId } }
+            config: { private: true, presence: { key: userId } }
         });
 
         this.channel
@@ -36,10 +36,14 @@ const PresenceModule = {
                 this.onlineUserIds.delete(key);
                 this.notifyPresenceChanged();
             })
-            .subscribe(async (status) => {
+            .subscribe(async (status, err) => {
                 if (status === 'SUBSCRIBED') {
                     this.subscribed = true;
                     await this.syncTracking();
+                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    this.subscribed = false;
+                    this.tracked = false;
+                    console.warn('Canal de présence indisponible :', status, err);
                 }
             });
 
@@ -47,6 +51,13 @@ const PresenceModule = {
             if (document.visibilityState === 'visible') this.updateLastSeen();
         }, 60000);
 
+        this._visibilityHandler = () => {
+            if (document.visibilityState === 'visible') {
+                this.updateLastSeen();
+                this.syncTracking();
+            }
+        };
+        document.addEventListener('visibilitychange', this._visibilityHandler);
         window.addEventListener('beforeunload', () => this.cleanup(), { once: true });
     },
 
@@ -112,6 +123,10 @@ const PresenceModule = {
     },
 
     async cleanup() {
+        if (this._visibilityHandler) {
+            document.removeEventListener('visibilitychange', this._visibilityHandler);
+            this._visibilityHandler = null;
+        }
         if (this.heartbeatInterval) {
             clearInterval(this.heartbeatInterval);
             this.heartbeatInterval = null;
