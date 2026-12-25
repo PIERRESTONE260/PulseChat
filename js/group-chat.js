@@ -14,6 +14,7 @@ const GroupChatModule = {
   document.getElementById('group-member-search')?.addEventListener('input',()=>{clearTimeout(this.timer);this.timer=setTimeout(()=>this.search(),250)});
   document.getElementById('group-title-input')?.addEventListener('input',()=>this.updateCount());
   document.getElementById('group-purpose-select')?.addEventListener('change',()=>this.renderPurposeOptions());
+  document.getElementById('group-purpose-settings')?.addEventListener('change',()=>this.renderSettingsPurposeOptions());
   document.getElementById('btn-confirm-create-group')?.addEventListener('click',()=>this.create());
   document.getElementById('btn-group-settings')?.addEventListener('click',()=>this.openSettings());
   document.getElementById('btn-save-group-settings')?.addEventListener('click',()=>this.saveSettings());
@@ -48,6 +49,20 @@ const GroupChatModule = {
    const item=document.createElement('label');item.className='group-tool-option';
    const check=document.createElement('input');check.type='checkbox';check.checked=true;check.value=tool;check.dataset.toolId=String(index);
    const text=document.createElement('span');text.textContent=tool;item.append(check,text);list.append(item);
+  });
+ },
+ renderSettingsPurposeOptions(purpose,answer,selectedTools){
+  const select=document.getElementById('group-purpose-settings'),host=document.getElementById('group-purpose-settings-tools'),field=document.getElementById('group-purpose-settings-answer');
+  if(!select||!host||!field)return;
+  const key=purpose||select.value||'general',definition=this.purposeDefinitions[key]||this.purposeDefinitions.general;
+  select.value=key;
+  if(answer!==undefined)field.value=answer||'';
+  const chosen=Array.isArray(selectedTools)?selectedTools:definition.tools;
+  host.innerHTML='';
+  definition.tools.forEach(tool=>{
+   const label=document.createElement('label');label.className='group-tool-option';
+   const check=document.createElement('input');check.type='checkbox';check.value=tool;check.checked=chosen.includes(tool);
+   const text=document.createElement('span');text.textContent=tool;label.append(check,text);host.append(label);
   });
  },
  updateCount(){
@@ -125,6 +140,7 @@ const GroupChatModule = {
   document.getElementById('group-approval').checked=group.group_settings?.require_admin_approval===true;
   document.getElementById('group-rules').value=group.group_rules||'';
   document.getElementById('group-discussions-locked').checked=group.group_settings?.discussions_locked===true;
+  this.renderSettingsPurposeOptions(group.group_settings?.purpose||'general',group.group_settings?.purpose_answer||'',group.group_settings?.enabled_tools);
   const creator=group.created_by===AppController.currentUser.id;
   document.getElementById('group-owner-tools')?.classList.toggle('hidden',!creator);
   document.getElementById('group-avatar-preview').src=group.group_avatar_url||'';
@@ -257,10 +273,10 @@ const GroupChatModule = {
  async saveSettings(){
   if(!this.activeGroup)return;const btn=document.getElementById('btn-save-group-settings');btn.disabled=true;
   try{
-   const settings={can_send_messages:document.getElementById('group-can-send').checked,members_can_add:document.getElementById('group-members-can-add').checked,require_admin_approval:document.getElementById('group-approval').checked,discussions_locked:document.getElementById('group-discussions-locked').checked};
+   const settings={...(this.activeGroup.group_settings||{}),can_send_messages:document.getElementById('group-can-send').checked,members_can_add:document.getElementById('group-members-can-add').checked,require_admin_approval:document.getElementById('group-approval').checked,discussions_locked:document.getElementById('group-discussions-locked').checked,purpose:document.getElementById('group-purpose-settings').value,purpose_answer:document.getElementById('group-purpose-settings-answer').value.trim(),enabled_tools:[...document.querySelectorAll('#group-purpose-settings-tools input[type="checkbox"]:checked')].map(input=>input.value),purpose_version:1};
    const rules=document.getElementById('group-rules').value.trim();
    const {error}=await supabaseClient.from('conversations').update({group_settings:settings,group_rules:rules}).eq('id',this.activeGroup.id);if(error)throw error;
-   this.activeGroup.group_settings=settings;this.activeGroup.group_rules=rules;this.closeSettings();alert('Paramètres du groupe enregistrés.');
+   this.activeGroup.group_settings=settings;this.activeGroup.group_rules=rules;await ConversationsModule.loadConversations();this.closeSettings();alert('Paramètres du groupe enregistrés.');
   }catch(err){console.error(err);alert('Enregistrement impossible : '+(err.message||'erreur Supabase'))}
   finally{btn.disabled=false}
  }
