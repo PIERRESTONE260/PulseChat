@@ -266,6 +266,7 @@
                             </svg>
                         </button>
 
+                        <button type="button" id="btn-group-toolbox" class="icon-btn hidden" title="Outils du groupe" aria-label="Outils du groupe">✦</button>
                         <button type="button" id="btn-group-settings" class="icon-btn hidden" title="Paramètres du groupe" aria-label="Paramètres du groupe">⚙</button>
                         <button type="button" id="btn-peer-info" class="icon-btn" title="Infos du contact">
                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -731,6 +732,15 @@
         </div>
     </div>
 
+
+    <div id="group-toolbox-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="group-toolbox-title">
+        <div class="modal-card group-toolbox-card">
+            <div class="modal-header"><div><h2 id="group-toolbox-title">Espace du groupe</h2><p id="group-toolbox-subtitle">Outils choisis pour ce groupe</p></div><button type="button" id="group-toolbox-close" class="icon-btn" aria-label="Fermer">×</button></div>
+            <div id="group-toolbox-purpose" class="group-toolbox-purpose"></div>
+            <div id="group-toolbox-list" class="group-toolbox-list"></div>
+            <p class="group-toolbox-hint">Choisissez un outil pour préparer un message dans la discussion. Vous pourrez le modifier avant de l’envoyer.</p>
+        </div>
+    </div>
     <div id="group-settings-modal" class="modal-backdrop hidden">
         <div class="modal-card group-settings-card">
             <div class="modal-header"><div><h3 id="group-settings-title">Paramètres du groupe</h3><small>Gérez les permissions et les règles.</small></div><button type="button" class="modal-close" id="group-settings-close">&times;</button></div>
