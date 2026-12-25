@@ -159,7 +159,11 @@ const GroupChatModule = {
   const verb=makeAdmin?'nommer administrateur':'retirer le role administrateur';
   if(!confirm('Voulez-vous '+verb+' à '+(member.full_name||member.username||'ce membre')+' ?'))return;
   try{
-   const {error}=await supabaseClient.from('conversation_members').update({role:makeAdmin?'admin':'member'}).eq('conversation_id',this.activeGroup.id).eq('user_id',member.id);
+   const {error}=await supabaseClient.rpc('set_group_member_role',{
+    p_conversation_id:this.activeGroup.id,
+    p_target_user_id:member.id,
+    p_role:makeAdmin?'admin':'member'
+   });
    if(error)throw error;
    member.role=makeAdmin?'admin':'member';this.renderModerationMembers(this.activeGroup);
    await ConversationsModule.loadConversations();
