@@ -147,6 +147,7 @@ const GroupChatModule = {
   host.innerHTML='';
   const pollAction=document.createElement('button');pollAction.type='button';pollAction.className='group-tool-launch group-poll-create-launch';pollAction.textContent='＋ Créer un sondage';pollAction.addEventListener('click',()=>this.openPollComposer());host.append(pollAction);
   await this.renderGroupPolls(group.id);
+  if(selected.includes('Tableau de tâches')||selected.includes('Tâches d’équipe')) await this.renderGroupTasks(group);
   const prompts={
    'Tableau de tâches':'📋 Nouvelle tâche à organiser :\n- Titre :\n- Responsable :\n- Échéance :\n- Priorité :',
    'Répartition des responsabilités':'🤝 Répartissons les responsabilités de notre projet :\n- Activité :\n- Responsable :\n- Résultat attendu :',
@@ -170,6 +171,47 @@ const GroupChatModule = {
   selected.forEach(tool=>{const button=document.createElement('button');button.type='button';button.className='group-tool-launch';button.textContent=tool;button.addEventListener('click',()=>{const input=document.getElementById('message-input');if(!input)return;input.value=prompts[tool]||('💡 '+tool+' : lançons une discussion sur ce sujet.');input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();document.getElementById('group-toolbox-modal').classList.add('hidden')});host.append(button)});
   if(!selected.length){const empty=document.createElement('p');empty.className='panel-state';empty.textContent='Aucun outil n’a été sélectionné. Un administrateur peut modifier la sélection dans les paramètres du groupe.';host.append(empty)}
   document.getElementById('group-toolbox-modal').classList.remove('hidden');
+ },
+ async renderGroupTasks(group){
+  const host=document.getElementById('group-toolbox-list');
+  host.querySelector('.group-tasks-section')?.remove();
+  const section=document.createElement('section');section.className='group-tasks-section';
+  const heading=document.createElement('h4');heading.textContent='📋 Tableau de tâches';section.append(heading);
+  const form=document.createElement('div');form.className='group-task-form';
+  const title=document.createElement('input');title.type='text';title.maxLength=160;title.placeholder='Titre de la tâche (obligatoire)';
+  const description=document.createElement('textarea');description.maxLength=2000;description.rows=2;description.placeholder='Description / résultat attendu';
+  const assignee=document.createElement('select');assignee.innerHTML='<option value="">Sans responsable</option>';
+  (group.members||[]).forEach(member=>{const option=document.createElement('option');option.value=member.id;option.textContent=member.full_name||member.username||'Membre';assignee.append(option)});
+  const due=document.createElement('input');due.type='date';due.setAttribute('aria-label','Date limite');
+  const add=document.createElement('button');add.type='button';add.className='btn-primary';add.textContent='Ajouter la tâche';
+  add.addEventListener('click',async()=>{
+   if(title.value.trim().length<3){alert('Le titre doit contenir au moins 3 caractères.');return}
+   add.disabled=true;
+   try{
+    const payload={conversation_id:group.id,title:title.value.trim(),description:description.value.trim(),assigned_to:assignee.value||null,due_at:due.value?new Date(due.value+'T23:59:59').toISOString():null,created_by:AppController.currentUser.id};
+    const {error}=await supabaseClient.from('group_tasks').insert(payload);if(error)throw error;
+    title.value='';description.value='';due.value='';await this.renderGroupTasks(group);
+   }catch(error){console.error(error);alert('Ajout impossible : '+(error.message||'erreur'))}
+   finally{add.disabled=false}
+  });
+  form.append(title,description,assignee,due,add);section.append(form);
+  const list=document.createElement('div');list.className='group-task-list';list.textContent='Chargement des tâches…';section.append(list);host.append(section);
+  const {data:tasks,error}=await supabaseClient.from('group_tasks').select('id,title,description,assigned_to,due_at,status,created_at').eq('conversation_id',group.id).order('created_at',{ascending:false}).limit(100);
+  list.innerHTML='';
+  if(error){list.textContent='Impossible de charger les tâches.';console.error(error);return}
+  if(!tasks?.length){list.textContent='Aucune tâche pour le moment.';return}
+  tasks.forEach(task=>{
+   const card=document.createElement('article');card.className='group-task-card';
+   const name=document.createElement('strong');name.textContent=task.title;card.append(name);
+   if(task.description){const desc=document.createElement('p');desc.textContent=task.description;card.append(desc)}
+   const meta=document.createElement('small');
+   const member=(group.members||[]).find(m=>m.id===task.assigned_to);
+   meta.textContent=(member?'Responsable : '+(member.full_name||member.username||'Membre')+' · ':'')+(task.due_at?'Échéance : '+new Date(task.due_at).toLocaleDateString('fr-FR'):'Sans échéance');card.append(meta);
+   const status=document.createElement('select');status.className='group-task-status';
+   [['todo','À faire'],['in_progress','En cours'],['done','Terminée']].forEach(([value,label])=>{const o=document.createElement('option');o.value=value;o.textContent=label;status.append(o)});
+   status.value=task.status;status.addEventListener('change',async()=>{status.disabled=true;const {error:updateError}=await supabaseClient.from('group_tasks').update({status:status.value,updated_at:new Date().toISOString()}).eq('id',task.id);if(updateError){alert('Modification impossible : '+updateError.message);status.value=task.status}else task.status=status.value;status.disabled=false});
+   card.append(status);list.append(card);
+  });
  },
  openPollComposer(){
   const editor=document.getElementById('group-poll-options-editor');editor.innerHTML='';
