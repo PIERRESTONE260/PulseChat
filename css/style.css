@@ -4456,3 +4456,24 @@ html, body {
 @keyframes pulsechat-task-toast-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:520px){.pulsechat-task-notification{right:10px;bottom:calc(12px + env(safe-area-inset-bottom));width:calc(100vw - 20px)}}
 @media(prefers-reduced-motion:reduce){.pulsechat-task-notification{animation:none}}
+
+
+/* Centre de notifications PulseChat */
+.notification-center-trigger{position:relative}
+.notification-center-trigger svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.notification-center-badge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;display:grid;place-items:center;border-radius:20px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;line-height:1}
+.notification-center-overlay{position:fixed;inset:0;z-index:10040;display:flex;justify-content:flex-end;background:rgba(15,23,42,.38);backdrop-filter:blur(3px)}
+.notification-center{width:min(440px,100%);height:100%;display:flex;flex-direction:column;background:var(--bg-white,#fff);color:var(--text-main,#172033);box-shadow:-12px 0 40px rgba(0,0,0,.18);animation:notification-center-in .2s ease-out}
+.notification-center-head{display:flex;align-items:center;justify-content:space-between;padding:20px 18px 14px;border-bottom:1px solid var(--border-color,#e5e7eb)}
+.notification-center-head h2{margin:0;font-size:1.12rem}.notification-center-head p{margin:4px 0 0;color:var(--text-secondary,#64748b);font-size:.8rem}
+.notification-center-toolbar{padding:12px 14px;display:grid;gap:10px;border-bottom:1px solid var(--border-color,#e5e7eb)}
+.notification-center-filters{display:flex;gap:6px;overflow-x:auto}.notification-center-filters button,.notification-mark-all{white-space:nowrap;border:1px solid var(--border-color,#e5e7eb);border-radius:20px;padding:7px 11px;background:transparent;color:inherit;font:inherit;font-size:.75rem;cursor:pointer}
+.notification-center-filters button.active{background:var(--primary-light,#dbeafe);border-color:var(--primary,#3b82f6);color:var(--primary-hover,#1d4ed8);font-weight:700}
+.notification-mark-all{justify-self:end;border:0;color:var(--primary,#2563eb);font-weight:700}
+.notification-center-list{flex:1;overflow:auto;padding:8px 12px}.notification-center-item{width:100%;display:flex;align-items:flex-start;gap:11px;padding:13px 9px;text-align:left;border:0;border-bottom:1px solid var(--border-color,#e5e7eb);background:transparent;color:inherit;cursor:pointer}
+.notification-center-item.is-unread{background:var(--bg-gray-50,#f8fafc)}.notification-center-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:50%;background:var(--primary-light,#dbeafe);color:var(--primary,#2563eb);font-weight:800}
+.notification-center-copy{min-width:0;display:grid;gap:4px;flex:1}.notification-center-copy strong{font-size:.85rem}.notification-center-copy span{font-size:.8rem;line-height:1.4;color:var(--text-secondary,#64748b);overflow-wrap:anywhere}.notification-center-copy small{font-size:.69rem;color:var(--text-secondary,#94a3b8)}
+.notification-center-dot{width:8px;height:8px;flex:0 0 8px;margin-top:7px;border-radius:50%;background:var(--primary,#2563eb)}.notification-center-empty{padding:28px 12px;text-align:center;color:var(--text-secondary,#64748b);font-size:.85rem}
+@keyframes notification-center-in{from{transform:translateX(18px);opacity:.6}to{transform:translateX(0);opacity:1}}
+@media(max-width:520px){.notification-center-overlay{background:rgba(15,23,42,.45)}.notification-center{width:100%;padding-bottom:env(safe-area-inset-bottom)}}
+@media(prefers-reduced-motion:reduce){.notification-center{animation:none}}
