@@ -17,6 +17,8 @@ const GroupChatModule = {
   document.getElementById('group-purpose-settings')?.addEventListener('change',()=>this.renderSettingsPurposeOptions());
   document.getElementById('btn-confirm-create-group')?.addEventListener('click',()=>this.create());
   document.getElementById('btn-group-settings')?.addEventListener('click',()=>this.openSettings());
+  document.getElementById('btn-group-toolbox')?.addEventListener('click',()=>this.openToolbox());
+  document.getElementById('group-toolbox-close')?.addEventListener('click',()=>document.getElementById('group-toolbox-modal')?.classList.add('hidden'));
   document.getElementById('btn-save-group-settings')?.addEventListener('click',()=>this.saveSettings());
   document.getElementById('group-settings-close')?.addEventListener('click',()=>this.closeSettings());
   document.getElementById('group-avatar-file')?.addEventListener('change',e=>{if(e.target.files?.[0])this.uploadGroupAvatar(e.target.files[0])});
@@ -129,6 +131,39 @@ const GroupChatModule = {
    await AppController.openConversation(data,{...(group||{}),id:data,is_group:true,full_name:title,group_settings:groupSettings,members:group?.members||[...this.selected.values()]});
   }catch(err){console.error(err);alert('Impossible de créer le groupe : '+(err.message||'erreur Supabase'))}
   finally{button.textContent='Créer le groupe';this.updateCount()}
+ },
+ async openToolbox(){
+  const group=ConversationsModule.conversations.find(c=>c.id===MessagesModule.activeConversationId&&c.is_group);
+  if(!group)return;
+  const settings=group.group_settings||{},purpose=settings.purpose||'general',definition=this.purposeDefinitions[purpose]||this.purposeDefinitions.general;
+  const selected=Array.isArray(settings.enabled_tools)?settings.enabled_tools:definition.tools;
+  const title=document.getElementById('group-toolbox-title'),subtitle=document.getElementById('group-toolbox-subtitle'),purposeHost=document.getElementById('group-toolbox-purpose'),host=document.getElementById('group-toolbox-list');
+  title.textContent=group.title||'Espace du groupe';subtitle.textContent=definition.label;
+  purposeHost.textContent=settings.purpose_answer||'Cet espace est organisé pour '+definition.label.toLocaleLowerCase('fr')+'.';
+  host.innerHTML='';
+  const prompts={
+   'Tableau de tâches':'📋 Nouvelle tâche à organiser :\n- Titre :\n- Responsable :\n- Échéance :\n- Priorité :',
+   'Répartition des responsabilités':'🤝 Répartissons les responsabilités de notre projet :\n- Activité :\n- Responsable :\n- Résultat attendu :',
+   'Calendrier et échéances':'📅 Proposons une échéance commune :\n- Activité :\n- Date :\n- Heure :',
+   'Fiches de révision':'📚 Préparons une fiche de révision.\nMatière :\nSujet :\nPoints essentiels :',
+   'Quiz et exercices':'🧠 Mini-quiz : proposez une question avec 4 choix de réponse et indiquez la bonne réponse à la fin.',
+   'Jeux et énigmes':'🎮 Défi du groupe : voici une énigme à résoudre ensemble…',
+   'Quiz et défis':'🏆 Défi du jour : chacun propose une question ou un défi amusant et respectueux.',
+   'Sondages et votes':'🗳️ Vote du groupe :\nQuestion :\n1.\n2.\n3.\nVotez en répondant avec le numéro choisi.',
+   'Organisation de sorties':'📍 Organisons une sortie :\n- Lieu :\n- Date :\n- Heure :\n- Budget estimé :',
+   'Questions pour mieux se connaître':'💬 Question à deux : quel rêve aimerais-tu absolument réaliser dans les prochaines années ?',
+   'Défis à deux':'❤️ Défi à deux : prenons quelques minutes pour partager chacun un souvenir qui nous fait sourire.',
+   'Dates importantes':'🗓️ Une date importante à retenir :\n- Événement :\n- Date :',
+   'Annonces officielles':'📢 ANNONCE\nSujet :\nInformation :\nDate d’application :',
+   'Événements':'🎯 Événement à organiser :\n- Nom :\n- Date :\n- Lieu :',
+   'Réunions et comptes rendus':'📝 Compte rendu de réunion\nDate :\nPoints discutés :\nDécisions :\nActions à suivre :',
+   'Tâches d’équipe':'✅ Action à suivre\n- Tâche :\n- Responsable :\n- Échéance :',
+   'Documents du projet':'📎 Document à partager :\n- Nom :\n- Objet :',
+   'Partage de cours':'📖 Partage de cours :\n- Matière :\n- Chapitre :\n- Ressource :'
+  };
+  selected.forEach(tool=>{const button=document.createElement('button');button.type='button';button.className='group-tool-launch';button.textContent=tool;button.addEventListener('click',()=>{const input=document.getElementById('message-input');if(!input)return;input.value=prompts[tool]||('💡 '+tool+' : lançons une discussion sur ce sujet.');input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();document.getElementById('group-toolbox-modal').classList.add('hidden')});host.append(button)});
+  if(!selected.length){const empty=document.createElement('p');empty.className='panel-state';empty.textContent='Aucun outil n’a été sélectionné. Un administrateur peut modifier la sélection dans les paramètres du groupe.';host.append(empty)}
+  document.getElementById('group-toolbox-modal').classList.remove('hidden');
  },
  async openSettings(){
   const id=MessagesModule.activeConversationId,group=ConversationsModule.conversations.find(c=>c.id===id&&c.is_group);if(!group)return;
