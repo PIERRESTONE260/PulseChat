@@ -104,12 +104,40 @@ const MessagesModule = {
         }
     },
 
+    subscribeToTypingInbox() {
+        if (this.typingInboxChannel) supabaseClient.removeChannel(this.typingInboxChannel);
+        this.typingInboxChannel = supabaseClient
+            .channel(`typing-inbox-${this.currentUserId}`, { config: { private: true } })
+            .on('broadcast', { event: 'typing' }, ({ payload }) => this.handleTypingInboxEvent(payload))
+            .subscribe((status, err) => {
+                if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                    console.warn('Boîte de réception de saisie indisponible :', status, err);
+                }
+            });
+    },
+
+    handleTypingInboxEvent(payload) {
+        if (!payload || payload.user_id === this.currentUserId || !payload.conversation_id) return;
+        ConversationsModule?.setTypingState?.(payload.conversation_id, payload.user_id, Boolean(payload.is_typing));
+        if (this.activeConversationId === payload.conversation_id && AppController.activePeer?.id === payload.user_id) {
+            this.isPeerTyping = Boolean(payload.is_typing);
+            clearTimeout(this.peerTypingTimeout);
+            if (this.isPeerTyping) {
+                this.peerTypingTimeout = setTimeout(() => {
+                    this.isPeerTyping = false;
+                    AppController.updateActivePeerHeaderStatus();
+                }, 2600);
+            }
+            AppController.updateActivePeerHeaderStatus();
+        }
+    },
+
     subscribeToIncomingNotifications() {
         if (this.incomingNotificationsChannel) {
             supabaseClient.removeChannel(this.incomingNotificationsChannel);
         }
         this.incomingNotificationsChannel = supabaseClient
-            .channel(`incoming-notifications-${this.currentUserId}`)
+            .channel(`incoming-notifications-${this.currentUserId}`, { config: { private: true } })
             .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, (payload) => {
                 const message = payload.new;
                 if (!message || message.sender_id === this.currentUserId) return;
@@ -126,6 +154,7 @@ const MessagesModule = {
 
     activeConversationId: null,
     messagesChannel: null,
+    typingInboxChannel: null,
     messages: [],
     readReceipts: {},
     privacyPrefs: { read_receipts_enabled: true },
@@ -169,6 +198,7 @@ const MessagesModule = {
         document.addEventListener('pointerdown', () => this.unlockNotificationAudio(), { once: true, passive: true });
         document.addEventListener('keydown', () => this.unlockNotificationAudio(), { once: true });
         this.subscribeToIncomingNotifications();
+        this.subscribeToTypingInbox();
         const form = document.getElementById('message-form');
         const input = document.getElementById('message-input');
         const sendBtn = document.getElementById('btn-send-message');
@@ -926,14 +956,19 @@ const MessagesModule = {
 
         clearTimeout(this.typingTimeout);
 
-        this.messagesChannel.send({
-            type: 'broadcast',
-            event: 'typing',
-            payload: {
-                user_id: this.currentUserId,
-                is_typing: isTyping
-            }
-        });
+        const typingPayload = {
+            user_id: this.currentUserId,
+            conversation_id: this.activeConversationId,
+            is_typing: isTyping
+        };
+        // Le canal personnel du destinataire reste actif même lorsqu'il quitte cette discussion.
+        const peerId = AppController.activePeer?.id;
+        if (peerId && this.typingInboxChannel) {
+            supabaseClient.channel(`typing-inbox-${peerId}`, { config: { private: true } })
+                .send({ type: 'broadcast', event: 'typing', payload: typingPayload })
+                .catch((error) => console.warn('Envoi du statut de saisie impossible :', error));
+        }
+        this.messagesChannel.send({ type: 'broadcast', event: 'typing', payload: typingPayload });
 
         if (isTyping) {
             this.typingTimeout = setTimeout(() => {
@@ -1537,7 +1572,7 @@ const MessagesModule = {
     // =========================================================================
     subscribeToActiveConversation(conversationId) {
         this.messagesChannel = supabaseClient
-            .channel(`chat-room-${conversationId}`)
+            .channel(`chat-room-${conversationId}`, { config: { private: true } })
             .on(
                 'broadcast',
                 { event: 'typing' },
@@ -1642,16 +1677,13 @@ const MessagesModule = {
         this.broadcastTyping(false);
         clearTimeout(this.typingTimeout);
         clearTimeout(this.peerTypingTimeout);
+        this.isPeerTyping = false;
         document.querySelectorAll('.custom-audio-player audio').forEach((a) => a.pause());
         if (this.messagesChannel) {
             supabaseClient.removeChannel(this.messagesChannel);
             this.messagesChannel = null;
         }
-        if (this.incomingNotificationsChannel) {
-            supabaseClient.removeChannel(this.incomingNotificationsChannel);
-            this.incomingNotificationsChannel = null;
-        }
-        this.notificationAudioContext?.close?.();
-        this.notificationAudioContext = null;
+        // incomingNotificationsChannel et typingInboxChannel sont des canaux globaux :
+        // ils doivent rester actifs quand l'utilisateur revient à la liste des discussions.
     }
 };
