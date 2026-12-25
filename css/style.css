@@ -4382,3 +4382,10 @@ html, body {
 @media (prefers-reduced-motion:reduce) {
     :root[data-chat-bubble-style] .message-row .message-bubble { transition:none; }
 }
+
+
+/* PulseChat calls: elapsed timer and accessible vector controls */
+.call-duration{margin-top:8px;color:var(--text-secondary);font-size:.95rem;font-variant-numeric:tabular-nums;letter-spacing:.08em;font-weight:700}
+.call-control{display:grid;place-items:center;min-width:50px;min-height:50px;cursor:pointer}
+.call-control svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.call-control:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
