@@ -677,9 +677,11 @@ const AppController = {
         const statusDot = document.getElementById('peer-status-dot');
         const infoButton = document.getElementById('btn-peer-info');
         const groupSettingsButton = document.getElementById('btn-group-settings');
+        const groupToolboxButton = document.getElementById('btn-group-toolbox');
         if (statusDot) statusDot.classList.toggle('hidden', isGroup);
         if (infoButton) infoButton.classList.toggle('hidden', isGroup);
         if (groupSettingsButton) groupSettingsButton.classList.toggle('hidden', !isGroup);
+        if (groupToolboxButton) groupToolboxButton.classList.toggle('hidden', !isGroup);
         const statusText = document.getElementById('peer-status-text');
         if (isGroup) {
             AppUtils.renderAvatar(document.getElementById('peer-avatar'), document.getElementById('peer-initials'), peerProfile.group_avatar_url, peerProfile.full_name || 'Groupe');
