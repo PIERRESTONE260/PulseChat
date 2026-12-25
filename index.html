@@ -741,6 +741,22 @@
             <p class="group-toolbox-hint">Choisissez un outil pour préparer un message dans la discussion. Vous pourrez le modifier avant de l’envoyer.</p>
         </div>
     </div>
+
+    <div id="group-poll-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="group-poll-title">
+        <div class="modal-card group-poll-card">
+            <div class="modal-header"><h3 id="group-poll-title">Créer un sondage</h3><button type="button" id="group-poll-close" class="icon-btn" aria-label="Fermer">×</button></div>
+            <div class="modal-body stacked-form">
+                <label for="group-poll-question">Question du sondage</label>
+                <input id="group-poll-question" type="text" maxlength="240" placeholder="Quelle est votre question ?">
+                <div id="group-poll-options-editor" class="group-poll-options-editor">
+                    <input type="text" maxlength="120" placeholder="Option 1">
+                    <input type="text" maxlength="120" placeholder="Option 2">
+                </div>
+                <button type="button" id="group-poll-add-option" class="btn-secondary-sm">＋ Ajouter une option</button>
+                <button type="button" id="group-poll-create" class="btn-primary">Publier le sondage</button>
+            </div>
+        </div>
+    </div>
     <div id="group-settings-modal" class="modal-backdrop hidden">
         <div class="modal-card group-settings-card">
             <div class="modal-header"><div><h3 id="group-settings-title">Paramètres du groupe</h3><small>Gérez les permissions et les règles.</small></div><button type="button" class="modal-close" id="group-settings-close">&times;</button></div>
