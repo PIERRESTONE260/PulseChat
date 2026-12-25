@@ -4423,3 +4423,14 @@ html, body {
 .group-tool-launch:hover,.group-tool-launch:focus-visible{border-color:var(--primary-color,#3b82f6);background:var(--surface-secondary,rgba(59,130,246,.08));outline:none}
 .group-toolbox-hint{margin:14px 0 0;color:var(--text-muted,#94a3b8);font-size:.82rem;line-height:1.45}
 @media(max-width:480px){.group-toolbox-list{grid-template-columns:1fr}}
+
+
+.group-polls-section{grid-column:1/-1;margin-top:12px}
+.group-polls-section h4{margin:4px 0 10px;font-size:.95rem}
+.group-poll-card-item{display:grid;gap:8px;padding:12px;margin:8px 0;border:1px solid var(--border-color,rgba(148,163,184,.22));border-radius:12px}
+.group-poll-vote{min-height:40px;padding:8px 11px;text-align:left;border:1px solid var(--border-color,rgba(148,163,184,.22));border-radius:9px;background:transparent;color:inherit;font:inherit}
+.group-poll-vote.selected{border-color:var(--primary-color,#3b82f6);background:rgba(59,130,246,.12)}
+.group-poll-vote:disabled{opacity:.55}
+.group-poll-card-item small{color:var(--text-muted,#94a3b8)}
+.group-poll-options-editor{display:grid;gap:8px}
+.group-poll-card{width:min(520px,calc(100vw - 28px))}
