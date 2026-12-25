@@ -116,6 +116,23 @@ const MessagesModule = {
             });
     },
 
+    async ensureTypingPeerChannel(peerId) {
+        if (!peerId) return;
+        if (this.typingPeerId === peerId && this.typingPeerChannel) return;
+        if (this.typingPeerChannel) await supabaseClient.removeChannel(this.typingPeerChannel);
+        this.typingPeerChannel = null;
+        this.typingPeerId = peerId;
+        const channel = supabaseClient.channel(`typing-inbox-${peerId}`, { config: { private: true } });
+        this.typingPeerChannel = channel;
+        await new Promise((resolve) => channel.subscribe((status, err) => {
+            if (status === 'SUBSCRIBED') resolve();
+            else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                console.warn('Canal de saisie du destinataire indisponible :', status, err);
+                resolve();
+            }
+        }));
+    },
+
     handleTypingInboxEvent(payload) {
         if (!payload || payload.user_id === this.currentUserId || !payload.conversation_id) return;
         ConversationsModule?.setTypingState?.(payload.conversation_id, payload.user_id, Boolean(payload.is_typing));
@@ -155,6 +172,8 @@ const MessagesModule = {
     activeConversationId: null,
     messagesChannel: null,
     typingInboxChannel: null,
+    typingPeerChannel: null,
+    typingPeerId: null,
     messages: [],
     readReceipts: {},
     privacyPrefs: { read_receipts_enabled: true },
@@ -962,10 +981,9 @@ const MessagesModule = {
             is_typing: isTyping
         };
         // Le canal personnel du destinataire reste actif même lorsqu'il quitte cette discussion.
-        const peerId = AppController.activePeer?.id;
-        if (peerId && this.typingInboxChannel) {
-            supabaseClient.channel(`typing-inbox-${peerId}`, { config: { private: true } })
-                .send({ type: 'broadcast', event: 'typing', payload: typingPayload })
+        if (this.typingPeerChannel && this.typingPeerId === AppController.activePeer?.id) {
+            this.typingPeerChannel.send({ type: 'broadcast', event: 'typing', payload: typingPayload })
+                .then((status) => { if (status !== 'ok') console.warn('Statut de saisie non transmis :', status); })
                 .catch((error) => console.warn('Envoi du statut de saisie impossible :', error));
         }
         this.messagesChannel.send({ type: 'broadcast', event: 'typing', payload: typingPayload });
@@ -1060,6 +1078,7 @@ const MessagesModule = {
             await supabaseClient.removeChannel(this.messagesChannel);
             this.messagesChannel = null;
         }
+        await this.ensureTypingPeerChannel(AppController.activePeer?.id);
 
         try {
             const { data, error } = await supabaseClient
@@ -1682,6 +1701,11 @@ const MessagesModule = {
         if (this.messagesChannel) {
             supabaseClient.removeChannel(this.messagesChannel);
             this.messagesChannel = null;
+        }
+        if (this.typingPeerChannel) {
+            supabaseClient.removeChannel(this.typingPeerChannel);
+            this.typingPeerChannel = null;
+            this.typingPeerId = null;
         }
         // incomingNotificationsChannel et typingInboxChannel sont des canaux globaux :
         // ils doivent rester actifs quand l'utilisateur revient à la liste des discussions.
