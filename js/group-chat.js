@@ -1,9 +1,19 @@
 const GroupChatModule = {
  selected:new Map(), timer:null, activeGroup:null, searchRequest:0,
+ purposeDefinitions:{
+  general:{label:'Discussion générale',question:'Quel est le thème principal de vos échanges ?',placeholder:'Ex. discuter librement, partager des nouvelles…',tools:['Chat et médias','Sondages','Événements']},
+  project:{label:'Projet / Collaboration',question:'Quel projet allez-vous réaliser ensemble ?',placeholder:'Décrivez brièvement votre projet…',tools:['Tableau de tâches','Répartition des responsabilités','Calendrier et échéances','Documents du projet','Suivi de progression']},
+  study:{label:'Études / Révisions',question:'Quelle matière ou quel domaine allez-vous étudier ?',placeholder:'Ex. mathématiques, informatique, médecine…',tools:['Fiches de révision','Quiz et exercices','Partage de cours','Séances de révision','Objectifs d’étude']},
+  friends:{label:'Groupe d’amis',question:'Qu’aimez-vous faire ensemble ?',placeholder:'Ex. discuter, jouer, organiser des sorties…',tools:['Jeux et énigmes','Quiz et défis','Sondages et votes','Organisation de sorties','Album de souvenirs']},
+  couple:{label:'Espace privé à deux',question:'Qu’aimeriez-vous construire ou partager ensemble ?',placeholder:'Ex. mieux se connaître, garder des souvenirs, préparer des projets…',tools:['Questions pour mieux se connaître','Défis à deux','Dates importantes','Souvenirs partagés','Objectifs communs']},
+  community:{label:'Communauté / Association',question:'Quelle est la mission de votre communauté ?',placeholder:'Décrivez sa mission ou son activité…',tools:['Annonces officielles','Événements','Sondages et votes','Discussions thématiques','Gestion des membres']},
+  professional:{label:'Équipe professionnelle',question:'Sur quelle activité votre équipe travaille-t-elle ?',placeholder:'Ex. coordination, service client, communication…',tools:['Réunions et comptes rendus','Tâches d’équipe','Documents de travail','Calendrier partagé','Décisions et annonces']}
+ },
  init(){
   document.getElementById('btn-create-group')?.addEventListener('click',()=>this.open());
   document.getElementById('group-member-search')?.addEventListener('input',()=>{clearTimeout(this.timer);this.timer=setTimeout(()=>this.search(),250)});
   document.getElementById('group-title-input')?.addEventListener('input',()=>this.updateCount());
+  document.getElementById('group-purpose-select')?.addEventListener('change',()=>this.renderPurposeOptions());
   document.getElementById('btn-confirm-create-group')?.addEventListener('click',()=>this.create());
   document.getElementById('btn-group-settings')?.addEventListener('click',()=>this.openSettings());
   document.getElementById('btn-save-group-settings')?.addEventListener('click',()=>this.saveSettings());
@@ -22,7 +32,23 @@ const GroupChatModule = {
  async open(){
   this.selected.clear();document.getElementById('group-title-input').value='';document.getElementById('group-member-search').value='';
   document.getElementById('group-member-results').innerHTML='<li class="panel-state">Chargement de vos contacts…</li>';
-  this.updateCount();document.getElementById('modal-create-group').classList.remove('hidden');await this.loadRecentContacts();
+  this.updateCount();this.renderPurposeOptions();document.getElementById('modal-create-group').classList.remove('hidden');await this.loadRecentContacts();
+ },
+ renderPurposeOptions(){
+  const select=document.getElementById('group-purpose-select'),question=document.getElementById('group-purpose-question'),list=document.getElementById('group-tools-list'),description=document.getElementById('group-tools-description');
+  if(!select||!question||!list||!description)return;
+  const purpose=select.value,definition=this.purposeDefinitions[purpose]||this.purposeDefinitions.general;
+  question.innerHTML='';
+  const label=document.createElement('label');label.className='group-purpose-question-label';label.htmlFor='group-purpose-answer';label.textContent=definition.question;
+  const input=document.createElement('textarea');input.id='group-purpose-answer';input.rows=2;input.maxLength=500;input.placeholder=definition.placeholder;
+  question.append(label,input);
+  description.textContent='Cochez les outils que vous souhaitez retrouver dans cet espace. Vous pourrez faire évoluer cette sélection plus tard.';
+  list.innerHTML='';
+  definition.tools.forEach((tool,index)=>{
+   const item=document.createElement('label');item.className='group-tool-option';
+   const check=document.createElement('input');check.type='checkbox';check.checked=true;check.value=tool;check.dataset.toolId=String(index);
+   const text=document.createElement('span');text.textContent=tool;item.append(check,text);list.append(item);
+  });
  },
  updateCount(){
   document.getElementById('group-selected-count').textContent=this.selected.size+' contact(s) sélectionné(s)';
@@ -77,9 +103,15 @@ const GroupChatModule = {
   button.disabled=true;button.textContent='Création…';
   try{
    const {data,error}=await supabaseClient.rpc('create_group_conversation',{p_title:title,p_member_ids:[...this.selected.keys()]});if(error)throw error;
+   const purpose=document.getElementById('group-purpose-select')?.value||'general';
+   const answer=document.getElementById('group-purpose-answer')?.value.trim()||'';
+   const enabledTools=[...document.querySelectorAll('#group-tools-list input[type="checkbox"]:checked')].map(input=>input.value);
    document.getElementById('modal-create-group').classList.add('hidden');await ConversationsModule.loadConversations();
    const group=ConversationsModule.conversations.find(c=>c.id===data);
-   await AppController.openConversation(data,{...(group||{}),id:data,is_group:true,full_name:title,members:group?.members||[...this.selected.values()]});
+   const groupSettings={...(group?.group_settings||{}),purpose,purpose_answer:answer,enabled_tools:enabledTools,purpose_version:1};
+   const {error:profileError}=await supabaseClient.from('conversations').update({group_settings:groupSettings}).eq('id',data);
+   if(profileError){console.error('Profil du groupe non enregistré:',profileError);alert('Le groupe a été créé, mais sa personnalisation n’a pas pu être enregistrée. Vous pourrez réessayer dans les paramètres.')}
+   await AppController.openConversation(data,{...(group||{}),id:data,is_group:true,full_name:title,group_settings:groupSettings,members:group?.members||[...this.selected.values()]});
   }catch(err){console.error(err);alert('Impossible de créer le groupe : '+(err.message||'erreur Supabase'))}
   finally{button.textContent='Créer le groupe';this.updateCount()}
  },
