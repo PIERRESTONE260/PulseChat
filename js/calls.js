@@ -2,6 +2,7 @@
 const CallsModule = {
   userId:null, activeConversationId:null, activePeer:null, incomingPeer:null, channel:null, pc:null,
   localStream:null, currentCall:null, incomingCall:null, callType:'audio',
+  durationInterval:null, callStartedAt:null,
   queuedIce:[], pendingSignals:[], muted:false, cameraOff:false, listener:null, ringTimer:null, inboxReady:false,
   historyFilter:'all', historyRequest:0,
   async init(userId){
@@ -181,7 +182,8 @@ const CallsModule = {
     if(row.status==='active'){
       if(this.ringTimer){clearTimeout(this.ringTimer);this.ringTimer=null;}
       if(this.currentCall)this.currentCall.status='active';
-      this.updateText('Connexion…');
+      this.startDurationTimer(row.answered_at || new Date().toISOString());
+      this.updateText('Connecté');
       return;
     }
     if(['rejected','cancelled','ended','missed'].includes(row.status)){
@@ -219,7 +221,9 @@ const CallsModule = {
       const {error}=await supabaseClient.from('call_participants').insert({call_id:row.id,user_id:this.userId,status:'joined',joined_at:new Date().toISOString()});
       if(error&&error.code!=='23505')throw error;
       await this.prepareMedia(row.call_type);await this.createPeer();
-      await supabaseClient.from('calls').update({status:'active',answered_at:new Date().toISOString()}).eq('id',row.id);
+      const answeredAt = new Date().toISOString();
+      await supabaseClient.from('calls').update({status:'active',answered_at:answeredAt}).eq('id',row.id);
+      this.startDurationTimer(answeredAt);
       document.getElementById('call-incoming-actions')?.classList.add('hidden');
       document.getElementById('btn-call-end')?.classList.remove('hidden');
       await this.sendSignal('ready',{});
@@ -318,6 +322,29 @@ const CallsModule = {
     document.getElementById('btn-call-end')?.classList.remove('hidden');
   },
   updateText(s){const el=document.getElementById('call-subtitle');if(el)el.textContent=s;},
+  startDurationTimer(startedAt){
+    this.stopDurationTimer();
+    this.callStartedAt = new Date(startedAt || Date.now()).getTime();
+    const el = document.getElementById('call-duration');
+    if(!el)return;
+    const render = () => {
+      const elapsed = Math.max(0, Math.floor((Date.now() - this.callStartedAt) / 1000));
+      const hours = Math.floor(elapsed / 3600);
+      const minutes = Math.floor((elapsed % 3600) / 60);
+      const seconds = elapsed % 60;
+      el.textContent = hours > 0
+        ? `${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`
+        : `${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+      el.classList.remove('hidden');
+    };
+    render();
+    this.durationInterval = setInterval(render, 1000);
+  },
+  stopDurationTimer(){
+    if(this.durationInterval){clearInterval(this.durationInterval);this.durationInterval=null;}
+    this.callStartedAt=null;
+    document.getElementById('call-duration')?.classList.add('hidden');
+  },
   toggleMute(){this.muted=!this.muted;this.localStream?.getAudioTracks().forEach(t=>t.enabled=!this.muted);document.getElementById('btn-call-mute')?.classList.toggle('is-off',this.muted);},
   toggleCamera(){this.cameraOff=!this.cameraOff;this.localStream?.getVideoTracks().forEach(t=>t.enabled=!this.cameraOff);document.getElementById('btn-call-camera')?.classList.toggle('is-off',this.cameraOff);},
   async playRemoteMedia(){
@@ -357,6 +384,7 @@ const CallsModule = {
     this.currentCall=null;this.incomingCall=null;this.resetUI();
   },
   resetUI(){
+    this.stopDurationTimer();
     this.pc?.close();this.pc=null;this.localStream?.getTracks().forEach(t=>t.stop());this.localStream=null;
     if(this.channel){supabaseClient.removeChannel(this.channel);this.channel=null;}
     this.queuedIce=[];this.pendingSignals=[];this.muted=false;this.cameraOff=false;this.incomingPeer=null;
