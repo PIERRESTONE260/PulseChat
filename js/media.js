@@ -46,6 +46,38 @@ const MediaModule = {
         source: '2026',
         isBuiltIn: true
     })),
+    // Nouveaux stickers 2026 — Noël, vœux, amitié et créations ajoutées au dépôt.
+    newStickers2026: [
+        ['a-mes-potes-joyeux-noel.png', 'À mes potes : joyeux Noël'],
+        ['bonne-annee-les-gars.png', 'Bonne année les gars'],
+        ['bonne-annee-mes-potes.png', 'Bonne année mes potes'],
+        ['entre-potes-noel.png', 'Noël entre potes'],
+        ['joyeux-noel-mes-potes.png', 'Joyeux Noël mes potes'],
+        ['merci-detre-la.png', 'Merci d’être là'],
+        ['noel-entre-potes.png', 'Noël entre amis'],
+        ['notre-amitie.png', 'Notre amitié'],
+        ['nouvelle-annee-potes.png', 'Nouvelle année entre potes'],
+        ['reussite-2027.png', 'Réussite 2027'],
+        ['sante-paix-succes.png', 'Santé, paix et succès'],
+        ['toujours-unis.png', 'Toujours unis'],
+        ['1024a4543e0bea0e64f8d63bca8567fca8e999f84a8536a33e47f7379289935e.png', 'Sticker 2026 — création 01'],
+        ['12660d8cece0ca28ad96c6147dc90786a3586e64a4a4a258f46a280ec8692105.png', 'Sticker 2026 — création 02'],
+        ['149f8f403611ef8507d70dc87e59ef18a4bdf89ec539d8b9315ab7a2bbc8b708.png', 'Sticker 2026 — création 03'],
+        ['311bbbfefe98b0c5ea3d612ea7332a58a27d47f685f9d93890f2a0faa8e7db1d.png', 'Sticker 2026 — création 04'],
+        ['3bb2dc5c3a624f5702c34acf087f3fc4aa99f4cd83b30b3dd9553ee006b55cad.png', 'Sticker 2026 — création 05'],
+        ['79e7b14db7d9388fc1d1d3797227a618102dae99c76984815b5515240feb3756.png', 'Sticker 2026 — création 06'],
+        ['7bbed5c32629d0a82fb1a6b9cd8b2bc3a17a474e93aec1cd4437a619e9b8d9b2.png', 'Sticker 2026 — création 07'],
+        ['c7f7cc47c300e94585b22d876f6f640a90cf2991924c27ce3856aa46dc975914.png', 'Sticker 2026 — création 08'],
+        ['c8e208fff2f98463758509b5b98ec21b02419a341f29b9f055133241b32609ea.png', 'Sticker 2026 — création 09'],
+        ['cc7f10326c17e7a01663e92e3886a8b7f0705640c5e64ef76fbf140e438d31ed.png', 'Sticker 2026 — création 10'],
+        ['d6bdfc07a3a96b1dd44d9ff75720b92c03dc1862a6e36bf75418ba6cdfe3e5ee.png', 'Sticker 2026 — création 11'],
+        ['dfbb63f2c416d430dca742063219679c07588c535191b2636ff7fe8d9e3320fa.png', 'Sticker 2026 — création 12']
+    ].map(([file, label]) => ({
+        url: `assets/stickers/2026/${file}`,
+        label,
+        source: '2026',
+        isBuiltIn: true
+    })),
     // Collection officielle PS JOHH — mêmes 12 stickers PNG que le pack WhatsApp.
     psJohhStickers: [
         ['ok.png', 'OK'],
@@ -954,6 +986,7 @@ const MediaModule = {
 
         if (filter === 'all' || filter === '2026') {
             this.builtInStickers2026.forEach((sticker) => sources.push(sticker));
+            this.newStickers2026.forEach((sticker) => sources.push(sticker));
         }
 
         if (filter === 'all' || filter === 'psjohh') {
