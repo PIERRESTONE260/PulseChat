@@ -4389,3 +4389,10 @@ html, body {
 .call-control{display:grid;place-items:center;min-width:50px;min-height:50px;cursor:pointer}
 .call-control svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .call-control:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+
+/* Icônes SVG cohérentes pour les actions d'appel et d'épinglage */
+.call-action-btn{width:40px;height:40px;border-radius:12px;color:var(--primary);background:var(--primary-light)}
+.call-action-btn:hover{background:var(--primary-border);color:var(--primary-hover)}
+.call-action-icon{display:block;width:20px;height:20px;flex:0 0 20px}
+.conversation-mini-action .conversation-pin-icon{display:block;width:16px;height:16px;pointer-events:none}
+.conversation-mini-action{display:inline-flex;align-items:center;justify-content:center}
