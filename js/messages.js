@@ -159,9 +159,10 @@ function attachWaveformScrubbing(audioEl, trackEl, options = {}) {
             activeTouchId = null;
             void finish(touchPoint(touch), true);
         };
-        const onMouseDown = (event) => begin({ ...event, pointerId: 'mouse-fallback', pointerType: 'mouse' });
-        const onMouseMove = (event) => move({ ...event, pointerId: 'mouse-fallback' });
-        const onMouseUp = (event) => { void finish({ ...event, pointerId: 'mouse-fallback' }, false); };
+        const mousePoint = (event) => ({ clientX: event.clientX, clientY: event.clientY, pointerId: 'mouse-fallback', pointerType: 'mouse', button: event.button, preventDefault: () => event.preventDefault() });
+        const onMouseDown = (event) => begin(mousePoint(event));
+        const onMouseMove = (event) => move(mousePoint(event));
+        const onMouseUp = (event) => { void finish(mousePoint(event), false); };
 
         trackEl.addEventListener('touchstart', onTouchStart, { passive: false });
         document.addEventListener('touchmove', onTouchMove, { passive: false });
