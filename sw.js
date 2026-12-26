@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v6.1-theme-aware-unread-badges';
+const CACHE_NAME = 'pulsechat-v6.2-personal-conversation-settings';
 const STATIC_ASSETS = [
   './',
   './index.html',
