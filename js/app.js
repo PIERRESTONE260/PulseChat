@@ -702,6 +702,7 @@ const AppController = {
         }
         CallsModule?.setActiveConversation?.(conversationId, peerProfile);
         window.ConversationPreferences?.applyForConversation?.(conversationId);
+        window.PulseSpace?.setConversation?.(conversationId);
 
         if (typeof MessagesModule !== 'undefined' && typeof MessagesModule.openConversationMessages === 'function') {
             await MessagesModule.openConversationMessages(conversationId);
