@@ -2541,7 +2541,13 @@ html, body {
     justify-content: space-between;
     gap: 2px;
     overflow: hidden;
-    pointer-events: none;
+    position: relative;
+    z-index: 3;
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: pointer;
 }
 
 .audio-waveform span {
@@ -2564,6 +2570,7 @@ html, body {
     margin: 0;
     opacity: 0;
     cursor: pointer;
+    pointer-events: none;
 }
 
 .custom-audio-player .audio-waveform span {
