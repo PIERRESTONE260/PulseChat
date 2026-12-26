@@ -313,7 +313,7 @@ const StatusesPageModule = {
                 const filePath = this.currentUserId + '/statuses/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
 
                 const { error: uploadError } = await supabaseClient.storage
-                    .from('chat-media')
+                    .from('pulse-status-media')
                     .upload(filePath, file, {
                         upsert: false,
                         contentType: fileType,
@@ -323,11 +323,8 @@ const StatusesPageModule = {
                 if (uploadError) throw uploadError;
                 uploadedPath = filePath;
 
-                const { data: pubData } = supabaseClient.storage
-                    .from('chat-media')
-                    .getPublicUrl(filePath);
-
-                mediaUrl = pubData?.publicUrl || null;
+                // Le bucket est privé : la base conserve le chemin, pas une URL publique.
+                mediaUrl = filePath;
             }
 
             // created_at et expires_at sont définis par le trigger PostgreSQL :
@@ -352,7 +349,7 @@ const StatusesPageModule = {
             await this.loadStatuses();
         } catch (err) {
             if (uploadedPath) {
-                try { await supabaseClient.storage.from('chat-media').remove([uploadedPath]); }
+                try { await supabaseClient.storage.from('pulse-status-media').remove([uploadedPath]); }
                 catch (cleanupError) { console.warn('Nettoyage du média temporaire impossible :', cleanupError); }
             }
             console.error('Erreur publication statut :', err);
@@ -427,7 +424,20 @@ const StatusesPageModule = {
             if (error) throw error;
             if (requestId !== this._loadRequest) return;
 
-            const all = data || [];
+            const all = await Promise.all((data || []).map(async (st) => {
+                if (!st.media_url || /^https?:\\/\\//i.test(st.media_url)) return st; // anciens médias
+                const remainingSeconds = Math.max(60, Math.floor((Date.parse(st.expires_at) - Date.now()) / 1000));
+                const expiresIn = Math.min(3600, remainingSeconds);
+                const { data: signed, error: signError } = await supabaseClient.storage
+                    .from('pulse-status-media')
+                    .createSignedUrl(st.media_url, expiresIn);
+                if (signError || !signed?.signedUrl) {
+                    console.warn('[Statuses] Média privé indisponible :', signError?.message || 'URL non générée');
+                    return { ...st, media_url: null };
+                }
+                return { ...st, media_url: signed.signedUrl };
+            }));
+            if (requestId !== this._loadRequest) return;
             this.myStatuses = all.filter((st) => st.user_id === this.currentUserId);
             const others = all.filter((st) => st.user_id !== this.currentUserId);
 
@@ -591,16 +601,18 @@ const StatusesPageModule = {
             const { error } = await deleteQuery;
             if (error) throw error;
 
-            // Supprime aussi le fichier (photo / vidéo) du stockage, si possible
+            // Le chemin est conservé dans media_url en base ; les URL signées
+            // ne servent qu'à l'affichage et ne sont jamais enregistrées.
             if (st.media_url) {
                 try {
-                    const marker = '/chat-media/';
-                    const pos = st.media_url.indexOf(marker);
-                    if (pos !== -1) {
-                        const path = decodeURIComponent(st.media_url.substring(pos + marker.length).split('?')[0]);
-                        if (path.startsWith(`${this.currentUserId}/`)) {
-                            await supabaseClient.storage.from('chat-media').remove([path]);
-                        }
+                    let path = st.media_url;
+                    if (/^https?:\\/\\//i.test(path)) {
+                        const marker = '/pulse-status-media/';
+                        const pos = path.indexOf(marker);
+                        path = pos === -1 ? '' : decodeURIComponent(path.substring(pos + marker.length).split('?')[0]);
+                    }
+                    if (path.startsWith(`${this.currentUserId}/`) && !path.includes('..')) {
+                        await supabaseClient.storage.from('pulse-status-media').remove([path]);
                     }
                 } catch (e) {
                     console.warn('Fichier du statut non supprimé :', e);
