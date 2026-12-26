@@ -25,6 +25,7 @@ const StatusesPageModule = {
     activeStatusIndex: 0,
     statusChannel: null,
     _loadRequest: 0,
+    _viewerRefreshTimer: null,
     _pendingSeenIds: new Set(),
     activeStatusFilter: 'all',
 
@@ -426,16 +427,22 @@ const StatusesPageModule = {
 
             const all = await Promise.all((data || []).map(async (st) => {
                 if (!st.media_url || /^https?:\/\//i.test(st.media_url)) return st; // anciens médias
-                const remainingSeconds = Math.max(60, Math.floor((Date.parse(st.expires_at) - Date.now()) / 1000));
+                const mediaPath = st.media_url;
+                const remainingSeconds = Math.max(1, Math.floor((Date.parse(st.expires_at) - Date.now()) / 1000));
                 const expiresIn = Math.min(3600, remainingSeconds);
                 const { data: signed, error: signError } = await supabaseClient.storage
                     .from('pulse-status-media')
-                    .createSignedUrl(st.media_url, expiresIn);
+                    .createSignedUrl(mediaPath, expiresIn);
                 if (signError || !signed?.signedUrl) {
                     console.warn('[Statuses] Média privé indisponible :', signError?.message || 'URL non générée');
                     return { ...st, media_url: null };
                 }
-                return { ...st, media_url: signed.signedUrl };
+                return {
+                    ...st,
+                    media_path: mediaPath,
+                    media_url: signed.signedUrl,
+                    media_url_expires_at: Date.now() + expiresIn * 1000
+                };
             }));
             if (requestId !== this._loadRequest) return;
             this.myStatuses = all.filter((st) => st.user_id === this.currentUserId);
@@ -1090,6 +1097,11 @@ const StatusesPageModule = {
         const fill = this.buildProgress(group.items.length, statusIdx, isVideo, durationMs);
         modal.classList.remove('hidden', 'paused');
 
+        if (st.media_path) {
+            const mediaEl = bodyEl.querySelector('img, video, audio');
+            this.scheduleViewerMediaRefresh(st, mediaEl);
+        }
+
         if (isVideo && st.media_type === 'audio') {
             const audio = bodyEl.querySelector('audio');
             if (audio) {
@@ -1119,6 +1131,64 @@ const StatusesPageModule = {
                 this.stepViewer(1);
             });
         }
+    },
+
+    async refreshViewerMediaUrl(st, mediaEl) {
+        if (!st?.media_path || !mediaEl || !mediaEl.isConnected) return;
+        const expiresAt = Date.parse(st.expires_at);
+        const remainingSeconds = Math.floor((expiresAt - Date.now()) / 1000);
+        // Ne pas renouveler un lien pour un statut qui va lui-même expirer.
+        if (!Number.isFinite(remainingSeconds) || remainingSeconds <= 90) return;
+
+        const expiresIn = Math.min(3600, remainingSeconds);
+        const { data, error } = await supabaseClient.storage
+            .from('pulse-status-media')
+            .createSignedUrl(st.media_path, expiresIn);
+        if (error || !data?.signedUrl || !mediaEl.isConnected) {
+            console.warn('[Statuses] Renouvellement du lien média impossible :', error?.message || 'URL non générée');
+            return;
+        }
+
+        const currentGroup = this.viewerGroups[this.activeGroupIndex];
+        const currentStatus = currentGroup?.items[this.activeStatusIndex];
+        if (!currentStatus || currentStatus.id !== st.id || Date.parse(st.expires_at) <= Date.now()) return;
+
+        const isMediaElement = mediaEl instanceof HTMLMediaElement;
+        const wasPlaying = isMediaElement && !mediaEl.paused;
+        const currentTime = isMediaElement ? mediaEl.currentTime : 0;
+        currentStatus.media_url = data.signedUrl;
+        currentStatus.media_url_expires_at = Date.now() + expiresIn * 1000;
+        mediaEl.src = data.signedUrl;
+
+        if (isMediaElement) {
+            mediaEl.addEventListener('loadedmetadata', () => {
+                if (Number.isFinite(currentTime) && currentTime > 0 && currentTime < mediaEl.duration) {
+                    mediaEl.currentTime = currentTime;
+                }
+                if (wasPlaying) {
+                    const playback = mediaEl.play();
+                    if (playback?.catch) playback.catch(() => {});
+                }
+            }, { once: true });
+            mediaEl.load();
+        }
+    },
+
+    scheduleViewerMediaRefresh(st, mediaEl) {
+        clearTimeout(this._viewerRefreshTimer);
+        this._viewerRefreshTimer = null;
+        if (!st?.media_path || !mediaEl) return;
+
+        const expiresAt = Number(st.media_url_expires_at || 0);
+        const remainingMs = expiresAt - Date.now();
+        if (remainingMs <= 90000) return;
+
+        this._viewerRefreshTimer = setTimeout(async () => {
+            await this.refreshViewerMediaUrl(st, mediaEl);
+            if (mediaEl.isConnected && Date.parse(st.expires_at) > Date.now()) {
+                this.scheduleViewerMediaRefresh(st, mediaEl);
+            }
+        }, Math.max(1000, remainingMs - 60000));
     },
 
     stepViewer(delta) {
@@ -1152,6 +1222,8 @@ const StatusesPageModule = {
 
         modal.classList.add('hidden');
         modal.classList.remove('paused');
+        clearTimeout(this._viewerRefreshTimer);
+        this._viewerRefreshTimer = null;
 
         const bodyEl = document.getElementById('status-viewer-body');
         if (bodyEl) {
