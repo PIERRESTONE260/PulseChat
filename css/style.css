@@ -4580,3 +4580,30 @@ html, body {
 .pulse-space-trigger{font-weight:900;color:var(--primary);font-size:1.15rem}
 @media(max-width:520px){.pulse-space-panel{padding:14px 12px 20px}.pulse-space-form{flex-direction:column}.pulse-space-form button{width:100%}.pulse-space-heading h2{font-size:1.15rem}}
 
+
+
+/* Images d’arrière-plan importées : l’image ne remplace jamais le thème global. */
+.messages-container[data-personal-chat-style="true"] {
+  background-color: var(--pc-chat-wallpaper) !important;
+  background-image: var(--pc-chat-bg-image, none) !important;
+  background-position: center center !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  background-attachment: local !important;
+}
+.conversation-pref-background {
+  display:grid; gap:9px; padding:13px; border:1px solid var(--border-color);
+  border-radius:14px; background:var(--bg-gray-50);
+}
+.conversation-pref-background > p,.conversation-pref-background > small { color:var(--text-secondary); font-size:.78rem; margin:0; }
+.conversation-pref-mode { display:grid; gap:8px; }
+.conversation-pref-mode label { display:flex; align-items:center; gap:8px; font-weight:550; }
+.conversation-pref-mode input { accent-color:var(--primary); }
+.conversation-pref-upload {
+  display:flex !important; align-items:center; justify-content:center; min-height:44px;
+  padding:10px 12px; border:1px dashed var(--primary); border-radius:10px;
+  color:var(--primary) !important; background:var(--bg-white); cursor:pointer; text-align:center;
+}
+.conversation-pref-upload input { width:100%; font-size:.78rem; }
+.conversation-pref-status { min-height:18px; font-size:.78rem; color:var(--success); overflow-wrap:anywhere; }
+.conversation-pref-status.error { color:var(--danger); }
