@@ -147,6 +147,7 @@ const SettingsModule = {
         this.registerSection({ id: 'account', title: 'Mon compte', order: 10, render: (body) => this.renderAccount(body) });
         this.registerSection({ id: 'contacts', title: 'Contacts', order: 20, render: (body) => this.renderContactsSection(body) });
         this.registerSection({ id: 'appearance', title: 'Apparence', order: 30, render: (body) => this.renderAppearance(body) });
+        this.registerSection({ id: 'themes', title: 'Thèmes des conversations', order: 32, render: (body) => this.renderConversationThemes(body) });
         this.registerSection({ id: 'notifications', title: 'Notifications', order: 35, render: (body) => this.renderNotifications(body) });
         this.registerSection({ id: 'privacy', title: 'Confidentialité et sécurité', order: 40, render: (body) => this.renderPrivacy(body) });
         this.registerSection({ id: 'session', title: 'Session', order: 100, render: (body) => this.renderSession(body) });
@@ -357,6 +358,9 @@ const SettingsModule = {
                 break;
             case 'chat-wallpaper-style':
                 this.setChatWallpaperStyle(el.dataset.value);
+                break;
+            case 'conversation-theme':
+                this.setConversationTheme(el.dataset.value);
                 break;
             case 'chat-bubble-style':
                 this.setChatBubbleStyle(el.dataset.value);
@@ -836,10 +840,11 @@ const SettingsModule = {
                 fontSize: ['90','100','110','120'].includes(String(saved.fontSize)) ? String(saved.fontSize) : '100',
                 wallpaper: ['plain','sand','mint','night'].includes(saved.wallpaper) ? saved.wallpaper : 'plain',
                 wallpaperStyle: /^wallpaper-\d{2}$/.test(saved.wallpaperStyle || '') ? saved.wallpaperStyle : 'wallpaper-01',
+                conversationTheme: ['none','moonlight','digital-studio','rainy-night'].includes(saved.conversationTheme) ? saved.conversationTheme : 'none',
                 bubbleStyle: /^bubble-\d{2}$/.test(saved.bubbleStyle || '') ? saved.bubbleStyle : 'bubble-01'
             };
         } catch (_) {
-            this.generalPrefs = { fontSize: '100', wallpaper: 'plain', wallpaperStyle: 'wallpaper-01', bubbleStyle: 'bubble-01' };
+            this.generalPrefs = { fontSize: '100', wallpaper: 'plain', wallpaperStyle: 'wallpaper-01', conversationTheme: 'none', bubbleStyle: 'bubble-01' };
         }
         this.applyComfortPrefs();
     },
@@ -859,6 +864,7 @@ const SettingsModule = {
         const root = document.documentElement;
         root.setAttribute('data-chat-wallpaper', this.generalPrefs.wallpaper || 'plain');
         root.setAttribute('data-chat-wallpaper-style', /^wallpaper-\d{2}$/.test(this.generalPrefs.wallpaperStyle || '') ? this.generalPrefs.wallpaperStyle : 'wallpaper-01');
+        root.setAttribute('data-chat-image-theme', ['none','moonlight','digital-studio','rainy-night'].includes(this.generalPrefs.conversationTheme) ? this.generalPrefs.conversationTheme : 'none');
         root.setAttribute('data-chat-bubble-style', /^bubble-\d{2}$/.test(this.generalPrefs.bubbleStyle || '') ? this.generalPrefs.bubbleStyle : 'bubble-01');
     },
 
@@ -1188,6 +1194,38 @@ const SettingsModule = {
         this.applyComfortPrefs();
         this.saveGeneralPrefs();
         this.rerenderSection('appearance');
+    },
+
+    renderConversationThemes(body) {
+        const themes = [
+            { id: 'none', name: 'Classique', detail: 'Fond actuel de PulseChat', preview: 'classic' },
+            { id: 'moonlight', name: 'Clair de lune', detail: 'Ambiance nocturne et poétique', preview: 'moon' },
+            { id: 'digital-studio', name: 'Studio numérique', detail: 'Technologie et lumière bleue', preview: 'studio' },
+            { id: 'rainy-night', name: 'Pluie nocturne', detail: 'Ville sous la pluie, ambiance cinéma', preview: 'rain' }
+        ];
+        const active = this.generalPrefs.conversationTheme || 'none';
+        body.innerHTML = `
+            <p class="settings-help">Ces thèmes changent uniquement le fond derrière les messages. Ils ne modifient pas les menus, les profils ou les couleurs générales de PulseChat.</p>
+            <div class="conversation-theme-grid" role="group" aria-label="Thèmes d’arrière-plan des conversations">
+                ${themes.map(theme => `
+                    <button type="button" class="conversation-theme-option ${active === theme.id ? 'active' : ''}" data-act="conversation-theme" data-value="${theme.id}" aria-pressed="${active === theme.id}">
+                        <span class="conversation-theme-preview theme-preview-${theme.preview}" aria-hidden="true">
+                            <i class="theme-bubble theme-bubble-in"></i><i class="theme-bubble theme-bubble-out"></i><i class="theme-bubble theme-bubble-in short"></i>
+                        </span>
+                        <span class="conversation-theme-copy"><strong>${theme.name}</strong><small>${theme.detail}</small></span>
+                        <span class="chat-option-check">${active === theme.id ? '✓' : ''}</span>
+                    </button>
+                `).join('')}
+            </div>
+        `;
+    },
+
+    setConversationTheme(value) {
+        const allowed = ['none', 'moonlight', 'digital-studio', 'rainy-night'];
+        this.generalPrefs.conversationTheme = allowed.includes(value) ? value : 'none';
+        this.applyComfortPrefs();
+        this.saveGeneralPrefs();
+        this.rerenderSection('themes');
     },
 
     setChatBubbleStyle(value) {
