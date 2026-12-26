@@ -1,4 +1,137 @@
 /**
+ * Scrubbing tactile/pointeur d'une waveform audio.
+ * Le geste est capturé uniquement sur la piste, sans désactiver le scroll du chat ailleurs.
+ */
+function attachWaveformScrubbing(audioEl, trackEl, options = {}) {
+    if (!audioEl || !trackEl || trackEl.dataset.scrubBound === 'true') return () => {};
+    trackEl.dataset.scrubBound = 'true';
+
+    const getDuration = () => Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 0;
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const throttleMs = Math.max(60, Number(options.throttleMs) || 100);
+    let pointerId = null;
+    let isScrubbing = false;
+    let wasPlaying = false;
+    let previewTime = 0;
+    let lastSeekAt = 0;
+    let seekTimer = 0;
+
+    const timeFromEvent = (event) => {
+        const duration = getDuration();
+        const rect = trackEl.getBoundingClientRect();
+        if (!duration || !rect.width) return null;
+        const ratio = clamp((event.clientX - rect.left) / rect.width, 0, 1);
+        return ratio * duration;
+    };
+
+    const seekAudio = (time, exact = false) => {
+        const duration = getDuration();
+        if (!duration) return;
+        const target = clamp(time, 0, duration);
+        try {
+            if (!exact && typeof audioEl.fastSeek === 'function') audioEl.fastSeek(target);
+            else audioEl.currentTime = target;
+        } catch (error) {
+            // Certains flux refusent fastSeek : currentTime reste le fallback.
+            try { audioEl.currentTime = target; } catch (_) {}
+        }
+    };
+
+    const renderPreview = (time) => {
+        previewTime = time;
+        options.onPreview?.(time, getDuration());
+    };
+
+    const scheduleSeek = (time) => {
+        const now = performance.now();
+        const elapsed = now - lastSeekAt;
+        if (elapsed >= throttleMs) {
+            lastSeekAt = now;
+            seekAudio(time, false);
+        } else {
+            clearTimeout(seekTimer);
+            seekTimer = window.setTimeout(() => {
+                if (!isScrubbing) return;
+                lastSeekAt = performance.now();
+                seekAudio(previewTime, false);
+            }, throttleMs - elapsed);
+        }
+    };
+
+    const begin = (event) => {
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        if (pointerId !== null || !getDuration()) return;
+        const target = timeFromEvent(event);
+        if (target === null) return;
+        pointerId = event.pointerId;
+        isScrubbing = true;
+        wasPlaying = !audioEl.paused && !audioEl.ended;
+        lastSeekAt = 0;
+        clearTimeout(seekTimer);
+        try { trackEl.setPointerCapture(event.pointerId); } catch (_) {}
+        event.preventDefault();
+        options.onScrubStart?.();
+        if (wasPlaying) audioEl.pause();
+        renderPreview(target);
+        scheduleSeek(target);
+    };
+
+    const move = (event) => {
+        if (!isScrubbing || event.pointerId !== pointerId) return;
+        const target = timeFromEvent(event);
+        if (target === null) return;
+        event.preventDefault();
+        renderPreview(target);
+        scheduleSeek(target);
+    };
+
+    const finish = async (event, cancelled = false) => {
+        if (!isScrubbing || event.pointerId !== pointerId) return;
+        const target = timeFromEvent(event);
+        if (target !== null) renderPreview(target);
+        const finalTime = previewTime;
+        clearTimeout(seekTimer);
+        isScrubbing = false;
+        const capturedId = pointerId;
+        pointerId = null;
+        seekAudio(finalTime, true);
+        options.onCommit?.(finalTime, getDuration(), { cancelled });
+        options.onScrubEnd?.();
+        try {
+            if (trackEl.hasPointerCapture?.(capturedId)) trackEl.releasePointerCapture(capturedId);
+        } catch (_) {}
+        if (wasPlaying) {
+            try {
+                await audioEl.play();
+                options.onResume?.();
+            } catch (error) {
+                options.onPlayError?.(error);
+            }
+        }
+        wasPlaying = false;
+    };
+
+    const onDown = (event) => begin(event);
+    const onMove = (event) => move(event);
+    const onUp = (event) => { void finish(event, false); };
+    const onCancel = (event) => { void finish(event, true); };
+
+    trackEl.addEventListener('pointerdown', onDown);
+    trackEl.addEventListener('pointermove', onMove);
+    trackEl.addEventListener('pointerup', onUp);
+    trackEl.addEventListener('pointercancel', onCancel);
+
+    return () => {
+        clearTimeout(seekTimer);
+        trackEl.removeEventListener('pointerdown', onDown);
+        trackEl.removeEventListener('pointermove', onMove);
+        trackEl.removeEventListener('pointerup', onUp);
+        trackEl.removeEventListener('pointercancel', onCancel);
+        delete trackEl.dataset.scrubBound;
+    };
+}
+
+/**
  * GESTION DES MESSAGES EN TEMPS RÉEL V2.2
  * (Texte, Audio, Photo, Vidéo, Document, Sticker, GIF, Citation, Édition, Suppression,
  *  Favoris, Brouillons par conversation, Bouton Descendre en bas, Copie rapide,
@@ -677,9 +810,10 @@ const MessagesModule = {
 
         audio.addEventListener('loadedmetadata', syncDuration);
         audio.addEventListener('durationchange', syncDuration);
-        audio.addEventListener('timeupdate', () => updateProgress());
+        audio.addEventListener('timeupdate', () => { if (!isScrubbing) updateProgress(); });
         audio.addEventListener('seeking', () => player.classList.add('is-seeking'));
         audio.addEventListener('seeked', () => {
+            if (isScrubbing) return;
             player.classList.remove('is-seeking');
             updateProgress();
         });
@@ -733,42 +867,30 @@ const MessagesModule = {
             }
         });
 
-        const seekFromPointer = (event) => {
-            const duration = getDuration();
-            if (!duration || !waveformWrap) return;
-            const rect = waveformWrap.getBoundingClientRect();
-            if (!rect.width) return;
-            const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-            const targetTime = ratio * duration;
-            slider.value = String(ratio * 100);
-            audio.currentTime = targetTime;
-            updateProgress(targetTime);
-        };
-
-        if (waveformWrap) {
-            waveformWrap.addEventListener('pointerdown', (event) => {
-                if (event.pointerType === 'mouse' && event.button !== 0) return;
-                if (slider.disabled) return;
-                event.preventDefault();
-                waveformWrap.setPointerCapture?.(event.pointerId);
+        let isScrubbing = false;
+        attachWaveformScrubbing(audio, waveform, {
+            throttleMs: 100,
+            onScrubStart: () => {
+                isScrubbing = true;
                 player.classList.add('is-seeking');
-                seekFromPointer(event);
-            });
-            waveformWrap.addEventListener('pointermove', (event) => {
-                if (!waveformWrap.hasPointerCapture?.(event.pointerId)) return;
-                event.preventDefault();
-                seekFromPointer(event);
-            });
-            const finishSeek = (event) => {
-                if (waveformWrap.hasPointerCapture?.(event.pointerId)) {
-                    waveformWrap.releasePointerCapture(event.pointerId);
-                }
+            },
+            onPreview: (time, duration) => {
+                if (!duration) return;
+                updateProgress(time);
+            },
+            onCommit: (time) => {
+                updateProgress(time);
+            },
+            onScrubEnd: () => {
+                isScrubbing = false;
                 player.classList.remove('is-seeking');
-            };
-            waveformWrap.addEventListener('pointerup', finishSeek);
-            waveformWrap.addEventListener('pointercancel', finishSeek);
-            waveformWrap.addEventListener('lostpointercapture', () => player.classList.remove('is-seeking'));
-        }
+            },
+            onPlayError: (error) => {
+                console.warn('Reprise du vocal impossible après déplacement :', error);
+                timeDisplay.textContent = 'Lecture indisponible';
+                player.classList.add('has-audio-error');
+            }
+        });
 
         slider.addEventListener('input', () => {
             const duration = getDuration();
