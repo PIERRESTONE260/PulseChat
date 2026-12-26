@@ -425,7 +425,7 @@ const StatusesPageModule = {
             if (requestId !== this._loadRequest) return;
 
             const all = await Promise.all((data || []).map(async (st) => {
-                if (!st.media_url || /^https?:\\/\\//i.test(st.media_url)) return st; // anciens médias
+                if (!st.media_url || /^https?:\/\//i.test(st.media_url)) return st; // anciens médias
                 const remainingSeconds = Math.max(60, Math.floor((Date.parse(st.expires_at) - Date.now()) / 1000));
                 const expiresIn = Math.min(3600, remainingSeconds);
                 const { data: signed, error: signError } = await supabaseClient.storage
@@ -606,7 +606,7 @@ const StatusesPageModule = {
             if (st.media_url) {
                 try {
                     let path = st.media_url;
-                    if (/^https?:\\/\\//i.test(path)) {
+                    if (/^https?:\/\//i.test(path)) {
                         const marker = '/pulse-status-media/';
                         const pos = path.indexOf(marker);
                         path = pos === -1 ? '' : decodeURIComponent(path.substring(pos + marker.length).split('?')[0]);
