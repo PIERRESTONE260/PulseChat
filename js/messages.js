@@ -115,18 +115,84 @@ function attachWaveformScrubbing(audioEl, trackEl, options = {}) {
     const onMove = (event) => move(event);
     const onUp = (event) => { void finish(event, false); };
     const onCancel = (event) => { void finish(event, true); };
+    const supportsPointer = typeof window !== 'undefined' && 'PointerEvent' in window;
 
-    trackEl.addEventListener('pointerdown', onDown);
-    trackEl.addEventListener('pointermove', onMove);
-    trackEl.addEventListener('pointerup', onUp);
-    trackEl.addEventListener('pointercancel', onCancel);
+    // Modern browsers (Android Chrome, Samsung Internet, iOS/iPadOS Safari, Edge, Firefox).
+    if (supportsPointer) {
+        trackEl.addEventListener('pointerdown', onDown);
+        trackEl.addEventListener('pointermove', onMove);
+        trackEl.addEventListener('pointerup', onUp);
+        trackEl.addEventListener('pointercancel', onCancel);
+        trackEl.addEventListener('lostpointercapture', onCancel);
+    } else {
+        // Fallback for older mobile browsers: keep tracking on document when the finger leaves the bar.
+        let activeTouchId = null;
+        const touchPoint = (touch) => touch ? ({ clientX: touch.clientX, clientY: touch.clientY, pointerId: 'touch-fallback', pointerType: 'touch', button: 0, preventDefault: () => {} }) : null;
+        const findTouch = (list, id) => Array.from(list || []).find((touch) => touch.identifier === id);
+        const onTouchStart = (event) => {
+            if (activeTouchId !== null || !event.changedTouches.length) return;
+            const touch = event.changedTouches[0];
+            activeTouchId = touch.identifier;
+            begin(touchPoint(touch));
+            if (isScrubbing) event.preventDefault();
+        };
+        const onTouchMove = (event) => {
+            if (activeTouchId === null) return;
+            const touch = findTouch(event.touches, activeTouchId);
+            if (touch && isScrubbing) {
+                move(touchPoint(touch));
+                event.preventDefault();
+            }
+        };
+        const onTouchEnd = (event) => {
+            if (activeTouchId === null) return;
+            const touch = findTouch(event.changedTouches, activeTouchId);
+            if (!touch) return;
+            const point = touchPoint(touch);
+            activeTouchId = null;
+            void finish(point, false);
+        };
+        const onTouchCancel = (event) => {
+            if (activeTouchId === null) return;
+            const touch = findTouch(event.changedTouches, activeTouchId);
+            if (!touch) return;
+            activeTouchId = null;
+            void finish(touchPoint(touch), true);
+        };
+        const onMouseDown = (event) => begin({ ...event, pointerId: 'mouse-fallback', pointerType: 'mouse' });
+        const onMouseMove = (event) => move({ ...event, pointerId: 'mouse-fallback' });
+        const onMouseUp = (event) => { void finish({ ...event, pointerId: 'mouse-fallback' }, false); };
+
+        trackEl.addEventListener('touchstart', onTouchStart, { passive: false });
+        document.addEventListener('touchmove', onTouchMove, { passive: false });
+        document.addEventListener('touchend', onTouchEnd, { passive: false });
+        document.addEventListener('touchcancel', onTouchCancel, { passive: false });
+        trackEl.addEventListener('mousedown', onMouseDown);
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+
+        var removeLegacyListeners = () => {
+            trackEl.removeEventListener('touchstart', onTouchStart);
+            document.removeEventListener('touchmove', onTouchMove);
+            document.removeEventListener('touchend', onTouchEnd);
+            document.removeEventListener('touchcancel', onTouchCancel);
+            trackEl.removeEventListener('mousedown', onMouseDown);
+            document.removeEventListener('mousemove', onMouseMove);
+            document.removeEventListener('mouseup', onMouseUp);
+        };
+    }
 
     return () => {
         clearTimeout(seekTimer);
-        trackEl.removeEventListener('pointerdown', onDown);
-        trackEl.removeEventListener('pointermove', onMove);
-        trackEl.removeEventListener('pointerup', onUp);
-        trackEl.removeEventListener('pointercancel', onCancel);
+        if (supportsPointer) {
+            trackEl.removeEventListener('pointerdown', onDown);
+            trackEl.removeEventListener('pointermove', onMove);
+            trackEl.removeEventListener('pointerup', onUp);
+            trackEl.removeEventListener('pointercancel', onCancel);
+            trackEl.removeEventListener('lostpointercapture', onCancel);
+        } else if (typeof removeLegacyListeners === 'function') {
+            removeLegacyListeners();
+        }
         delete trackEl.dataset.scrubBound;
     };
 }
