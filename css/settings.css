@@ -839,3 +839,43 @@
 @media (prefers-reduced-motion:reduce) {
     .chat-wallpaper-option,.chat-bubble-option { transition:none; }
 }
+
+
+/* PULSECHAT — onglet dédié aux fonds des conversations */
+.conversation-theme-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.conversation-theme-option {
+    position:relative; display:flex; flex-direction:column; gap:9px; min-width:0;
+    padding:8px; border:1px solid var(--border-color); border-radius:15px;
+    background:var(--bg-white); color:var(--text-main); text-align:left; cursor:pointer;
+    transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.conversation-theme-option.active { border:2px solid var(--primary); padding:7px; box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 13%,transparent); }
+.conversation-theme-preview { position:relative; display:block; height:118px; overflow:hidden; border-radius:10px; isolation:isolate; }
+.theme-preview-classic { background:radial-gradient(circle at 20% 20%,#dbeafe 0 2px,transparent 3px),linear-gradient(135deg,#eaf1fa,#cbd8e8); }
+.theme-preview-moon { background:radial-gradient(circle at 50% 28%,#fff8d8 0 16px,rgba(255,248,216,.22) 17px 33px,transparent 34px),radial-gradient(ellipse at 50% 100%,#233c5a 0 25%,transparent 65%),linear-gradient(160deg,#071326,#344e70 65%,#111827); }
+.theme-preview-studio { background:radial-gradient(ellipse at 80% 25%,rgba(34,211,238,.7),transparent 34%),linear-gradient(125deg,#081426,#174c72 55%,#071426); }
+.theme-preview-rain { background:radial-gradient(ellipse at 78% 30%,rgba(248,113,113,.65),transparent 15%),radial-gradient(ellipse at 20% 75%,rgba(56,189,248,.55),transparent 30%),linear-gradient(145deg,#07111f,#263d53 58%,#0b1522); }
+.theme-bubble { position:absolute; display:block; width:46%; height:19px; border-radius:12px 12px 12px 3px; background:rgba(255,255,255,.82); box-shadow:0 4px 12px rgba(0,0,0,.16); left:10px; top:20px; }
+.theme-bubble-out { width:42%; left:auto; right:10px; top:49px; border-radius:12px 12px 3px 12px; background:rgba(38,125,224,.92); }
+.theme-bubble.short { width:29%; top:78px; height:15px; }
+.conversation-theme-copy { display:flex; flex-direction:column; gap:3px; padding:0 2px 3px; }
+.conversation-theme-copy strong { font-size:.84rem; font-weight:750; }
+.conversation-theme-copy small { color:var(--text-secondary); font-size:.72rem; line-height:1.35; }
+@media(max-width:420px) { .conversation-theme-grid { gap:8px; } .conversation-theme-preview { height:96px; } }
+
+/* Les fonds personnalisés restent confinés à la zone des messages. */
+:root[data-chat-image-theme="moonlight"] .messages-container {
+    background-color:#09182d;
+    background-image:radial-gradient(circle at 50% 18%,rgba(248,244,220,.28) 0 2px,transparent 3px),radial-gradient(ellipse at 50% 0%,rgba(117,151,195,.25),transparent 55%),linear-gradient(160deg,#071326 0%,#263e5d 58%,#101c30 100%);
+    background-size:38px 38px,100% 100%,cover;
+}
+:root[data-chat-image-theme="digital-studio"] .messages-container {
+    background-color:#071426;
+    background-image:radial-gradient(ellipse at 78% 24%,rgba(34,211,238,.22),transparent 36%),radial-gradient(ellipse at 12% 82%,rgba(59,130,246,.2),transparent 40%),linear-gradient(130deg,#071426 0%,#123d5c 52%,#08172a 100%);
+    background-size:cover;
+}
+:root[data-chat-image-theme="rainy-night"] .messages-container {
+    background-color:#0b1725;
+    background-image:radial-gradient(ellipse at 80% 30%,rgba(248,113,113,.17),transparent 22%),radial-gradient(ellipse at 15% 75%,rgba(56,189,248,.18),transparent 30%),repeating-linear-gradient(105deg,transparent 0 18px,rgba(191,219,254,.07) 19px,transparent 20px),linear-gradient(145deg,#07111f,#263d53 58%,#0b1522);
+    background-size:cover;
+}
