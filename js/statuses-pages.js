@@ -1028,6 +1028,14 @@ const StatusesPageModule = {
         this.activeStatusIndex = statusIdx;
 
         const st = group.items[statusIdx];
+        // Une consultation compte dès l'ouverture, même si l'utilisateur passe
+        // manuellement au statut suivant ou ferme le lecteur avant la fin.
+        if (Date.parse(st.expires_at) <= Date.now()) {
+            this.loadStatuses();
+            this.closeViewer();
+            return;
+        }
+        void this.completeStatusView(st.id, group);
 
         const esc = (v) => UsersModule.escapeHtml(v);
         const name = group.profile.full_name || 'Correspondant';
