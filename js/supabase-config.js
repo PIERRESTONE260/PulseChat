@@ -20,6 +20,7 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_
         detectSessionInUrl: true
     }
 });
+window.supabaseClient = supabaseClient;
 
 /**
  * Utilitaires partagés dans toute l'application
