@@ -148,6 +148,7 @@ const SettingsModule = {
         this.registerSection({ id: 'contacts', title: 'Contacts', order: 20, render: (body) => this.renderContactsSection(body) });
         this.registerSection({ id: 'appearance', title: 'Apparence', order: 30, render: (body) => this.renderAppearance(body) });
         this.registerSection({ id: 'themes', title: 'Thèmes des conversations', order: 32, render: (body) => this.renderConversationThemes(body) });
+        this.registerSection({ id: 'bubbles', title: 'Bulles de messages', order: 34, render: (body) => this.renderBubbleStyles(body) });
         this.registerSection({ id: 'notifications', title: 'Notifications', order: 35, render: (body) => this.renderNotifications(body) });
         this.registerSection({ id: 'privacy', title: 'Confidentialité et sécurité', order: 40, render: (body) => this.renderPrivacy(body) });
         this.registerSection({ id: 'session', title: 'Session', order: 100, render: (body) => this.renderSession(body) });
@@ -1148,14 +1149,7 @@ const SettingsModule = {
                     </button>`).join('')}
                 </div>
             </section>
-            <section class="chat-customization-section">
-                <div class="chat-customization-heading"><strong>10 modèles de bulles</strong><span>Style des messages envoyés et reçus</span></div>
-                <div class="chat-bubble-grid" role="group" aria-label="Dix modèles de bulles de discussion">
-                    ${bubbles.map(([id,name]) => `<button type="button" class="chat-bubble-option ${activeBubble===id?'active':''}" data-act="chat-bubble-style" data-value="${id}" aria-pressed="${activeBubble===id}">
-                        <span class="chat-bubble-preview ${id}" aria-hidden="true"><span class="preview-bubble incoming"></span><span class="preview-bubble outgoing"></span></span><span class="chat-bubble-name">${name}</span><span class="chat-option-check">${activeBubble===id?'✓':''}</span>
-                    </button>`).join('')}
-                </div>
-            </section>
+
             <div class="settings-row settings-appearance-row" style="margin-top:18px">
                 <div class="settings-row-text"><strong>Couleur d’accent secondaire</strong><span class="settings-sub">Personnalisez certains boutons et accents.</span></div>
                 <div class="settings-accent-options" role="group" aria-label="Couleur principale">
@@ -1220,6 +1214,28 @@ const SettingsModule = {
         `;
     },
 
+    renderBubbleStyles(body) {
+        const bubbles = [
+            ['bubble-01','Pulse arrondie'],['bubble-02','WhatsApp classique'],
+            ['bubble-03','Carré moderne'],['bubble-04','Contour fin'],
+            ['bubble-05','Verre dépoli'],['bubble-06','Relief doux'],
+            ['bubble-07','Minimaliste'],['bubble-08','Capsule'],
+            ['bubble-09','Dégradé dynamique'],['bubble-10','Double contour']
+        ];
+        const activeBubble = this.generalPrefs.bubbleStyle || 'bubble-01';
+        body.innerHTML = `
+            <p class="settings-help">Choisissez le style des bulles de messages envoyés et reçus. Le changement est immédiat et enregistré sur cet appareil.</p>
+            <section class="chat-customization-section">
+                <div class="chat-customization-heading"><strong>10 modèles de bulles</strong><span>Inspirés de ta référence visuelle</span></div>
+                <div class="chat-bubble-grid" role="group" aria-label="Dix modèles de bulles de discussion">
+                    ${bubbles.map(([id,name]) => `<button type="button" class="chat-bubble-option ${activeBubble===id?'active':''}" data-act="chat-bubble-style" data-value="${id}" aria-pressed="${activeBubble===id}">
+                        <span class="chat-bubble-preview ${id}" aria-hidden="true"><span class="preview-bubble incoming"></span><span class="preview-bubble outgoing"></span></span><span class="chat-bubble-name">${name}</span><span class="chat-option-check">${activeBubble===id?'✓':''}</span>
+                    </button>`).join('')}
+                </div>
+            </section>
+        `;
+    },
+
     setConversationTheme(value) {
         const allowed = ['none', 'moonlight', 'digital-studio', 'rainy-night'];
         this.generalPrefs.conversationTheme = allowed.includes(value) ? value : 'none';
@@ -1232,7 +1248,7 @@ const SettingsModule = {
         this.generalPrefs.bubbleStyle = /^bubble-(0[1-9]|10)$/.test(value) ? value : 'bubble-01';
         this.applyComfortPrefs();
         this.saveGeneralPrefs();
-        this.rerenderSection('appearance');
+        this.rerenderSection('bubbles');
     },
 
     setAccent(value) {
