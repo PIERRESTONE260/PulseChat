@@ -4527,3 +4527,29 @@ html, body {
     font-variant-numeric:tabular-nums;
 }
 
+/* Personnalisation locale et indépendante de chaque discussion */
+.messages-container[data-personal-chat-style="true"] { background:var(--pc-chat-wallpaper) !important; }
+.messages-container[data-personal-chat-style="true"] .message-row.sent .message-bubble {
+  background:var(--pc-chat-outgoing) !important; border-radius:var(--pc-chat-radius) !important;
+  font-size:var(--pc-chat-font-size) !important;
+}
+.messages-container[data-personal-chat-style="true"] .message-row.received .message-bubble {
+  background:var(--pc-chat-incoming) !important; border-radius:var(--pc-chat-radius) !important;
+  font-size:var(--pc-chat-font-size) !important;
+}
+.conversation-preferences-modal { position:fixed; inset:0; z-index:1200; display:grid; place-items:center; padding:16px; }
+.conversation-preferences-modal.hidden { display:none; }
+.conversation-preferences-backdrop { position:absolute; inset:0; background:rgba(2,6,23,.62); backdrop-filter:blur(3px); }
+.conversation-preferences-card { position:relative; width:min(100%,440px); max-height:min(88dvh,720px); overflow:auto; padding:20px; border:1px solid var(--border-color); border-radius:20px; background:var(--bg-white); color:var(--text-main); box-shadow:0 20px 70px rgba(0,0,0,.3); display:grid; gap:15px; }
+.conversation-preferences-card header,.conversation-preferences-card footer { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.conversation-preferences-card header h2 { font-size:1.08rem; }
+.conversation-preferences-card header p { color:var(--text-secondary); font-size:.8rem; margin-top:3px; }
+.conversation-preferences-card label { display:grid; gap:7px; color:var(--text-main); font-size:.86rem; font-weight:650; }
+.conversation-preferences-card select { width:100%; min-height:42px; padding:9px 12px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-gray-50); color:var(--text-main); font:inherit; }
+.conversation-preferences-card input[type="color"] { width:100%; height:42px; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-gray-50); padding:4px; }
+.conversation-preferences-card input[type="range"] { width:100%; accent-color:var(--primary); }
+.conversation-pref-colors { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.conversation-preferences-card output { color:var(--text-secondary); font-weight:500; }
+.conversation-preferences-card footer { justify-content:flex-end; flex-wrap:wrap; }
+@media(max-width:420px) { .conversation-preferences-card { padding:16px; border-radius:16px; } }
+
