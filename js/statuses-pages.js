@@ -330,9 +330,8 @@ const StatusesPageModule = {
                 mediaUrl = pubData?.publicUrl || null;
             }
 
-            const nowIso = new Date().toISOString();
-            const expiresIso = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-
+            // created_at et expires_at sont définis par le trigger PostgreSQL :
+            // l'horloge du téléphone ne peut pas prolonger la durée de vie.
             const { error: insertError } = await supabaseClient
                 .from('user_statuses')
                 .insert({
@@ -340,9 +339,7 @@ const StatusesPageModule = {
                     media_type: mediaType,
                     content: textContent,
                     media_url: mediaUrl,
-                    bg_color: bgColor,
-                    created_at: nowIso,
-                    expires_at: expiresIso
+                    bg_color: bgColor
                 });
 
             if (insertError) throw insertError;
