@@ -6,22 +6,22 @@ const colors={faces:['#1d4ed8','#60a5fa'],reactions:['#ea580c','#facc15'],love:[
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const map=new Map(catalog.map(x=>[x.code,x]));
 const imageAssets={
-':pulse_faces_03:':'joy-laugh.svg',
-':pulse_faces_05:':'heart-eyes.svg',
-':pulse_faces_29:':'cool.svg',
-':pulse_faces_07:':'surprised.svg',
-':pulse_faces_15:':'blush.svg',
-':pulse_faces_09:':'crying.svg',
-':pulse_faces_14:':'playful.svg',
-':pulse_faces_08:':'thinking.svg',
-':pulse_brand_01:':'pulse-chat.svg',
-':pulse_brand_16:':'star-mascot.svg',
-':pulse_love_04:':'crystal-heart.svg',
-':pulse_brand_20:':'infinity-heart.svg',
-':pulse_faces_23:':'robot.svg',
-':pulse_brand_07:':'ghost.svg',
-':pulse_reactions_06:':'crown.svg',
-':pulse_brand_03:':'verified-shield.svg'
+':pulse_faces_03:':'joy-laugh.png',
+':pulse_faces_05:':'heart-eyes.png',
+':pulse_faces_29:':'cool.png',
+':pulse_faces_07:':'surprised.png',
+':pulse_faces_15:':'blush.png',
+':pulse_faces_09:':'crying.png',
+':pulse_faces_14:':'playful.png',
+':pulse_faces_08:':'thinking.png',
+':pulse_brand_01:':'pulse-chat.png',
+':pulse_brand_16:':'star-mascot.png',
+':pulse_love_04:':'crystal-heart.png',
+':pulse_brand_20:':'infinity-heart.png',
+':pulse_faces_23:':'robot.png',
+':pulse_brand_07:':'ghost.png',
+':pulse_reactions_06:':'crown.png',
+':pulse_brand_03:':'verified-shield.png'
 };
 const motionFor=x=>({
 faces:'bounce',reactions:'wiggle',love:'heartbeat',chat:'pulse',tech:'orbit',
