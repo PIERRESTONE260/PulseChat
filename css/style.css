@@ -4484,3 +4484,46 @@ html, body {
 @keyframes notification-center-in{from{transform:translateX(18px);opacity:.6}to{transform:translateX(0);opacity:1}}
 @media(max-width:520px){.notification-center-overlay{background:rgba(15,23,42,.45)}.notification-center{width:100%;padding-bottom:env(safe-area-inset-bottom)}}
 @media(prefers-reduced-motion:reduce){.notification-center{animation:none}}
+
+/* Badges de messages non lus : palette dynamique selon le thème PulseChat */
+:root {
+    --unread-badge-bg: #2563EB;
+    --unread-badge-text: #FFFFFF;
+    --unread-badge-ring: rgba(37,99,235,.22);
+}
+:root[data-theme="pulse-bleu"] { --unread-badge-bg:#2563EB; --unread-badge-text:#FFFFFF; --unread-badge-ring:rgba(37,99,235,.24); }
+:root[data-theme="nuit-tech"] { --unread-badge-bg:#38BDF8; --unread-badge-text:#082F49; --unread-badge-ring:rgba(56,189,248,.25); }
+:root[data-theme="noir-amoled"] { --unread-badge-bg:#2563EB; --unread-badge-text:#FFFFFF; --unread-badge-ring:rgba(37,99,235,.28); }
+:root[data-theme="brume-claire"] { --unread-badge-bg:#0F766E; --unread-badge-text:#FFFFFF; --unread-badge-ring:rgba(15,118,110,.22); }
+:root[data-theme="ocean-cyan"] { --unread-badge-bg:#DC2626; --unread-badge-text:#FFFFFF; --unread-badge-ring:rgba(220,38,38,.22); }
+:root[data-theme="crepuscule"] { --unread-badge-bg:#EC4899; --unread-badge-text:#FFFFFF; --unread-badge-ring:rgba(236,72,153,.25); }
+:root[data-theme="foret-emeraude"] { --unread-badge-bg:#F59E0B; --unread-badge-text:#1F2937; --unread-badge-ring:rgba(245,158,11,.24); }
+:root[data-theme="sable-dore"] { --unread-badge-bg:#A16207; --unread-badge-text:#FFFFFF; --unread-badge-ring:rgba(161,98,7,.22); }
+:root[data-theme="bordeaux-royal"] { --unread-badge-bg:#FBBF24; --unread-badge-text:#451A03; --unread-badge-ring:rgba(251,191,36,.25); }
+:root[data-theme="charbon-minimal"] { --unread-badge-bg:#3B82F6; --unread-badge-text:#FFFFFF; --unread-badge-ring:rgba(59,130,246,.25); }
+
+.unread-badge {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    flex:0 0 auto;
+    min-width:22px;
+    min-height:22px;
+    padding:2px 7px;
+    border-radius:999px;
+    background:var(--unread-badge-bg);
+    color:var(--unread-badge-text);
+    box-shadow:0 0 0 3px var(--unread-badge-ring);
+    font-size:.75rem;
+    font-weight:800;
+    line-height:1;
+    font-variant-numeric:tabular-nums;
+}
+#total-unread-badge {
+    background:var(--unread-badge-bg);
+    color:var(--unread-badge-text);
+    box-shadow:0 0 0 2px var(--unread-badge-ring);
+    border-radius:999px;
+    font-variant-numeric:tabular-nums;
+}
+
