@@ -75,6 +75,7 @@ const ConversationPreferences = {
       .subscribe();
   },
   applyForConversation(id) {
+    this.userId = window.AppController?.currentUser?.id || window.MessagesModule?.currentUserId || this.userId;
     this.activeId = id || null;
     const container = document.getElementById('messages-container');
     if (!container) return;
