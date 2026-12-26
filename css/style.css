@@ -4553,3 +4553,30 @@ html, body {
 .conversation-preferences-card footer { justify-content:flex-end; flex-wrap:wrap; }
 @media(max-width:420px) { .conversation-preferences-card { padding:16px; border-radius:16px; } }
 
+/* PULSE SPACE — espace d'action signature PulseChat */
+.pulse-space-panel{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 18px 24px;background:var(--bg-app);color:var(--text-main)}
+.pulse-space-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.pulse-space-kicker{font-size:.66rem;letter-spacing:.16em;font-weight:850;color:var(--primary)}
+.pulse-space-heading h2{font-size:1.3rem;font-weight:850;letter-spacing:-.03em}
+.pulse-space-heading p,.pulse-space-section-title p{font-size:.82rem;color:var(--text-secondary);margin-top:3px}
+.pulse-space-tabs{display:flex;gap:7px;overflow-x:auto;padding:3px 0 12px;scrollbar-width:thin}
+.pulse-space-tabs button{flex:0 0 auto;border:1px solid var(--border-color);border-radius:999px;padding:8px 13px;background:var(--bg-white);color:var(--text-secondary);font:600 .8rem inherit;cursor:pointer}
+.pulse-space-tabs button.active{background:var(--primary);border-color:var(--primary);color:#fff}
+.pulse-space-content{max-width:760px;margin:0 auto}
+.pulse-space-section-title{margin:8px 0 14px}
+.pulse-space-section-title h3{font-size:1.03rem}
+.pulse-space-form{display:flex;gap:8px;margin-bottom:14px}
+.pulse-space-form input{flex:1;min-width:0;padding:11px 13px;border:1px solid var(--border-color);border-radius:11px;background:var(--bg-white);color:var(--text-main);font:inherit}
+.pulse-space-form button{white-space:nowrap}
+.pulse-space-items{display:grid;gap:8px}
+.pulse-space-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border:1px solid var(--border-color);border-radius:13px;background:var(--bg-white);font-size:.88rem}
+.pulse-space-item>span{min-width:0;overflow-wrap:anywhere}
+.pulse-space-item>div{display:flex;gap:5px;flex:0 0 auto}
+.pulse-space-item button{width:31px;height:31px;border:1px solid var(--border-color);border-radius:9px;background:var(--bg-gray-50);color:var(--text-main);font-size:1rem;cursor:pointer}
+.pulse-space-item.done>span{text-decoration:line-through;opacity:.58}
+.pulse-space-item small{color:var(--text-muted);font-size:.72rem}
+.pulse-space-empty{padding:22px 14px;text-align:center;color:var(--text-secondary);border:1px dashed var(--border-color);border-radius:13px;font-size:.84rem}
+.pulse-space-local-note{max-width:760px;margin:18px auto 0;padding:10px 12px;border-radius:10px;background:var(--bg-gray-100);color:var(--text-secondary);font-size:.72rem}
+.pulse-space-trigger{font-weight:900;color:var(--primary);font-size:1.15rem}
+@media(max-width:520px){.pulse-space-panel{padding:14px 12px 20px}.pulse-space-form{flex-direction:column}.pulse-space-form button{width:100%}.pulse-space-heading h2{font-size:1.15rem}}
+
