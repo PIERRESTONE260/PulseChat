@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v6.6-status-url-refresh';
+const CACHE_NAME = 'pulsechat-v6.7-conversation-backgrounds';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -28,6 +28,7 @@ const STATIC_ASSETS = [
   './js/calls.js',
   './js/safety.js',
   './js/settings.js',
+  './js/conversation-preferences.js',
   './js/push-config.js',
   './js/media.js',
   './js/statuses-pages.js',
