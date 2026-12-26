@@ -119,5 +119,6 @@ const ConversationPreferences = {
   },
   close() { document.getElementById('conversation-preferences-modal')?.classList.add('hidden'); }
 };
+window.ConversationPreferences = ConversationPreferences;
 document.addEventListener('DOMContentLoaded', () => ConversationPreferences.init());
 window.addEventListener('load', () => ConversationPreferences.init());
