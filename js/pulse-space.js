@@ -52,7 +52,7 @@ const PulseSpace = {
     }
     this.rows={tasks:tasks.data||[],polls:polls.data||[],notes:notes.data||[],options,votes};
     this.loadError=null;
-    this.subscribe();
+    if(!this.channel)this.subscribe();
   },
   subscribe(){
     if(this.channel)supabaseClient.removeChannel(this.channel);
@@ -85,10 +85,10 @@ const PulseSpace = {
     if(this.isGroup&&this.loadError){root.innerHTML='<p class="pulse-space-empty">Chargement impossible : '+this.esc(this.loadError)+'</p>';return;}
     if(this.tab==='tasks'){
       const items=this.isGroup?this.rows.tasks:this.localData().tasks;
-      root.innerHTML=`<div class="pulse-space-section-title"><h3>${tabs.tasks}</h3><p>${hint}</p></div>${form('Ex. Préparer la présentation')}<div class="pulse-space-items">${items.length?items.map(x=>`<article class="pulse-space-item ${(x.status==='done'||x.done)?'done':''}"><span>${this.esc(x.title||x.text)}<small>${x.assigned_to?' · Assignée à un membre':''}</small></span><div><button data-space-action="toggle" data-id="${x.id}">${(x.status==='done'||x.done)?'↶':'✓'}</button><button data-space-action="delete" data-id="${x.id}">×</button></div></article>`).join(''):'<p class="pulse-space-empty">Aucune action pour le moment.</p>'}</div>`;
+      root.innerHTML=`<div class="pulse-space-section-title"><h3>${tabs.tasks}</h3><p>${hint}</p></div>${form('Ex. Préparer la présentation')}<div class="pulse-space-items">${items.length?items.map(x=>`<article class="pulse-space-item ${(x.status==='done'||x.done)?'done':''}"><span>${this.esc(x.title||x.text)}<small>${x.assigned_to?' · Assignée à un membre':''}</small></span><div><button data-space-action="toggle" data-id="${x.id}">${(x.status==='done'||x.done)?'↶':'✓'}</button></div></article>`).join(''):'<p class="pulse-space-empty">Aucune action pour le moment.</p>'}</div>`;
     } else if(this.tab==='notes'){
       const items=this.isGroup?this.rows.notes:this.localData().notes;
-      root.innerHTML=`<div class="pulse-space-section-title"><h3>${tabs.notes}</h3><p>${hint}</p></div>${form('Écrire une note utile au groupe…')}<div class="pulse-space-items">${items.length?items.map(x=>`<article class="pulse-space-item"><span>${this.esc(x.content||x.text)}</span><small>${new Date(x.created_at||x.at).toLocaleString('fr-FR')}</small><button data-space-action="delete" data-id="${x.id}">×</button></article>`).join(''):'<p class="pulse-space-empty">Aucune note pour le moment.</p>'}</div>`;
+      root.innerHTML=`<div class="pulse-space-section-title"><h3>${tabs.notes}</h3><p>${hint}</p></div>${form('Écrire une note utile au groupe…')}<div class="pulse-space-items">${items.length?items.map(x=>`<article class="pulse-space-item"><span>${this.esc(x.content||x.text)}</span><small>${new Date(x.created_at||x.at).toLocaleString('fr-FR')}</small></article>`).join(''):'<p class="pulse-space-empty">Aucune note pour le moment.</p>'}</div>`;
     } else if(this.tab==='decisions'){
       const polls=this.isGroup?this.rows.polls:this.localData().decisions;
       root.innerHTML=`<div class="pulse-space-section-title"><h3>${tabs.decisions}</h3><p>${this.isGroup?'Crée une décision et laisse les membres voter.':'Note les décisions de cette discussion.'}</p></div>${this.isGroup?'<form id="pulse-space-form" class="pulse-space-form pulse-space-poll-form"><input name="content" maxlength="240" required placeholder="Question à soumettre au vote"><input name="option1" maxlength="120" required placeholder="Option 1"><input name="option2" maxlength="120" required placeholder="Option 2"><button class="btn-primary" type="submit">Créer le vote</button></form>':form('Décision prise…')}<div class="pulse-space-items">${polls.length?polls.map(p=>{const opts=this.isGroup?this.rows.options.filter(o=>o.poll_id===p.id):[];const mine=this.rows?.votes?.find(v=>v.poll_id===p.id&&v.user_id===this.userId);return `<article class="pulse-space-item"><span><strong>${this.esc(p.question||p.text)}</strong>${opts.map(o=>{const count=this.rows.votes.filter(v=>v.option_id===o.id).length;return `<button class="btn-secondary-sm" data-space-action="vote" data-id="${p.id}" data-option="${o.id}">${this.esc(o.label)} · ${count}${mine?.option_id===o.id?' ✓':''}</button>`;}).join('')}</span></article>`;}).join(''):'<p class="pulse-space-empty">Aucune décision enregistrée.</p>'}</div>`;
