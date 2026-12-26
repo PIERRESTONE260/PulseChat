@@ -259,6 +259,7 @@
                     <div class="chat-header-actions">
                         <button type="button" id="btn-audio-call" class="icon-btn call-action-btn" title="Appel audio" aria-label="Appel audio"><svg class="call-action-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"/></svg></button>
                         <button type="button" id="btn-video-call" class="icon-btn call-action-btn" title="Appel vidéo" aria-label="Appel vidéo"><svg class="call-action-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg></button>
+                        <button type="button" id="btn-pulse-space" class="icon-btn pulse-space-trigger" title="PULSE SPACE" aria-label="Ouvrir PULSE SPACE">✦</button>
                         <button type="button" id="btn-toggle-chat-search" class="icon-btn" title="Rechercher dans la conversation">
                             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <circle cx="11" cy="11" r="8"></circle>
@@ -287,6 +288,14 @@
                     <button type="button" id="btn-close-chat-search" class="icon-btn-sm" title="Fermer">&times;</button>
                 </div>
 
+                <section id="pulse-space-panel" class="pulse-space-panel hidden" aria-label="PULSE SPACE">
+                    <header class="pulse-space-heading"><div><span class="pulse-space-kicker">PULSECHAT EXCLUSIVE</span><h2>✦ PULSE SPACE</h2><p>Transforme cette discussion en espace d'action.</p></div><button type="button" id="btn-close-pulse-space" class="icon-btn" aria-label="Fermer">×</button></header>
+                    <nav class="pulse-space-tabs" aria-label="Outils PULSE SPACE">
+                      <button type="button" data-space-tab="tasks" class="active">✓ Actions</button><button type="button" data-space-tab="decisions">◉ Décisions</button><button type="button" data-space-tab="notes">▤ Notes</button><button type="button" data-space-tab="files">▧ Fichiers</button><button type="button" data-space-tab="timeline">◷ Activité</button>
+                    </nav>
+                    <div class="pulse-space-content" id="pulse-space-content"></div>
+                    <p class="pulse-space-local-note">Espace personnel sur cet appareil — les éléments ne sont pas encore partagés avec les autres membres.</p>
+                </section>
                 <!-- 2. ZONE CENTRALE : SEULE ZONE SCROLLABLE -->
                 <div id="messages-container" class="messages-container">
                     <div id="load-older-wrapper" class="load-older-wrapper hidden">
@@ -830,6 +839,7 @@
     <script src="js/push-config.js"></script>
     <script src="js/settings.js"></script>
 <script src="js/conversation-preferences.js"></script>
+<script src="js/pulse-space.js"></script>
 
 </body>
 </html>
