@@ -4607,3 +4607,42 @@ html, body {
 .conversation-pref-upload input { width:100%; font-size:.78rem; }
 .conversation-pref-status { min-height:18px; font-size:.78rem; color:var(--success); overflow-wrap:anywhere; }
 .conversation-pref-status.error { color:var(--danger); }
+
+
+/* En-tête de discussion : priorité au nom et au statut du correspondant. */
+.chat-header { min-width:0; }
+.peer-header-info { flex:1 1 auto; min-width:72px; }
+.peer-text-meta { min-width:0; overflow:hidden; }
+.peer-name { display:block; max-width:100%; line-height:1.25; }
+.peer-status { min-height:1em; }
+.chat-header-actions { gap:3px; }
+.chat-header-actions > .icon-btn,
+.chat-header-actions > .call-action-btn {
+  width:34px; min-width:34px; height:34px; min-height:34px;
+  padding:0; display:inline-flex; align-items:center; justify-content:center;
+}
+.chat-header-actions .call-action-btn .call-action-icon { width:16px; height:16px; }
+.chat-header-actions #btn-conversation-preferences { font-size:16px; }
+.chat-header-actions #btn-pulse-space { font-size:16px; }
+@media (max-width:768px) {
+  .chat-header {
+    flex-wrap:wrap; gap:5px 8px; padding:7px 9px;
+  }
+  .chat-header > .btn-back-mobile { flex:0 0 32px; width:32px; min-width:32px; height:34px; }
+  .chat-header > .peer-header-info { flex:1 1 calc(100% - 48px); min-width:0; }
+  .peer-header-info .avatar-wrapper { flex:0 0 38px; width:38px; height:38px; }
+  .peer-header-info .avatar-img,
+  .peer-header-info .avatar-initials { width:38px; height:38px; }
+  .peer-name { font-size:.92rem; white-space:normal; overflow:visible; text-overflow:clip; }
+  .peer-status { font-size:.72rem; }
+  .chat-header > .chat-header-actions {
+    order:3; flex:1 0 100%; width:100%; min-width:0;
+    justify-content:flex-end; flex-wrap:wrap; gap:3px;
+  }
+  .chat-header-actions > .icon-btn,
+  .chat-header-actions > .call-action-btn {
+    width:30px; min-width:30px; height:30px; min-height:30px;
+    border-radius:9px;
+  }
+  .chat-header-actions .call-action-btn .call-action-icon { width:15px; height:15px; }
+}
