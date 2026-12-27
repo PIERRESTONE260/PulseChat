@@ -673,7 +673,7 @@ const AppController = {
 
         const isGroup = !!peerProfile?.is_group;
         const peerNameEl = document.getElementById('peer-fullname');
-        if (peerNameEl) peerNameEl.textContent = peerProfile?.full_name || 'Contact';
+        if (peerNameEl) peerNameEl.textContent = peerProfile?.full_name || peerProfile?.username || (isGroup ? 'Groupe' : 'Contact');
         const statusDot = document.getElementById('peer-status-dot');
         const infoButton = document.getElementById('btn-peer-info');
         const groupSettingsButton = document.getElementById('btn-group-settings');
@@ -732,6 +732,7 @@ const AppController = {
 
         if (dotEl) {
             dotEl.className = `status-dot ${isOnline ? 'status-online' : 'status-offline'}`;
+            dotEl.classList.remove('hidden');
         }
 
         if (!textEl) return;
