@@ -4646,3 +4646,98 @@ html, body {
   }
   .chat-header-actions .call-action-btn .call-action-icon { width:15px; height:15px; }
 }
+
+
+/* En-tête compact : tous les éléments restent sur une seule ligne, même sur mobile. */
+.chat-header {
+  display:flex;
+  flex-wrap:nowrap;
+  align-items:center;
+  min-width:0;
+  gap:6px;
+}
+.chat-header > .btn-back-mobile { flex:0 0 30px; }
+.chat-header > .peer-header-info {
+  flex:1 1 0;
+  min-width:0;
+}
+.chat-header-actions {
+  flex:0 0 auto;
+  display:flex;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:2px;
+  min-width:0;
+}
+.chat-header-actions > .icon-btn,
+.chat-header-actions > .call-action-btn {
+  flex:0 0 30px;
+  width:30px;
+  min-width:30px;
+  height:30px;
+  min-height:30px;
+  padding:0;
+}
+.chat-header-actions .call-action-btn .call-action-icon { width:14px; height:14px; }
+.peer-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.peer-status { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media (max-width:768px) {
+  .chat-header {
+    flex-wrap:nowrap;
+    gap:4px;
+    padding:6px 6px;
+    overflow:hidden;
+  }
+  .chat-header > .btn-back-mobile {
+    flex:0 0 27px;
+    width:27px;
+    min-width:27px;
+    height:30px;
+  }
+  .chat-header > .peer-header-info {
+    flex:1 1 0;
+    min-width:0;
+    gap:5px;
+  }
+  .peer-header-info .avatar-wrapper,
+  .peer-header-info .avatar-img,
+  .peer-header-info .avatar-initials {
+    flex:0 0 31px;
+    width:31px;
+    height:31px;
+  }
+  .peer-name { font-size:.78rem; line-height:1.15; }
+  .peer-status { font-size:.63rem; line-height:1.1; }
+  .chat-header > .chat-header-actions {
+    order:initial;
+    flex:0 0 auto;
+    width:auto;
+    min-width:0;
+    justify-content:flex-end;
+    flex-wrap:nowrap;
+    gap:1px;
+  }
+  .chat-header-actions > .icon-btn,
+  .chat-header-actions > .call-action-btn {
+    flex:0 0 26px;
+    width:26px;
+    min-width:26px;
+    height:28px;
+    min-height:28px;
+    border-radius:7px;
+  }
+  .chat-header-actions .call-action-btn .call-action-icon { width:13px; height:13px; }
+  .chat-header-actions #btn-conversation-preferences,
+  .chat-header-actions #btn-pulse-space { font-size:14px; }
+}
+@media (max-width:360px) {
+  .chat-header { gap:2px; padding-left:4px; padding-right:4px; }
+  .chat-header > .btn-back-mobile { flex-basis:24px; width:24px; min-width:24px; }
+  .peer-header-info .avatar-wrapper,
+  .peer-header-info .avatar-img,
+  .peer-header-info .avatar-initials { flex-basis:28px; width:28px; height:28px; }
+  .chat-header-actions > .icon-btn,
+  .chat-header-actions > .call-action-btn {
+    flex-basis:23px; width:23px; min-width:23px; height:26px; min-height:26px;
+  }
+}
