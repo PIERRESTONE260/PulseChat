@@ -174,23 +174,17 @@ const StatusesPageModule = {
     },
 
     renderMyStatusHeader() {
-        const name = this.currentProfile?.full_name || 'Mon statut';
-        const avatarUrl = this.currentProfile?.avatar_url || null;
-        const imgEl = document.getElementById('my-status-avatar');
-        const initEl = document.getElementById('my-status-initials');
-        const titleEl = document.getElementById('my-status-title');
-
-        if (titleEl) titleEl.textContent = name;
+        const subtitle = document.getElementById('my-status-subtitle');
         const viewBtn = document.getElementById('btn-view-my-statuses');
         const manageBtn = document.getElementById('btn-manage-my-statuses');
-        if (viewBtn) viewBtn.disabled = this.myStatuses.length === 0;
-        if (manageBtn) manageBtn.disabled = this.myStatuses.length === 0;
-
-        if (typeof AppUtils !== 'undefined' && typeof AppUtils.renderAvatar === 'function') {
-            AppUtils.renderAvatar(imgEl, initEl, avatarUrl, name);
-        } else if (initEl) {
-            initEl.textContent = (name[0] || 'M').toUpperCase();
+        const hasStatuses = this.myStatuses.length > 0;
+        if (subtitle) {
+            subtitle.textContent = hasStatuses
+                ? `${this.myStatuses.length} publication(s) active(s) · expiration après 24 h`
+                : 'Vos statuts actifs pendant 24 heures.';
         }
+        if (viewBtn) viewBtn.disabled = !hasStatuses;
+        if (manageBtn) manageBtn.disabled = !hasStatuses;
     },
 
     bindEvents() {
@@ -862,7 +856,7 @@ const StatusesPageModule = {
         ownTile.append(ownAvatar, ownMeta);
         const openOwn = () => {
             if (this.myStatuses.length) this.openMyStatuses(0);
-            else document.getElementById('btn-quick-add-status')?.click();
+            else document.getElementById('btn-floating-add-status')?.click();
         };
         ownTile.addEventListener('click', openOwn);
         ownTile.addEventListener('keydown', (event) => {
