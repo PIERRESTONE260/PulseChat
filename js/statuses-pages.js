@@ -472,9 +472,48 @@ const StatusesPageModule = {
             textBlock.textContent = text;
             card.appendChild(textBlock);
         }
+        const pairedImageIndex = files.findIndex((file) => file.type.startsWith('image/'));
+        const pairedAudioIndex = files.findIndex((file) => file.type.startsWith('audio/'));
+        const hasPhotoMusicPair = pairedImageIndex >= 0 && pairedAudioIndex >= 0;
         files.forEach((file, index) => {
+            if (hasPhotoMusicPair && index === pairedAudioIndex) return;
             const item = document.createElement('div');
             item.className = 'pulse-preview-media';
+            if (hasPhotoMusicPair && index === pairedImageIndex) {
+                item.classList.add('has-background-music');
+                const image = document.createElement('img');
+                image.alt = 'Image du statut avec musique';
+                image.src = URL.createObjectURL(file);
+                item.appendChild(image);
+                const musicBar = document.createElement('div');
+                musicBar.className = 'pulse-preview-music-bar';
+                const musicLabel = document.createElement('span');
+                musicLabel.textContent = '♫ Musique de fond';
+                musicBar.appendChild(musicLabel);
+                const audio = document.createElement('audio');
+                audio.src = URL.createObjectURL(files[pairedAudioIndex]);
+                audio.controls = true;
+                audio.preload = 'metadata';
+                musicBar.appendChild(audio);
+                item.appendChild(musicBar);
+                const removePair = document.createElement('button');
+                removePair.type = 'button';
+                removePair.className = 'pulse-preview-remove';
+                removePair.textContent = 'Retirer le duo';
+                removePair.addEventListener('click', () => {
+                    const input = document.getElementById('status-media-input');
+                    const transfer = new DataTransfer();
+                    Array.from(input.files || []).forEach((current, currentIndex) => {
+                        if (currentIndex !== pairedImageIndex && currentIndex !== pairedAudioIndex) transfer.items.add(current);
+                    });
+                    input.files = transfer.files;
+                    modal.classList.remove('is-open');
+                    this.openPublicationPreview();
+                });
+                item.appendChild(removePair);
+                card.appendChild(item);
+                return;
+            }
             if (file.type.startsWith('image/')) {
                 const image = document.createElement('img');
                 image.alt = 'Aperçu de la photo';
