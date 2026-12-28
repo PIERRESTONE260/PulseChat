@@ -2626,3 +2626,45 @@ body.status-manage-open {
     .pulse-preview-footer button { min-height: 48px; font-size: .82rem; }
     .pulse-camera-controls { grid-template-columns: 1fr 70px 1fr; padding-inline: 12px; }
 }
+
+
+/* Aperçu du statut photo + musique en une seule composition */
+.pulse-preview-media.has-background-music {
+    min-height: 260px;
+    aspect-ratio: 9 / 14;
+    background: #050a12;
+}
+.pulse-preview-media.has-background-music > img {
+    width: 100%;
+    height: 100%;
+    max-height: 66vh;
+    object-fit: contain;
+}
+.pulse-preview-music-bar {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 12px;
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 15px;
+    background: rgba(8,13,24,.82);
+    color: #fff;
+    backdrop-filter: blur(12px);
+}
+.pulse-preview-music-bar > span {
+    font-size: .78rem;
+    font-weight: 800;
+    letter-spacing: .02em;
+}
+.pulse-preview-music-bar audio {
+    width: 100%;
+    height: 38px;
+}
+.pulse-preview-media.has-background-music .pulse-preview-remove {
+    top: 10px;
+    right: 10px;
+}
