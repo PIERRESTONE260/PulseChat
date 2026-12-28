@@ -248,9 +248,9 @@ const StatusesPageModule = {
             });
         });
 
-        document.getElementById('status-composer-form')?.addEventListener('submit', async (e) => {
+        document.getElementById('status-composer-form')?.addEventListener('submit', (e) => {
             e.preventDefault();
-            await this.publishStatus();
+            this.openPublicationPreview();
         });
 
         document.getElementById('btn-close-status-viewer')?.addEventListener('click', () => {
@@ -279,20 +279,246 @@ const StatusesPageModule = {
         if (!input) return;
         input.removeAttribute('capture');
         if (tool === 'camera') {
-            input.accept = 'image/*,video/*';
-            input.setAttribute('capture', 'environment');
-        } else if (tool === 'photo' || tool === 'sticker') {
-            input.accept = 'image/*';
-        } else if (tool === 'video') {
-            input.accept = 'video/*';
-        } else if (tool === 'audio' || tool === 'music') {
-            input.accept = 'audio/*';
-        } else if (tool === 'gif') {
-            input.accept = 'image/gif';
-        } else {
-            input.accept = 'image/*,video/*,audio/*';
+            this.openPhoneCamera();
+            return;
         }
+        if (tool === 'photo' || tool === 'sticker') input.accept = 'image/*';
+        else if (tool === 'video') input.accept = 'video/*';
+        else if (tool === 'audio' || tool === 'music') input.accept = 'audio/*';
+        else if (tool === 'gif') input.accept = 'image/gif';
+        else input.accept = 'image/*,video/*,audio/*';
         input.click();
+    },
+
+    addCapturedMedia(blob, name, type) {
+        const input = document.getElementById('status-media-input');
+        if (!input || !blob) return;
+        const file = new File([blob], name, { type: type || blob.type || 'application/octet-stream' });
+        const transfer = new DataTransfer();
+        Array.from(input.files || []).forEach((item) => transfer.items.add(item));
+        transfer.items.add(file);
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+
+    async openPhoneCamera() {
+        if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+            const input = document.getElementById('status-media-input');
+            if (input) {
+                input.accept = 'image/*,video/*';
+                input.setAttribute('capture', 'environment');
+                input.click();
+            }
+            return;
+        }
+        let modal = document.getElementById('pulse-status-camera');
+        if (!modal) {
+            modal = document.createElement('section');
+            modal.id = 'pulse-status-camera';
+            modal.className = 'pulse-status-camera';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.innerHTML = `
+                <header class="pulse-camera-header">
+                    <button type="button" data-camera-close aria-label="Fermer">×</button>
+                    <div><strong>Caméra PulseChat</strong><small>Cadrez votre moment</small></div>
+                    <button type="button" data-camera-switch aria-label="Changer de caméra">↻</button>
+                </header>
+                <div class="pulse-camera-stage"><video autoplay playsinline muted></video><div class="pulse-camera-error" hidden></div></div>
+                <footer class="pulse-camera-controls">
+                    <button type="button" data-camera-record>Vidéo</button>
+                    <button type="button" data-camera-capture aria-label="Prendre une photo">●</button>
+                    <span data-camera-hint>Appuyez pour prendre une photo</span>
+                </footer>`;
+            document.body.appendChild(modal);
+            modal.querySelector('[data-camera-close]').addEventListener('click', () => this.closePhoneCamera());
+            modal.querySelector('[data-camera-capture]').addEventListener('click', () => this.captureCameraPhoto());
+            modal.querySelector('[data-camera-record]').addEventListener('click', () => this.toggleCameraRecording());
+            modal.querySelector('[data-camera-switch]').addEventListener('click', () => this.switchCamera());
+        }
+        modal.classList.add('is-open');
+        this._cameraFacing = this._cameraFacing || 'environment';
+        await this.startCameraStream();
+    },
+
+    async startCameraStream() {
+        const modal = document.getElementById('pulse-status-camera');
+        const video = modal?.querySelector('video');
+        const error = modal?.querySelector('.pulse-camera-error');
+        if (!modal || !video) return;
+        try {
+            if (this._cameraStream) this._cameraStream.getTracks().forEach((track) => track.stop());
+            this._cameraStream = await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: { facingMode: { ideal: this._cameraFacing }, width: { ideal: 1080 }, height: { ideal: 1920 } }
+            });
+            video.srcObject = this._cameraStream;
+            await video.play();
+            if (error) error.hidden = true;
+        } catch (err) {
+            console.warn('[Pulse Status] Accès caméra refusé ou indisponible :', err);
+            if (error) {
+                error.hidden = false;
+                error.textContent = 'Impossible d’ouvrir la caméra. Vérifiez l’autorisation caméra de votre navigateur.';
+            }
+        }
+    },
+
+    async switchCamera() {
+        this._cameraFacing = this._cameraFacing === 'user' ? 'environment' : 'user';
+        await this.startCameraStream();
+    },
+
+    captureCameraPhoto() {
+        const video = document.querySelector('#pulse-status-camera video');
+        if (!video || !video.videoWidth) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((blob) => {
+            if (blob) {
+                this.addCapturedMedia(blob, `pulse-status-photo-${Date.now()}.jpg`, 'image/jpeg');
+                this.closePhoneCamera();
+            }
+        }, 'image/jpeg', .92);
+    },
+
+    toggleCameraRecording() {
+        const button = document.querySelector('#pulse-status-camera [data-camera-record]');
+        const hint = document.querySelector('#pulse-status-camera [data-camera-hint]');
+        if (this._cameraRecorder?.state === 'recording') {
+            this._cameraRecorder.stop();
+            if (button) button.textContent = 'Vidéo';
+            if (hint) hint.textContent = 'Vidéo ajoutée à votre aperçu…';
+            return;
+        }
+        if (!this._cameraStream || typeof MediaRecorder === 'undefined') {
+            if (hint) hint.textContent = 'Enregistrement vidéo non pris en charge sur cet appareil.';
+            return;
+        }
+        try {
+            const mimeType = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+                .find((type) => MediaRecorder.isTypeSupported(type)) || '';
+            this._cameraChunks = [];
+            this._cameraRecorder = new MediaRecorder(this._cameraStream, mimeType ? { mimeType } : undefined);
+            this._cameraRecorder.addEventListener('dataavailable', (event) => {
+                if (event.data?.size) this._cameraChunks.push(event.data);
+            });
+            this._cameraRecorder.addEventListener('stop', () => {
+                const type = this._cameraRecorder.mimeType || 'video/webm';
+                const blob = new Blob(this._cameraChunks, { type });
+                this.addCapturedMedia(blob, `pulse-status-video-${Date.now()}.${type.includes('mp4') ? 'mp4' : 'webm'}`, type);
+                if (hint) hint.textContent = 'Vidéo ajoutée à votre aperçu.';
+            });
+            this._cameraRecorder.start();
+            if (button) button.textContent = '■ Arrêter';
+            if (hint) hint.textContent = 'Enregistrement en cours…';
+        } catch (err) {
+            console.warn('[Pulse Status] Enregistrement caméra impossible :', err);
+            if (hint) hint.textContent = 'Impossible de démarrer la vidéo.';
+        }
+    },
+
+    closePhoneCamera() {
+        const modal = document.getElementById('pulse-status-camera');
+        if (this._cameraRecorder?.state === 'recording') this._cameraRecorder.stop();
+        if (this._cameraStream) this._cameraStream.getTracks().forEach((track) => track.stop());
+        this._cameraStream = null;
+        if (modal) modal.classList.remove('is-open');
+    },
+
+    openPublicationPreview() {
+        const text = (document.getElementById('status-text-input')?.value || '').trim();
+        const files = Array.from(document.getElementById('status-media-input')?.files || []);
+        if (!text && !files.length) {
+            alert('Ajoutez un texte ou un média avant de continuer.');
+            return;
+        }
+        let modal = document.getElementById('pulse-status-publication-preview');
+        if (!modal) {
+            modal = document.createElement('section');
+            modal.id = 'pulse-status-publication-preview';
+            modal.className = 'pulse-status-preview-modal';
+            modal.setAttribute('role', 'dialog');
+            modal.setAttribute('aria-modal', 'true');
+            modal.innerHTML = `
+                <header class="pulse-preview-header">
+                    <button type="button" data-preview-back>← Modifier</button>
+                    <div><strong>Aperçu de publication</strong><small>Voici exactement ce qui sera partagé</small></div>
+                    <span>APERÇU</span>
+                </header>
+                <div class="pulse-preview-scroll"><div class="pulse-preview-stage"></div></div>
+                <footer class="pulse-preview-footer">
+                    <button type="button" class="pulse-preview-edit" data-preview-back>Modifier</button>
+                    <button type="button" class="pulse-preview-publish" data-preview-publish><span>Publier le statut</span><span aria-hidden="true">↗</span></button>
+                </footer>`;
+            document.body.appendChild(modal);
+            modal.querySelectorAll('[data-preview-back]').forEach((button) => button.addEventListener('click', () => modal.classList.remove('is-open')));
+            modal.querySelector('[data-preview-publish]').addEventListener('click', async () => {
+                modal.classList.remove('is-open');
+                await this.publishStatus();
+            });
+        }
+        const stage = modal.querySelector('.pulse-preview-stage');
+        stage.replaceChildren();
+        const bg = document.getElementById('status-bg-color')?.value || '#1d4ed8';
+        const card = document.createElement('article');
+        card.className = 'pulse-preview-card';
+        if (text) {
+            const textBlock = document.createElement('div');
+            textBlock.className = 'pulse-preview-text';
+            textBlock.style.background = bg;
+            textBlock.textContent = text;
+            card.appendChild(textBlock);
+        }
+        files.forEach((file, index) => {
+            const item = document.createElement('div');
+            item.className = 'pulse-preview-media';
+            if (file.type.startsWith('image/')) {
+                const image = document.createElement('img');
+                image.alt = 'Aperçu de la photo';
+                image.src = URL.createObjectURL(file);
+                item.appendChild(image);
+            } else if (file.type.startsWith('video/')) {
+                const video = document.createElement('video');
+                video.src = URL.createObjectURL(file);
+                video.controls = true;
+                video.playsInline = true;
+                item.appendChild(video);
+            } else if (file.type.startsWith('audio/')) {
+                const audio = document.createElement('audio');
+                audio.src = URL.createObjectURL(file);
+                audio.controls = true;
+                item.appendChild(audio);
+                const label = document.createElement('span');
+                label.textContent = file.name || 'Fichier audio';
+                item.appendChild(label);
+            } else {
+                const label = document.createElement('p');
+                label.textContent = file.name;
+                item.appendChild(label);
+            }
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'pulse-preview-remove';
+            remove.textContent = 'Retirer';
+            remove.addEventListener('click', () => {
+                const input = document.getElementById('status-media-input');
+                const transfer = new DataTransfer();
+                Array.from(input.files || []).forEach((current, currentIndex) => {
+                    if (currentIndex !== index) transfer.items.add(current);
+                });
+                input.files = transfer.files;
+                modal.classList.remove('is-open');
+                this.openPublicationPreview();
+            });
+            item.appendChild(remove);
+            card.appendChild(item);
+        });
+        if (!files.length && text) card.classList.add('text-only');
+        stage.appendChild(card);
+        modal.classList.add('is-open');
     },
 
     async toggleStatusAudioRecording() {
