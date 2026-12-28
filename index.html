@@ -170,46 +170,82 @@
             </header>
 
             <div class="statuses-scroll-body">
-                <div class="my-status-card">
-                    <div class="my-status-top">
-                        <div class="status-ring-wrap has-status" id="my-status-avatar-ring">
-                            <img id="my-status-avatar" class="avatar-img hidden" alt="Mon avatar">
-                            <div id="my-status-initials" class="avatar-initials">ME</div>
-                        </div>
-                        <div class="my-status-meta">
-                            <strong id="my-status-title">Mon statut</strong>
-                            <span id="my-status-subtitle">Partagez un moment avec vos correspondants</span>
+                <section class="status-stories-section" aria-label="Stories">
+                    <div class="status-section-heading">
+                        <div>
+                            <h3>Moments partagés</h3>
+                            <p>Votre statut en premier, puis ceux de vos correspondants.</p>
                         </div>
                     </div>
-                    <div class="my-status-actions">
-                        <button type="button" class="status-action-add" id="btn-quick-add-status">＋ Ajouter</button>
-                        <button type="button" class="status-action-secondary" id="btn-view-my-statuses">◉ Voir</button>
-                        <button type="button" class="status-action-secondary" id="btn-manage-my-statuses">Gérer</button>
-                    </div>
-
-                    <form id="status-composer-form" class="status-composer-form hidden">
-                        <textarea id="status-text-input" rows="2" maxlength="200" placeholder="Quoi de neuf ?"></textarea>
-                        <div id="status-media-preview" class="status-media-preview" aria-live="polite"></div>
-                        <div class="status-composer-actions">
-                            <input type="color" id="status-bg-color" value="#1d4ed8" title="Couleur de fond">
-                            <label class="btn-secondary-sm status-file-label">
-                                Photo / Vidéo / Audio
-                                <input type="file" id="status-media-input" accept="image/*,video/*,audio/webm,audio/mp4,audio/mpeg,audio/ogg" class="hidden" multiple>
-                            </label>
-                            <button type="submit" class="btn-primary-sm" id="btn-publish-status">Publier</button>
-                        </div>
-                    </form>
-                </div>
-
-                <div class="statuses-section">
-                    <h3 class="statuses-section-title">Récentes mises à jour</h3>
-                    <ul id="contacts-statuses-list" class="statuses-list"></ul>
+                    <ul id="contacts-statuses-list" class="statuses-list status-stories-rail"></ul>
                     <p id="statuses-empty-state" class="panel-state hidden">
                         Aucun statut récent de vos correspondants pour le moment.
                     </p>
-                </div>
-                <button type="button" class="status-floating-add" id="btn-floating-add-status" aria-label="Ajouter un statut">＋</button>
+                </section>
+
+                <section class="status-my-publications">
+                    <div class="status-publications-copy">
+                        <strong>Mes publications</strong>
+                        <span id="my-status-subtitle">Vos statuts actifs pendant 24 heures.</span>
+                    </div>
+                    <div class="status-publications-actions">
+                        <button type="button" id="btn-view-my-statuses" class="status-publication-btn" disabled>Voir</button>
+                        <button type="button" id="btn-manage-my-statuses" class="status-publication-btn" disabled>Gérer</button>
+                    </div>
+                </section>
+
+                <button type="button" class="status-floating-add" id="btn-floating-add-status" aria-label="Créer un statut">
+                    <span aria-hidden="true">＋</span><span>Créer</span>
+                </button>
             </div>
+
+            <section id="status-studio-modal" class="status-studio-modal hidden" aria-label="Studio de création de statut">
+                <header class="status-studio-header">
+                    <button type="button" id="btn-close-status-studio" class="icon-btn" aria-label="Fermer le studio">←</button>
+                    <div><strong>PULSE STATUS STUDIO</strong><small>Créez un moment à partager</small></div>
+                    <span class="status-studio-kicker">STUDIO</span>
+                </header>
+                <div class="status-studio-content">
+                    <div class="status-tool-grid" role="group" aria-label="Outils de création">
+                        <button type="button" class="status-tool-btn" data-status-tool="camera"><span>▣</span>Caméra</button>
+                        <button type="button" class="status-tool-btn" data-status-tool="text"><span>T</span>Texte</button>
+                        <button type="button" class="status-tool-btn" data-status-tool="audio"><span>♫</span>Audio</button>
+                        <button type="button" class="status-tool-btn" data-status-tool="video"><span>▶</span>Vidéo</button>
+                        <button type="button" class="status-tool-btn" data-status-tool="photo"><span>▧</span>Photo</button>
+                        <button type="button" class="status-tool-btn" data-status-tool="music"><span>♪</span>Musique</button>
+                        <button type="button" class="status-tool-btn" data-status-tool="sticker"><span>◇</span>Stickers</button>
+                        <button type="button" class="status-tool-btn" data-status-tool="emoji"><span>☺</span>Emojis</button>
+                        <button type="button" class="status-tool-btn" data-status-tool="gif"><span>GIF</span>GIF</button>
+                        <button type="button" class="status-tool-btn" data-status-tool="poll"><span>☷</span>Sondage</button>
+                    </div>
+
+                    <form id="status-composer-form" class="status-composer-form">
+                        <label class="status-editor-label" for="status-text-input">Votre message</label>
+                        <textarea id="status-text-input" rows="3" maxlength="200" placeholder="Quoi de neuf ?"></textarea>
+                        <div class="status-emoji-shortcuts" aria-label="Emojis rapides">
+                            <button type="button" data-status-emoji="❤️">❤️</button>
+                            <button type="button" data-status-emoji="😂">😂</button>
+                            <button type="button" data-status-emoji="🔥">🔥</button>
+                            <button type="button" data-status-emoji="🥹">🥹</button>
+                            <button type="button" data-status-emoji="👏">👏</button>
+                        </div>
+                        <div id="status-media-preview" class="status-media-preview" aria-live="polite"></div>
+                        <div class="status-studio-media-row">
+                            <label class="status-media-pick" for="status-media-input"><span>＋</span> Ajouter des médias
+                                <input type="file" id="status-media-input" accept="image/*,video/*,audio/webm,audio/mp4,audio/mpeg,audio/ogg" class="hidden" multiple>
+                            </label>
+                            <button type="button" id="btn-status-audio-record" class="status-media-pick">● Enregistrer un audio</button>
+                        </div>
+                        <p id="status-audio-record-state" class="status-audio-record-state" role="status" aria-live="polite"></p>
+                        <div class="status-composer-actions">
+                            <div class="status-color-control"><label for="status-bg-color">Fond du texte</label><input type="color" id="status-bg-color" value="#1d4ed8" title="Couleur de fond"></div>
+                            <button type="submit" class="btn-primary-sm" id="btn-publish-status">Prévisualiser et publier</button>
+                        </div>
+                        <p class="status-studio-note">Les statuts restent visibles pendant 24 heures. Vous pouvez choisir les médias avant de publier.</p>
+                    </form>
+                    <div class="status-poll-coming-soon" id="status-poll-coming-soon" hidden>Les sondages interactifs seront activés après l'ajout de leur stockage sécurisé dans Supabase.</div>
+                </div>
+            </section>
         </section>
 
         <!-- ===================================================================
