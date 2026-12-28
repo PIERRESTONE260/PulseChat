@@ -802,17 +802,9 @@ const StatusesPageModule = {
     // ------------------------------------------------------------------
     ensureEmptyState() {
         const emptyEl = document.getElementById('statuses-empty-state');
-        if (!emptyEl || emptyEl.dataset.enhanced) return;
+        if (!emptyEl) return;
+        emptyEl.classList.add('status-empty-compact');
         emptyEl.dataset.enhanced = '1';
-        emptyEl.classList.add('status-empty');
-        emptyEl.innerHTML = `
-            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" stroke-dasharray="3 3"></circle>
-                <circle cx="12" cy="12" r="4"></circle>
-            </svg>
-            <strong>Aucun statut pour le moment</strong>
-            <span>Les statuts de vos correspondants apparaîtront ici : ce sont les personnes avec qui vous échangez des messages.</span>
-        `;
     },
 
     renderContactsList() {
