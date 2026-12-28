@@ -266,6 +266,46 @@ const StatusesPageModule = {
         });
     },
 
+    openPollEditor() {
+        let editor = document.getElementById('pulse-status-poll-editor');
+        if (!editor) {
+            editor = document.createElement('section');
+            editor.id = 'pulse-status-poll-editor'; editor.className = 'pulse-status-poll-editor';
+            editor.innerHTML = '<label for="pulse-poll-question">Question du sondage</label><input id="pulse-poll-question" maxlength="180" placeholder="Posez votre question"><div id="pulse-poll-options"><input class="pulse-poll-option" maxlength="80" placeholder="Option 1"><input class="pulse-poll-option" maxlength="80" placeholder="Option 2"></div><button type="button" id="pulse-poll-add-option">＋ Ajouter une option</button><button type="button" id="pulse-poll-remove">Retirer le sondage</button><small>Un vote par personne, modifiable pendant la durée du statut.</small>';
+            document.getElementById('status-composer-form')?.appendChild(editor);
+            editor.querySelector('#pulse-poll-add-option').addEventListener('click', () => { const list=editor.querySelector('#pulse-poll-options'); if(list.children.length>=6)return; const input=document.createElement('input'); input.className='pulse-poll-option'; input.maxLength=80; input.placeholder='Option '+(list.children.length+1); list.appendChild(input); });
+            editor.querySelector('#pulse-poll-remove').addEventListener('click', () => { editor.hidden=true; editor.querySelector('#pulse-poll-question').value=''; editor.querySelectorAll('.pulse-poll-option').forEach((input,index)=>{input.value='';if(index>1)input.remove();}); });
+        }
+        editor.hidden=false; document.getElementById('status-poll-coming-soon')?.setAttribute('hidden',''); document.getElementById('pulse-poll-question')?.focus();
+    },
+    readPendingPoll() {
+        const editor=document.getElementById('pulse-status-poll-editor'); if(!editor || editor.hidden)return null;
+        const question=(editor.querySelector('#pulse-poll-question')?.value||'').trim();
+        const options=[...editor.querySelectorAll('.pulse-poll-option')].map(input=>input.value.trim()).filter(Boolean);
+        if(!question&&!options.length)return null;
+        if(!question||options.length<2||options.length>6)throw new Error('Un sondage exige une question et 2 à 6 options.');
+        if(new Set(options.map(v=>v.toLocaleLowerCase())).size!==options.length)throw new Error('Les options doivent être différentes.');
+        return {question,options};
+    },
+    async attachPollToStatus(statusId,poll) {
+        const {data,error}=await supabaseClient.from('user_status_polls').insert({status_id:statusId,question:poll.question}).select('id').single(); if(error)throw error;
+        const result=await supabaseClient.from('user_status_poll_options').insert(poll.options.map((label,position)=>({poll_id:data.id,label,position}))); if(result.error)throw result.error;
+    },
+    async renderStatusPoll(status,bodyEl,isMine) {
+        if(!status?.id||!bodyEl?.isConnected)return;
+        const {data:poll,error}=await supabaseClient.from('user_status_polls').select('id,question').eq('status_id',status.id).maybeSingle(); if(error||!poll||!bodyEl.isConnected)return;
+        const {data,error:resultError}=await supabaseClient.rpc('get_user_status_poll_results',{p_poll_id:poll.id}); if(resultError||!data||!bodyEl.isConnected)return;
+        const card=document.createElement('section'); card.className='pulse-status-poll-card'; const title=document.createElement('strong'); title.textContent=poll.question; card.appendChild(title);
+        (data.options||[]).forEach(option=>{
+            const button=document.createElement('button'); button.type='button'; button.className='pulse-status-poll-choice';
+            const label=document.createElement('span'); label.textContent=option.label; const stats=document.createElement('span'); stats.className='pulse-status-poll-stats';
+            stats.textContent=(data.my_vote||isMine)?option.percent+'% · '+option.votes:'Voter'; button.append(label,stats);
+            if(data.my_vote||isMine){button.disabled=true;const bar=document.createElement('i');bar.style.width=option.percent+'%';button.appendChild(bar);}
+            else button.addEventListener('click',async()=>{button.disabled=true;const {data:updated,error:voteError}=await supabaseClient.rpc('cast_user_status_poll_vote',{p_poll_id:poll.id,p_option_id:option.id});if(voteError){button.disabled=false;alert('Vote impossible : '+voteError.message);return;}card.querySelectorAll('.pulse-status-poll-choice').forEach((choice,index)=>{choice.disabled=true;const item=updated.options[index];choice.querySelector('.pulse-status-poll-stats').textContent=item.percent+'% · '+item.votes;const bar=document.createElement('i');bar.style.width=item.percent+'%';choice.appendChild(bar);});card.querySelector('.pulse-status-poll-total').textContent=updated.total+' vote(s)';});
+            card.appendChild(button);
+        });
+        const total=document.createElement('small');total.className='pulse-status-poll-total';total.textContent=data.total+' vote(s)';card.appendChild(total);bodyEl.appendChild(card);
+    },
     handleStudioTool(tool) {
         const input = document.getElementById('status-media-input');
         const text = document.getElementById('status-text-input');
@@ -275,7 +315,7 @@ const StatusesPageModule = {
             text?.focus();
             return;
         }
-        if (tool === 'poll') return;
+        if (tool === 'poll') { this.openPollEditor(); return; }
         if (!input) return;
         input.removeAttribute('capture');
         if (tool === 'camera') {
@@ -618,6 +658,8 @@ const StatusesPageModule = {
             alert('Écrivez un texte ou choisissez au moins un média pour publier un statut.');
             return;
         }
+        let pollDraft; try { pollDraft=this.readPendingPoll(); } catch (error) { alert(error.message); return; }
+        if (pollDraft && files.length>1) { alert('Avec un sondage, publiez un seul média à la fois.'); return; }
         if (!this.currentUserId) {
             alert('Votre session a expiré. Reconnectez-vous pour publier un statut.');
             return;
@@ -736,8 +778,10 @@ const StatusesPageModule = {
             if (!prepared.length) {
                 await insertStatus({ media_type: 'text', media_url: null, audio_url: null });
             }
+            if (pollDraft) { if (insertedStatusIds.length!==1) throw new Error('Le sondage doit être lié à un seul statut.'); await this.attachPollToStatus(insertedStatusIds[0],pollDraft); }
 
             if (textInput) textInput.value = '';
+            const pollEditor=document.getElementById('pulse-status-poll-editor'); if(pollEditor)pollEditor.hidden=true;
             if (fileInput) fileInput.value = '';
             const preview = document.getElementById('status-media-preview');
             if (preview) preview.replaceChildren();
@@ -1584,6 +1628,7 @@ const StatusesPageModule = {
         }
 
         const fill = this.buildProgress(group.items.length, statusIdx, isVideo, durationMs);
+        void this.renderStatusPoll(st, bodyEl, group.isMine);
         modal.classList.remove('hidden', 'paused');
 
         if (st.media_path) {
