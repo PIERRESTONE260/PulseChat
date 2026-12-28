@@ -1890,3 +1890,43 @@ body.status-manage-open {
         gap: 20px;
     }
 }
+
+
+/* Prévisualisation de plusieurs médias avant publication */
+.status-media-preview {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 8px 0 4px;
+    min-width: 0;
+}
+.status-media-preview:empty { display: none; }
+.status-media-preview-item {
+    display: flex;
+    flex: 0 0 82px;
+    width: 82px;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--text-muted);
+    font-size: .68rem;
+    min-width: 0;
+}
+.status-media-preview-item img,
+.status-media-preview-icon {
+    width: 82px;
+    height: 94px;
+    object-fit: cover;
+    border-radius: 12px;
+    background: var(--bg-gray-100);
+}
+.status-media-preview-icon {
+    display: grid;
+    place-items: center;
+    color: var(--primary);
+    font-size: 2rem;
+}
+.status-media-preview-item span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
