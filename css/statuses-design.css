@@ -2158,3 +2158,212 @@ body.status-manage-open {
     .status-publications-actions { width: 100%; }
     .status-publication-btn { flex: 1; }
 }
+
+
+/* PULSE STATUS — corrective mobile polish after device review */
+.statuses-page .statuses-scroll-body {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 860px;
+    min-width: 0;
+    margin-inline: auto;
+    padding: 18px clamp(14px, 3.5vw, 28px) 104px;
+    gap: 18px;
+}
+.statuses-page .status-stories-section,
+.statuses-page .status-section-heading {
+    width: 100%;
+    min-width: 0;
+}
+.statuses-page .status-section-heading h3 {
+    font-size: 1.08rem;
+    line-height: 1.3;
+}
+.statuses-page .status-section-heading p {
+    max-width: 38ch;
+    line-height: 1.5;
+}
+.statuses-page #contacts-statuses-list.status-stories-rail {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 0;
+    gap: 14px;
+    padding: 7px 2px 10px;
+    overscroll-behavior-x: contain;
+}
+.statuses-page #contacts-statuses-list .status-contact-item {
+    box-sizing: border-box;
+    flex: 0 0 76px;
+    width: 76px;
+    min-width: 76px;
+    min-height: 94px;
+    height: auto;
+    padding: 2px 0;
+    gap: 8px;
+    overflow: visible;
+}
+.statuses-page #contacts-statuses-list .status-contact-item .status-ring-wrap {
+    position: relative;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 64px !important;
+    height: 64px !important;
+    min-width: 64px;
+    min-height: 64px;
+    flex: 0 0 64px;
+    overflow: hidden;
+    border-radius: 50%;
+}
+.statuses-page #contacts-statuses-list .status-contact-item .status-ring-wrap > img,
+.statuses-page #contacts-statuses-list .status-contact-item .status-ring-wrap > .avatar-img,
+.statuses-page #contacts-statuses-list .status-contact-item .status-ring-wrap > .avatar-initials {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+}
+.statuses-page #contacts-statuses-list .status-own-tile .status-ring-wrap {
+    overflow: visible;
+}
+.statuses-page #contacts-statuses-list .status-own-tile .status-ring-wrap > img,
+.statuses-page #contacts-statuses-list .status-own-tile .status-ring-wrap > .avatar-img,
+.statuses-page #contacts-statuses-list .status-own-tile .status-ring-wrap > .avatar-initials {
+    overflow: hidden;
+    border-radius: 50%;
+}
+.statuses-page .status-own-plus {
+    right: -3px;
+    bottom: -2px;
+    z-index: 2;
+}
+.statuses-page #contacts-statuses-list .status-own-label {
+    width: 76px;
+    max-width: 76px;
+    text-align: center;
+    line-height: 1.25;
+}
+.statuses-page #statuses-empty-state.status-empty-compact {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    margin: 2px 0 0;
+    padding: 10px 4px 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: .84rem;
+    line-height: 1.45;
+    text-align: left;
+}
+.statuses-page #statuses-empty-state.status-empty-compact.hidden {
+    display: none !important;
+}
+.statuses-page .status-my-publications {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 16px 18px;
+    align-items: center;
+    text-align: left;
+    gap: 14px;
+}
+.statuses-page .status-publications-copy {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: left;
+    align-items: flex-start;
+}
+.statuses-page .status-publications-copy strong {
+    font-size: .98rem;
+    line-height: 1.3;
+}
+.statuses-page .status-publications-copy span {
+    max-width: 34ch;
+    line-height: 1.45;
+}
+.statuses-page .status-publications-actions {
+    flex: 0 0 auto;
+    align-items: center;
+}
+.statuses-page .status-publication-btn {
+    min-width: 76px;
+    min-height: 40px;
+    padding: 8px 14px;
+    white-space: nowrap;
+}
+.statuses-page .status-floating-add {
+    position: fixed !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-sizing: border-box;
+    width: auto !important;
+    min-width: 116px;
+    max-width: calc(100vw - 32px);
+    height: 54px !important;
+    min-height: 54px;
+    padding: 0 17px !important;
+    right: max(16px, env(safe-area-inset-right, 0px)) !important;
+    bottom: max(18px, env(safe-area-inset-bottom, 0px)) !important;
+    border-radius: 999px !important;
+    white-space: nowrap;
+    overflow: visible;
+    font-size: .94rem;
+    line-height: 1;
+}
+.statuses-page .status-floating-add span:first-child {
+    flex: 0 0 auto;
+    font-size: 1.65rem;
+    line-height: 1;
+}
+.statuses-page .status-floating-add span:last-child {
+    display: inline-block;
+    flex: 0 0 auto;
+    font-size: .9rem;
+    line-height: 1;
+}
+@media (max-width: 560px) {
+    .statuses-page .statuses-scroll-body {
+        padding: 16px 16px calc(88px + env(safe-area-inset-bottom, 0px));
+        gap: 15px;
+    }
+    .statuses-page .status-section-heading { margin-bottom: 7px; }
+    .statuses-page #contacts-statuses-list.status-stories-rail { gap: 12px; }
+    .statuses-page .status-my-publications {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+        padding: 14px 15px;
+        border-radius: 16px;
+    }
+    .statuses-page .status-publications-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0,1fr));
+        width: 100%;
+        gap: 9px;
+    }
+    .statuses-page .status-publication-btn {
+        width: 100%;
+        min-width: 0;
+        min-height: 42px;
+    }
+    .statuses-page .status-floating-add {
+        right: max(16px, env(safe-area-inset-right, 0px)) !important;
+        bottom: max(18px, env(safe-area-inset-bottom, 0px)) !important;
+        min-width: 116px;
+    }
+}
+@media (min-width: 561px) {
+    .statuses-page .status-my-publications {
+        flex-direction: row;
+    }
+}
