@@ -1930,3 +1930,231 @@ body.status-manage-open {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+
+/* ==========================================================================
+   PULSE STATUS — écran d'accueil et studio validés
+   ========================================================================== */
+.statuses-page .statuses-scroll-body {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    width: 100%;
+    max-width: 900px;
+    padding: 20px 18px 100px;
+}
+.status-stories-section { min-width: 0; }
+.status-section-heading { margin: 0 0 12px; }
+.status-section-heading h3 {
+    margin: 0;
+    color: var(--text-main);
+    font-size: 1rem;
+    font-weight: 750;
+}
+.status-section-heading p {
+    margin: 4px 0 0;
+    color: var(--text-muted);
+    font-size: .82rem;
+}
+.statuses-page #contacts-statuses-list.status-stories-rail {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 15px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 5px 2px 12px;
+    margin: 0;
+    list-style: none;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+}
+.statuses-page #contacts-statuses-list .status-section-label { display: none; }
+.statuses-page #contacts-statuses-list .status-contact-item {
+    display: flex;
+    flex: 0 0 76px;
+    width: 76px;
+    min-width: 76px;
+    min-height: 94px;
+    padding: 2px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    box-shadow: none;
+    text-align: center;
+    scroll-snap-align: start;
+}
+.statuses-page #contacts-statuses-list .status-contact-item .status-ring-wrap {
+    width: 64px;
+    height: 64px;
+    flex: 0 0 64px;
+}
+.statuses-page #contacts-statuses-list .status-contact-item .list-item-body,
+.statuses-page #contacts-statuses-list .status-contact-item .status-row-preview { display: none; }
+.statuses-page #contacts-statuses-list .status-own-tile { order: -1; }
+.statuses-page .status-own-tile .status-ring-wrap {
+    position: relative;
+    box-shadow: inset 0 0 0 2px var(--border-color);
+}
+.statuses-page .status-own-plus {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 23px;
+    height: 23px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--bg-white);
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+}
+.statuses-page .status-own-label {
+    display: block;
+    max-width: 76px;
+    overflow: hidden;
+    color: var(--text-main);
+    font-size: .76rem;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.statuses-page .status-my-publications {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 16px;
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    background: var(--bg-white);
+    box-shadow: var(--shadow-sm);
+}
+.status-publications-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.status-publications-copy strong { color: var(--text-main); font-size: .92rem; }
+.status-publications-copy span { color: var(--text-muted); font-size: .76rem; }
+.status-publications-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.status-publication-btn {
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    padding: 8px 13px;
+    background: var(--bg-app);
+    color: var(--text-main);
+    font-size: .8rem;
+    font-weight: 650;
+}
+.status-publication-btn:disabled { opacity: .42; cursor: not-allowed; }
+.statuses-page .status-floating-add {
+    position: fixed;
+    right: max(20px, calc((100vw - 900px) / 2 + 22px));
+    bottom: max(22px, env(safe-area-inset-bottom));
+    z-index: 15;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 54px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, .25);
+    font-weight: 700;
+}
+.statuses-page .status-floating-add span:first-child { font-size: 1.5rem; line-height: 1; }
+.status-studio-modal {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    background: var(--bg-app);
+}
+.status-studio-modal.hidden { display: none; }
+.status-studio-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-white);
+}
+.status-studio-header > div { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.status-studio-header strong { color: var(--text-main); font-size: .9rem; letter-spacing: .04em; }
+.status-studio-header small { color: var(--text-muted); font-size: .75rem; }
+.status-studio-kicker { color: var(--primary); font-size: .68rem; font-weight: 800; letter-spacing: .1em; }
+.status-studio-content {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.status-tool-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 9px; }
+.status-tool-btn {
+    min-height: 76px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    border: 1px solid var(--border-color);
+    border-radius: 13px;
+    background: var(--bg-white);
+    color: var(--text-main);
+    font-size: .72rem;
+    font-weight: 650;
+}
+.status-tool-btn span { color: var(--primary); font-size: 1.35rem; font-weight: 800; }
+.status-composer-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 18px;
+    background: var(--bg-white);
+}
+.status-editor-label { color: var(--text-main); font-size: .82rem; font-weight: 700; }
+.status-composer-form textarea { width: 100%; min-height: 105px; resize: vertical; }
+.status-emoji-shortcuts { display: flex; gap: 8px; }
+.status-emoji-shortcuts button {
+    width: 36px; height: 36px; border: 1px solid var(--border-color);
+    border-radius: 50%; background: var(--bg-app); font-size: 1.1rem;
+}
+.status-studio-media-row { display: flex; flex-wrap: wrap; gap: 9px; }
+.status-media-pick {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 40px; padding: 8px 13px; border: 1px solid var(--border-color);
+    border-radius: 12px; background: var(--bg-app); color: var(--text-main);
+    font-size: .78rem; font-weight: 650; cursor: pointer;
+}
+.status-media-pick span { color: var(--primary); font-size: 1.1rem; }
+.status-audio-record-state { margin: 0; color: var(--text-muted); font-size: .75rem; }
+.status-color-control { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: .75rem; }
+.status-studio-note { margin: 0; color: var(--text-muted); font-size: .72rem; line-height: 1.45; }
+.status-poll-coming-soon:not([hidden]) {
+    padding: 12px; border: 1px dashed var(--border-color); border-radius: 12px;
+    color: var(--text-muted); font-size: .8rem;
+}
+@media (max-width: 480px) {
+    .statuses-page .statuses-scroll-body { padding: 16px 14px 90px; gap: 18px; }
+    .status-tool-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
+    .status-my-publications { align-items: flex-start; flex-direction: column; }
+    .status-publications-actions { width: 100%; }
+    .status-publication-btn { flex: 1; }
+}
