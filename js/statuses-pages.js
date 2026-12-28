@@ -1589,6 +1589,7 @@ const StatusesPageModule = {
                     audio.controls = true;
                     audio.closest('.status-photo-music-controls')?.classList.add('needs-tap');
                 });
+                if (st.audio_path) this.scheduleViewerAudioRefresh(st, audio);
             }
         } else if (isVideo && st.media_type === 'audio') {
             const audio = bodyEl.querySelector('audio');
@@ -1675,6 +1676,44 @@ const StatusesPageModule = {
             await this.refreshViewerMediaUrl(st, mediaEl);
             if (mediaEl.isConnected && Date.parse(st.expires_at) > Date.now()) {
                 this.scheduleViewerMediaRefresh(st, mediaEl);
+            }
+        }, Math.max(1000, remainingMs - 60000));
+    },
+
+    async refreshViewerAudioUrl(st, audioEl) {
+        if (!st?.audio_path || !audioEl?.isConnected || Date.parse(st.expires_at) <= Date.now()) return;
+        const remainingSeconds = Math.floor((Date.parse(st.expires_at) - Date.now()) / 1000);
+        if (remainingSeconds <= 90) return;
+        const { data, error } = await supabaseClient.storage.from('pulse-status-media')
+            .createSignedUrl(st.audio_path, Math.min(3600, remainingSeconds));
+        if (error || !data?.signedUrl || !audioEl.isConnected) {
+            console.warn('[Statuses] Renouvellement de la musique impossible :', error?.message || 'URL non générée');
+            return;
+        }
+        const active = this.viewerGroups[this.activeGroupIndex]?.items[this.activeStatusIndex];
+        if (!active || active.id !== st.id) return;
+        const wasPlaying = !audioEl.paused;
+        const currentTime = audioEl.currentTime;
+        st.audio_url = data.signedUrl;
+        audioEl.src = data.signedUrl;
+        audioEl.addEventListener('loadedmetadata', () => {
+            if (Number.isFinite(currentTime) && currentTime > 0 && currentTime < audioEl.duration) audioEl.currentTime = currentTime;
+            if (wasPlaying) audioEl.play().catch(() => {});
+        }, { once: true });
+        audioEl.load();
+    },
+
+    scheduleViewerAudioRefresh(st, audioEl) {
+        clearTimeout(this._viewerAudioRefreshTimer);
+        this._viewerAudioRefreshTimer = null;
+        if (!st?.audio_path || !audioEl) return;
+        const expiresAt = Number(st.audio_url_expires_at || 0);
+        const remainingMs = expiresAt - Date.now();
+        if (remainingMs <= 90000) return;
+        this._viewerAudioRefreshTimer = setTimeout(async () => {
+            await this.refreshViewerAudioUrl(st, audioEl);
+            if (audioEl.isConnected && Date.parse(st.expires_at) > Date.now()) {
+                this.scheduleViewerAudioRefresh(st, audioEl);
             }
         }, Math.max(1000, remainingMs - 60000));
     },
