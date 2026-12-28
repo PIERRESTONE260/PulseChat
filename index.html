@@ -189,11 +189,12 @@
 
                     <form id="status-composer-form" class="status-composer-form hidden">
                         <textarea id="status-text-input" rows="2" maxlength="200" placeholder="Quoi de neuf ?"></textarea>
+                        <div id="status-media-preview" class="status-media-preview" aria-live="polite"></div>
                         <div class="status-composer-actions">
                             <input type="color" id="status-bg-color" value="#1d4ed8" title="Couleur de fond">
                             <label class="btn-secondary-sm status-file-label">
                                 Photo / Vidéo / Audio
-                                <input type="file" id="status-media-input" accept="image/*,video/*,audio/webm,audio/mp4,audio/mpeg,audio/ogg" class="hidden">
+                                <input type="file" id="status-media-input" accept="image/*,video/*,audio/webm,audio/mp4,audio/mpeg,audio/ogg" class="hidden" multiple>
                             </label>
                             <button type="submit" class="btn-primary-sm" id="btn-publish-status">Publier</button>
                         </div>
