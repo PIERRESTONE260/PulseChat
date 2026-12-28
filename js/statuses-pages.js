@@ -566,6 +566,88 @@ const StatusesPageModule = {
         }
     },
 
+    async composeImageWithAudio(imageFile, audioFile) {
+        if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream || !window.AudioContext) {
+            throw new Error('La combinaison image + musique n’est pas prise en charge par ce navigateur. Essayez Chrome à jour.');
+        }
+        const imageUrl = URL.createObjectURL(imageFile);
+        const audioUrl = URL.createObjectURL(audioFile);
+        let audioContext;
+        let audioElement;
+        let canvasStream;
+        let recorder;
+        try {
+            const image = new Image();
+            image.src = imageUrl;
+            await new Promise((resolve, reject) => {
+                image.onload = resolve;
+                image.onerror = () => reject(new Error('Impossible de lire la photo sélectionnée.'));
+            });
+            const canvas = document.createElement('canvas');
+            const maxSide = 1280;
+            const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+            canvas.width = Math.max(2, Math.round(image.naturalWidth * scale));
+            canvas.height = Math.max(2, Math.round(image.naturalHeight * scale));
+            const context = canvas.getContext('2d');
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            canvasStream = canvas.captureStream(1);
+
+            audioElement = new Audio();
+            audioElement.src = audioUrl;
+            audioElement.preload = 'auto';
+            await new Promise((resolve, reject) => {
+                audioElement.addEventListener('canplay', resolve, { once: true });
+                audioElement.addEventListener('error', () => reject(new Error('Impossible de lire le fichier audio.')), { once: true });
+                audioElement.load();
+            });
+            audioContext = new AudioContext();
+            const source = audioContext.createMediaElementSource(audioElement);
+            const destination = audioContext.createMediaStreamDestination();
+            source.connect(destination);
+            await audioContext.resume();
+
+            const tracks = [
+                ...canvasStream.getVideoTracks(),
+                ...destination.stream.getAudioTracks()
+            ];
+            const combinedStream = new MediaStream(tracks);
+            const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+                .find((type) => MediaRecorder.isTypeSupported(type));
+            if (!mimeType) throw new Error('L’encodage vidéo avec musique n’est pas disponible sur cet appareil.');
+            const chunks = [];
+            recorder = new MediaRecorder(combinedStream, { mimeType });
+            const stopped = new Promise((resolve, reject) => {
+                recorder.addEventListener('dataavailable', (event) => {
+                    if (event.data?.size) chunks.push(event.data);
+                });
+                recorder.addEventListener('error', () => reject(new Error('Erreur pendant la création du statut musical.')), { once: true });
+                recorder.addEventListener('stop', resolve, { once: true });
+            });
+            recorder.start(250);
+            await audioElement.play();
+            await new Promise((resolve) => {
+                audioElement.addEventListener('ended', resolve, { once: true });
+                audioElement.addEventListener('error', resolve, { once: true });
+            });
+            if (recorder.state !== 'inactive') recorder.stop();
+            await stopped;
+            const blob = new Blob(chunks, { type: mimeType });
+            if (!blob.size) throw new Error('Le statut musical n’a pas pu être créé.');
+            return new File([blob], `pulse-status-photo-musique-${Date.now()}.webm`, { type: 'video/webm' });
+        } finally {
+            if (audioElement) {
+                audioElement.pause();
+                audioElement.removeAttribute('src');
+                audioElement.load();
+            }
+            if (recorder?.state === 'recording') recorder.stop();
+            canvasStream?.getTracks().forEach((track) => track.stop());
+            if (audioContext && audioContext.state !== 'closed') await audioContext.close();
+            URL.revokeObjectURL(imageUrl);
+            URL.revokeObjectURL(audioUrl);
+        }
+    },
+
     async publishStatus() {
         const textInput = document.getElementById('status-text-input');
         const bgInput = document.getElementById('status-bg-color');
@@ -600,7 +682,31 @@ const StatusesPageModule = {
             'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov',
             'audio/webm':'webm', 'audio/mp4':'m4a', 'audio/mpeg':'mp3', 'audio/ogg':'ogg'
         };
-        const prepared = files.map((file) => {
+        let publicationFiles = files.slice();
+        const imageIndex = publicationFiles.findIndex((file) => file.type.startsWith('image/'));
+        const audioIndex = publicationFiles.findIndex((file) => file.type.startsWith('audio/'));
+        if (imageIndex >= 0 && audioIndex >= 0) {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Création du statut musical…';
+            }
+            try {
+                const combined = await this.composeImageWithAudio(publicationFiles[imageIndex], publicationFiles[audioIndex]);
+                const first = Math.min(imageIndex, audioIndex);
+                const last = Math.max(imageIndex, audioIndex);
+                publicationFiles = publicationFiles.filter((file, index) => index !== imageIndex && index !== audioIndex);
+                publicationFiles.splice(first, 0, combined);
+            } catch (composeError) {
+                console.error('[Pulse Status] Composition image + musique impossible :', composeError);
+                alert(composeError?.message || 'Impossible de combiner la photo et la musique.');
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Publier le statut';
+                }
+                return;
+            }
+        }
+        const prepared = publicationFiles.map((file) => {
             const extension = file.name.split('.').pop()?.toLowerCase() || '';
             const fileType = allowedMimeTypes.includes(file.type) ? file.type : (mimeByExtension[extension] || '');
             return { file, fileType };
