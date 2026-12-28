@@ -211,15 +211,35 @@ const StatusesPageModule = {
         });
 
         const openComposer = () => {
+            const studio = document.getElementById('status-studio-modal');
             const form = document.getElementById('status-composer-form');
-            if (!form) return;
-            form.classList.remove('hidden');
-            document.getElementById('status-text-input')?.focus();
-            form.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            if (!studio || !form) return;
+            studio.classList.remove('hidden');
+            document.body.classList.add('status-studio-open');
+            document.getElementById('status-poll-coming-soon')?.setAttribute('hidden', '');
+            window.setTimeout(() => document.getElementById('status-text-input')?.focus(), 80);
         };
-        ['btn-quick-add-status', 'btn-floating-add-status'].forEach((id) => {
-            document.getElementById(id)?.addEventListener('click', openComposer);
+        document.getElementById('btn-floating-add-status')?.addEventListener('click', openComposer);
+        document.getElementById('btn-close-status-studio')?.addEventListener('click', () => {
+            document.getElementById('status-studio-modal')?.classList.add('hidden');
+            document.body.classList.remove('status-studio-open');
         });
+        document.querySelectorAll('[data-status-tool]').forEach((button) => {
+            button.addEventListener('click', () => this.handleStudioTool(button.dataset.statusTool));
+        });
+        document.querySelectorAll('[data-status-emoji]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const field = document.getElementById('status-text-input');
+                if (!field) return;
+                const start = field.selectionStart ?? field.value.length;
+                const end = field.selectionEnd ?? field.value.length;
+                const emoji = button.dataset.statusEmoji || '';
+                field.setRangeText(emoji, start, end, 'end');
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+                field.focus();
+            });
+        });
+        document.getElementById('btn-status-audio-record')?.addEventListener('click', () => this.toggleStatusAudioRecording());
         document.getElementById('btn-view-my-statuses')?.addEventListener('click', () => this.openMyStatuses(0));
         document.getElementById('btn-manage-my-statuses')?.addEventListener('click', () => this.openManageMyStatuses());
         document.querySelectorAll('[data-status-filter]').forEach((button) => {
@@ -250,6 +270,80 @@ const StatusesPageModule = {
         document.getElementById('btn-next-status')?.addEventListener('click', () => {
             this.stepViewer(1);
         });
+    },
+
+    handleStudioTool(tool) {
+        const input = document.getElementById('status-media-input');
+        const text = document.getElementById('status-text-input');
+        const pollNotice = document.getElementById('status-poll-coming-soon');
+        if (pollNotice) pollNotice.hidden = tool !== 'poll';
+        if (tool === 'text') {
+            text?.focus();
+            return;
+        }
+        if (tool === 'poll') return;
+        if (!input) return;
+        input.removeAttribute('capture');
+        if (tool === 'camera') {
+            input.accept = 'image/*,video/*';
+            input.setAttribute('capture', 'environment');
+        } else if (tool === 'photo' || tool === 'sticker') {
+            input.accept = 'image/*';
+        } else if (tool === 'video') {
+            input.accept = 'video/*';
+        } else if (tool === 'audio' || tool === 'music') {
+            input.accept = 'audio/*';
+        } else if (tool === 'gif') {
+            input.accept = 'image/gif';
+        } else {
+            input.accept = 'image/*,video/*,audio/*';
+        }
+        input.click();
+    },
+
+    async toggleStatusAudioRecording() {
+        const button = document.getElementById('btn-status-audio-record');
+        const state = document.getElementById('status-audio-record-state');
+        if (this._statusRecorder && this._statusRecorder.state === 'recording') {
+            this._statusRecorder.stop();
+            if (button) button.textContent = '● Enregistrer un audio';
+            if (state) state.textContent = 'Finalisation de votre enregistrement…';
+            return;
+        }
+        if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+            if (state) state.textContent = 'L’enregistrement audio n’est pas pris en charge par ce navigateur.';
+            return;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const recorder = new MediaRecorder(stream);
+            const chunks = [];
+            recorder.addEventListener('dataavailable', (event) => {
+                if (event.data?.size) chunks.push(event.data);
+            });
+            recorder.addEventListener('stop', () => {
+                stream.getTracks().forEach((track) => track.stop());
+                const type = recorder.mimeType || 'audio/webm';
+                const blob = new Blob(chunks, { type });
+                const file = new File([blob], 'pulse-status-audio.webm', { type });
+                const transfer = new DataTransfer();
+                Array.from(document.getElementById('status-media-input')?.files || []).forEach((existing) => transfer.items.add(existing));
+                transfer.items.add(file);
+                const input = document.getElementById('status-media-input');
+                if (input) {
+                    input.files = transfer.files;
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                if (state) state.textContent = 'Enregistrement ajouté à votre aperçu.';
+            });
+            this._statusRecorder = recorder;
+            recorder.start();
+            if (button) button.textContent = '■ Arrêter l’enregistrement';
+            if (state) state.textContent = 'Enregistrement en cours…';
+        } catch (error) {
+            if (state) state.textContent = 'Accès au microphone refusé ou indisponible.';
+            console.warn('[Statuses] Enregistrement audio impossible :', error);
+        }
     },
 
     async publishStatus() {
@@ -342,7 +436,8 @@ const StatusesPageModule = {
             if (fileInput) fileInput.value = '';
             const preview = document.getElementById('status-media-preview');
             if (preview) preview.replaceChildren();
-            document.getElementById('status-composer-form')?.classList.add('hidden');
+            document.getElementById('status-studio-modal')?.classList.add('hidden');
+            document.body.classList.remove('status-studio-open');
             this.resetComposerUi();
             await this.loadStatuses();
         } catch (err) {
