@@ -4741,3 +4741,103 @@ html, body {
     flex-basis:23px; width:23px; min-width:23px; height:26px; min-height:26px;
   }
 }
+
+
+/* PULSECHAT — en-tête strictement sur une seule ligne, y compris sur téléphone.
+   Les actions restent accessibles dans une barre horizontale compacte si nécessaire. */
+.chat-header {
+  display:flex !important;
+  flex-flow:row nowrap !important;
+  align-items:center !important;
+  gap:5px !important;
+  min-width:0;
+  overflow:hidden;
+}
+.chat-header > .btn-back-mobile {
+  flex:0 0 28px !important;
+  width:28px !important;
+  min-width:28px !important;
+}
+.chat-header > .peer-header-info {
+  flex:1 1 90px !important;
+  min-width:0 !important;
+  overflow:hidden;
+}
+.peer-header-info .peer-text-meta,
+.peer-text-meta { min-width:0 !important; overflow:hidden; }
+.peer-name,.peer-status {
+  display:block;
+  max-width:100%;
+  white-space:nowrap !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+}
+.chat-header > .chat-header-actions {
+  order:initial !important;
+  flex:0 1 auto !important;
+  display:flex !important;
+  flex-flow:row nowrap !important;
+  align-items:center !important;
+  justify-content:flex-end !important;
+  gap:1px !important;
+  width:auto !important;
+  min-width:0 !important;
+  max-width:58%;
+  overflow-x:auto;
+  overflow-y:hidden;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+}
+.chat-header > .chat-header-actions::-webkit-scrollbar { display:none; }
+.chat-header-actions > .icon-btn,
+.chat-header-actions > .call-action-btn {
+  flex:0 0 26px !important;
+  width:26px !important;
+  min-width:26px !important;
+  height:28px !important;
+  min-height:28px !important;
+  padding:0 !important;
+  border-radius:7px;
+}
+.chat-header-actions .call-action-btn .call-action-icon {
+  width:14px !important;
+  height:14px !important;
+}
+@media (max-width:520px) {
+  .chat-header { flex-wrap:nowrap !important; padding:5px 5px !important; gap:3px !important; }
+  .chat-header > .peer-header-info { flex:1 1 54px !important; }
+  .peer-header-info .avatar-wrapper,
+  .peer-header-info .avatar-img,
+  .peer-header-info .avatar-initials {
+    flex:0 0 29px !important;
+    width:29px !important;
+    height:29px !important;
+  }
+  .peer-name { font-size:.76rem !important; line-height:1.1; }
+  .peer-status { font-size:.61rem !important; line-height:1.05; }
+  .chat-header > .chat-header-actions { max-width:64%; }
+  .chat-header-actions > .icon-btn,
+  .chat-header-actions > .call-action-btn {
+    flex-basis:24px !important;
+    width:24px !important;
+    min-width:24px !important;
+    height:27px !important;
+    min-height:27px !important;
+  }
+  .chat-header-actions .call-action-btn .call-action-icon { width:13px !important; height:13px !important; }
+}
+@media (max-width:360px) {
+  .chat-header { gap:2px !important; padding-left:3px !important; padding-right:3px !important; }
+  .chat-header > .btn-back-mobile { flex-basis:23px !important; width:23px !important; min-width:23px !important; }
+  .chat-header > .peer-header-info { flex-basis:42px !important; }
+  .peer-header-info .avatar-wrapper,
+  .peer-header-info .avatar-img,
+  .peer-header-info .avatar-initials {
+    flex-basis:26px !important; width:26px !important; height:26px !important;
+  }
+  .chat-header-actions > .icon-btn,
+  .chat-header-actions > .call-action-btn {
+    flex-basis:22px !important; width:22px !important; min-width:22px !important;
+    height:25px !important; min-height:25px !important;
+  }
+}
