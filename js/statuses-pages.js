@@ -727,6 +727,50 @@ const StatusesPageModule = {
         this.ensureEmptyState();
         listEl.innerHTML = '';
 
+        // Mon profil reste toujours le premier élément du ruban horizontal,
+        // même lorsqu'aucun statut n'a encore été publié.
+        const ownName = this.currentProfile?.full_name || 'Mon statut';
+        const ownTile = document.createElement('li');
+        ownTile.className = 'status-contact-item status-own-tile';
+        ownTile.tabIndex = 0;
+        ownTile.setAttribute('role', 'button');
+        ownTile.setAttribute('aria-label', this.myStatuses.length ? 'Voir mes statuts' : 'Ajouter un statut');
+        const ownAvatar = document.createElement('div');
+        ownAvatar.className = 'status-ring-wrap' + (this.myStatuses.length ? ' has-status' : '');
+        const ownImage = this.currentProfile?.avatar_url;
+        if (ownImage) {
+            const img = document.createElement('img');
+            img.className = 'avatar-img';
+            img.alt = '';
+            img.src = ownImage;
+            ownAvatar.appendChild(img);
+        } else {
+            const initials = document.createElement('div');
+            initials.className = 'avatar-initials';
+            initials.textContent = (ownName[0] || 'M').toUpperCase();
+            ownAvatar.appendChild(initials);
+        }
+        const plus = document.createElement('span');
+        plus.className = 'status-own-plus';
+        plus.textContent = '+';
+        ownAvatar.appendChild(plus);
+        const ownMeta = document.createElement('span');
+        ownMeta.className = 'status-own-label';
+        ownMeta.textContent = 'Mon statut';
+        ownTile.append(ownAvatar, ownMeta);
+        const openOwn = () => {
+            if (this.myStatuses.length) this.openMyStatuses(0);
+            else document.getElementById('btn-quick-add-status')?.click();
+        };
+        ownTile.addEventListener('click', openOwn);
+        ownTile.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                openOwn();
+            }
+        });
+        listEl.appendChild(ownTile);
+
         const staticTitle = listEl.parentNode && listEl.parentNode.querySelector('.statuses-section-title');
         if (staticTitle) staticTitle.classList.add('hidden');
 
