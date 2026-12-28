@@ -1785,3 +1785,108 @@ body.status-manage-open {
         bottom: calc(18px + env(safe-area-inset-bottom, 0px));
     }
 }
+
+
+/* PULSE STATUS — ruban horizontal mobile/desktop */
+.statuses-page .statuses-scroll-body {
+    max-width: 100%;
+    padding: 14px 16px 30px;
+    gap: 18px;
+}
+.statuses-page .statuses-section {
+    min-width: 0;
+}
+.statuses-page #contacts-statuses-list.statuses-list {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 16px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 2px 14px;
+    margin: 0;
+    list-style: none;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+}
+.statuses-page #contacts-statuses-list .status-section-label {
+    display: none;
+}
+.statuses-page #contacts-statuses-list .status-contact-item {
+    display: flex;
+    flex: 0 0 76px;
+    width: 76px;
+    min-width: 76px;
+    min-height: 104px;
+    padding: 4px 2px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    box-shadow: none;
+    text-align: center;
+    scroll-snap-align: start;
+}
+.statuses-page #contacts-statuses-list .status-contact-item:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+}
+.statuses-page #contacts-statuses-list .status-contact-item .status-ring-wrap {
+    width: 62px;
+    height: 62px;
+    flex: 0 0 62px;
+}
+.statuses-page #contacts-statuses-list .status-contact-item .list-item-body {
+    display: none;
+}
+.statuses-page #contacts-statuses-list .status-contact-item .status-row-preview {
+    display: none;
+}
+.statuses-page #contacts-statuses-list .status-own-tile {
+    order: -1;
+}
+.statuses-page .status-own-tile .status-ring-wrap {
+    position: relative;
+    box-shadow: inset 0 0 0 2px var(--border-color);
+}
+.statuses-page .status-own-plus {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 23px;
+    height: 23px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--bg-white);
+    border-radius: 50%;
+    background: var(--primary);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+}
+.statuses-page .status-own-label {
+    display: block;
+    max-width: 76px;
+    overflow: hidden;
+    color: var(--text-main);
+    font-size: .75rem;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.statuses-page #statuses-empty-state {
+    margin-top: 4px;
+}
+@media (min-width: 769px) {
+    .statuses-page .statuses-scroll-body {
+        max-width: 960px;
+    }
+    .statuses-page #contacts-statuses-list.statuses-list {
+        gap: 20px;
+    }
+}
