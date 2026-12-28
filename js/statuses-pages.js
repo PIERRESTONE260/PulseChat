@@ -605,88 +605,6 @@ const StatusesPageModule = {
         }
     },
 
-    async composeImageWithAudio(imageFile, audioFile) {
-        if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream || !window.AudioContext) {
-            throw new Error('La combinaison image + musique n’est pas prise en charge par ce navigateur. Essayez Chrome à jour.');
-        }
-        const imageUrl = URL.createObjectURL(imageFile);
-        const audioUrl = URL.createObjectURL(audioFile);
-        let audioContext;
-        let audioElement;
-        let canvasStream;
-        let recorder;
-        try {
-            const image = new Image();
-            image.src = imageUrl;
-            await new Promise((resolve, reject) => {
-                image.onload = resolve;
-                image.onerror = () => reject(new Error('Impossible de lire la photo sélectionnée.'));
-            });
-            const canvas = document.createElement('canvas');
-            const maxSide = 1280;
-            const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-            canvas.width = Math.max(2, Math.round(image.naturalWidth * scale));
-            canvas.height = Math.max(2, Math.round(image.naturalHeight * scale));
-            const context = canvas.getContext('2d');
-            context.drawImage(image, 0, 0, canvas.width, canvas.height);
-            canvasStream = canvas.captureStream(1);
-
-            audioElement = new Audio();
-            audioElement.src = audioUrl;
-            audioElement.preload = 'auto';
-            await new Promise((resolve, reject) => {
-                audioElement.addEventListener('canplay', resolve, { once: true });
-                audioElement.addEventListener('error', () => reject(new Error('Impossible de lire le fichier audio.')), { once: true });
-                audioElement.load();
-            });
-            audioContext = new AudioContext();
-            const source = audioContext.createMediaElementSource(audioElement);
-            const destination = audioContext.createMediaStreamDestination();
-            source.connect(destination);
-            await audioContext.resume();
-
-            const tracks = [
-                ...canvasStream.getVideoTracks(),
-                ...destination.stream.getAudioTracks()
-            ];
-            const combinedStream = new MediaStream(tracks);
-            const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
-                .find((type) => MediaRecorder.isTypeSupported(type));
-            if (!mimeType) throw new Error('L’encodage vidéo avec musique n’est pas disponible sur cet appareil.');
-            const chunks = [];
-            recorder = new MediaRecorder(combinedStream, { mimeType });
-            const stopped = new Promise((resolve, reject) => {
-                recorder.addEventListener('dataavailable', (event) => {
-                    if (event.data?.size) chunks.push(event.data);
-                });
-                recorder.addEventListener('error', () => reject(new Error('Erreur pendant la création du statut musical.')), { once: true });
-                recorder.addEventListener('stop', resolve, { once: true });
-            });
-            recorder.start(250);
-            await audioElement.play();
-            await new Promise((resolve) => {
-                audioElement.addEventListener('ended', resolve, { once: true });
-                audioElement.addEventListener('error', resolve, { once: true });
-            });
-            if (recorder.state !== 'inactive') recorder.stop();
-            await stopped;
-            const blob = new Blob(chunks, { type: mimeType });
-            if (!blob.size) throw new Error('Le statut musical n’a pas pu être créé.');
-            return new File([blob], `pulse-status-photo-musique-${Date.now()}.webm`, { type: 'video/webm' });
-        } finally {
-            if (audioElement) {
-                audioElement.pause();
-                audioElement.removeAttribute('src');
-                audioElement.load();
-            }
-            if (recorder?.state === 'recording') recorder.stop();
-            canvasStream?.getTracks().forEach((track) => track.stop());
-            if (audioContext && audioContext.state !== 'closed') await audioContext.close();
-            URL.revokeObjectURL(imageUrl);
-            URL.revokeObjectURL(audioUrl);
-        }
-    },
-
     async publishStatus() {
         const textInput = document.getElementById('status-text-input');
         const bgInput = document.getElementById('status-bg-color');
@@ -721,31 +639,7 @@ const StatusesPageModule = {
             'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov',
             'audio/webm':'webm', 'audio/mp4':'m4a', 'audio/mpeg':'mp3', 'audio/ogg':'ogg'
         };
-        let publicationFiles = files.slice();
-        const imageIndex = publicationFiles.findIndex((file) => file.type.startsWith('image/'));
-        const audioIndex = publicationFiles.findIndex((file) => file.type.startsWith('audio/'));
-        if (imageIndex >= 0 && audioIndex >= 0) {
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.textContent = 'Création du statut musical…';
-            }
-            try {
-                const combined = await this.composeImageWithAudio(publicationFiles[imageIndex], publicationFiles[audioIndex]);
-                const first = Math.min(imageIndex, audioIndex);
-                const last = Math.max(imageIndex, audioIndex);
-                publicationFiles = publicationFiles.filter((file, index) => index !== imageIndex && index !== audioIndex);
-                publicationFiles.splice(first, 0, combined);
-            } catch (composeError) {
-                console.error('[Pulse Status] Composition image + musique impossible :', composeError);
-                alert(composeError?.message || 'Impossible de combiner la photo et la musique.');
-                if (submitBtn) {
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = 'Publier le statut';
-                }
-                return;
-            }
-        }
-        const prepared = publicationFiles.map((file) => {
+        const prepared = files.map((file) => {
             const extension = file.name.split('.').pop()?.toLowerCase() || '';
             const fileType = allowedMimeTypes.includes(file.type) ? file.type : (mimeByExtension[extension] || '');
             return { file, fileType };
@@ -758,43 +652,69 @@ const StatusesPageModule = {
             return;
         }
 
-        if (submitBtn) submitBtn.disabled = true;
+        const imageItem = prepared.find(({ fileType }) => fileType.startsWith('image/'));
+        const audioItem = prepared.find(({ fileType }) => fileType.startsWith('audio/'));
+        const pairedImageAudio = imageItem && audioItem ? { image: imageItem, audio: audioItem } : null;
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Publication…';
+        }
         const uploadedPaths = [];
-        try {
-            // Chaque média devient un élément de la séquence de statuts :
-            // cela conserve le schéma actuel (une ligne = un média) et son RLS.
-            const entries = prepared.length ? prepared : [{ file: null, fileType: '' }];
-            for (const { file, fileType } of entries) {
-                let mediaType = 'text';
-                let mediaUrl = null;
-                if (file) {
-                    mediaType = fileType.startsWith('video/') ? 'video'
-                        : fileType.startsWith('audio/') ? 'audio' : 'image';
-                    const ext = safeExtensions[fileType];
-                    const filePath = this.currentUserId + '/statuses/' + Date.now() + '-' +
-                        Math.random().toString(36).slice(2, 9) + '.' + ext;
-                    const { error: uploadError } = await supabaseClient.storage
-                        .from('pulse-status-media')
-                        .upload(filePath, file, {
-                            upsert: false,
-                            contentType: fileType,
-                            cacheControl: '3600'
-                        });
-                    if (uploadError) throw uploadError;
-                    uploadedPaths.push(filePath);
-                    mediaUrl = filePath;
-                }
+        const insertedStatusIds = [];
+        const uploadOne = async ({ file, fileType }) => {
+            const extension = safeExtensions[fileType];
+            const filePath = this.currentUserId + '/statuses/' + Date.now() + '-' +
+                Math.random().toString(36).slice(2, 9) + '.' + extension;
+            const { error } = await supabaseClient.storage.from('pulse-status-media').upload(filePath, file, {
+                upsert: false, contentType: fileType, cacheControl: '3600'
+            });
+            if (error) throw error;
+            uploadedPaths.push(filePath);
+            return filePath;
+        };
+        const insertStatus = async (values) => {
+            const { data, error } = await supabaseClient.from('user_statuses')
+                .insert({
+                    user_id: this.currentUserId,
+                    content: textContent,
+                    bg_color: bgColor,
+                    ...values
+                })
+                .select('id')
+                .single();
+            if (error) throw error;
+            if (data?.id) insertedStatusIds.push(data.id);
+        };
 
-                const { error: insertError } = await supabaseClient
-                    .from('user_statuses')
-                    .insert({
-                        user_id: this.currentUserId,
-                        media_type: mediaType,
-                        content: textContent,
-                        media_url: mediaUrl,
-                        bg_color: bgColor
-                    });
-                if (insertError) throw insertError;
+        try {
+            if (pairedImageAudio) {
+                // Une ligne unique dans user_statuses : la photo est le média principal
+                // et le fichier audio est attaché à cette même publication.
+                const [imagePath, audioPath] = await Promise.all([
+                    uploadOne(pairedImageAudio.image),
+                    uploadOne(pairedImageAudio.audio)
+                ]);
+                await insertStatus({
+                    media_type: 'image',
+                    media_url: imagePath,
+                    audio_url: audioPath
+                });
+            }
+
+            for (const item of prepared) {
+                if (pairedImageAudio && (item === imageItem || item === audioItem)) continue;
+                const mediaType = item.fileType.startsWith('video/') ? 'video'
+                    : item.fileType.startsWith('audio/') ? 'audio' : 'image';
+                const mediaUrl = await uploadOne(item);
+                await insertStatus({
+                    media_type: mediaType,
+                    media_url: mediaUrl,
+                    audio_url: null
+                });
+            }
+
+            if (!prepared.length) {
+                await insertStatus({ media_type: 'text', media_url: null, audio_url: null });
             }
 
             if (textInput) textInput.value = '';
@@ -806,24 +726,28 @@ const StatusesPageModule = {
             this.resetComposerUi();
             await this.loadStatuses();
         } catch (err) {
-            if (uploadedPaths.length) {
-                // Annule aussi les lignes déjà insérées si une publication multiple
-                // échoue au milieu de la séquence, puis supprime les fichiers privés.
+            if (insertedStatusIds.length) {
                 try {
-                    await supabaseClient.from('user_statuses')
-                        .delete()
-                        .eq('user_id', this.currentUserId)
-                        .in('media_url', uploadedPaths);
+                    await supabaseClient.from('user_statuses').delete()
+                        .eq('user_id', this.currentUserId).in('id', insertedStatusIds);
                 } catch (rollbackError) {
                     console.warn('Annulation des statuts partiels impossible :', rollbackError);
                 }
+            }
+            if (uploadedPaths.length) {
                 try { await supabaseClient.storage.from('pulse-status-media').remove(uploadedPaths); }
                 catch (cleanupError) { console.warn('Nettoyage des médias temporaires impossible :', cleanupError); }
             }
             console.error('Erreur publication statut :', err);
-            alert(`Impossible de publier le statut : ${err?.message || 'erreur inconnue'}`);
+            const message = /audio_url/i.test(err?.message || '')
+                ? 'La base Supabase doit recevoir la migration qui ajoute audio_url. Exécutez la nouvelle migration puis réessayez.'
+                : (err?.message || 'erreur inconnue');
+            alert(`Impossible de publier le statut : ${message}`);
         } finally {
-            if (submitBtn) submitBtn.disabled = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Publier le statut';
+            }
         }
     },
 
@@ -893,23 +817,27 @@ const StatusesPageModule = {
             if (requestId !== this._loadRequest) return;
 
             const all = await Promise.all((data || []).map(async (st) => {
-                if (!st.media_url || /^https?:\/\//i.test(st.media_url)) return st; // anciens médias
-                const mediaPath = st.media_url;
                 const remainingSeconds = Math.max(1, Math.floor((Date.parse(st.expires_at) - Date.now()) / 1000));
                 const expiresIn = Math.min(3600, remainingSeconds);
-                const { data: signed, error: signError } = await supabaseClient.storage
-                    .from('pulse-status-media')
-                    .createSignedUrl(mediaPath, expiresIn);
-                if (signError || !signed?.signedUrl) {
-                    console.warn('[Statuses] Média privé indisponible :', signError?.message || 'URL non générée');
-                    return { ...st, media_url: null };
+                const result = { ...st };
+                for (const [pathKey, urlKey, expiryKey] of [
+                    ['media_url', 'media_url', 'media_url_expires_at'],
+                    ['audio_url', 'audio_url', 'audio_url_expires_at']
+                ]) {
+                    const path = st[pathKey];
+                    if (!path || /^https?:\/\//i.test(path)) continue;
+                    const { data: signed, error: signError } = await supabaseClient.storage
+                        .from('pulse-status-media').createSignedUrl(path, expiresIn);
+                    if (signError || !signed?.signedUrl) {
+                        console.warn('[Statuses] Média privé indisponible :', signError?.message || 'URL non générée');
+                        result[urlKey] = null;
+                        continue;
+                    }
+                    result[pathKey === 'media_url' ? 'media_path' : 'audio_path'] = path;
+                    result[urlKey] = signed.signedUrl;
+                    result[expiryKey] = Date.now() + expiresIn * 1000;
                 }
-                return {
-                    ...st,
-                    media_path: mediaPath,
-                    media_url: signed.signedUrl,
-                    media_url_expires_at: Date.now() + expiresIn * 1000
-                };
+                return result;
             }));
             if (requestId !== this._loadRequest) return;
             this.myStatuses = all.filter((st) => st.user_id === this.currentUserId);
@@ -1077,20 +1005,24 @@ const StatusesPageModule = {
 
             // Le chemin est conservé dans media_url en base ; les URL signées
             // ne servent qu'à l'affichage et ne sont jamais enregistrées.
-            if (st.media_url) {
+            const pathsToRemove = [];
+            for (const value of [st.media_path || st.media_url, st.audio_path || st.audio_url]) {
+                if (!value) continue;
                 try {
-                    let path = st.media_url;
+                    let path = value;
                     if (/^https?:\/\//i.test(path)) {
                         const marker = '/pulse-status-media/';
                         const pos = path.indexOf(marker);
                         path = pos === -1 ? '' : decodeURIComponent(path.substring(pos + marker.length).split('?')[0]);
                     }
-                    if (path.startsWith(`${this.currentUserId}/`) && !path.includes('..')) {
-                        await supabaseClient.storage.from('pulse-status-media').remove([path]);
-                    }
+                    if (path.startsWith(`${this.currentUserId}/`) && !path.includes('..')) pathsToRemove.push(path);
                 } catch (e) {
-                    console.warn('Fichier du statut non supprimé :', e);
+                    console.warn('Chemin média invalide :', e);
                 }
+            }
+            if (pathsToRemove.length) {
+                try { await supabaseClient.storage.from('pulse-status-media').remove(pathsToRemove); }
+                catch (e) { console.warn('Fichiers du statut non supprimés :', e); }
             }
 
             await this.loadStatuses();
@@ -1614,7 +1546,12 @@ const StatusesPageModule = {
             isVideo = true;
             bodyEl.innerHTML = `<video src="${esc(st.media_url)}" autoplay playsinline class="status-viewer-media"></video>${caption}`;
         } else if (st.media_type === 'image' && st.media_url) {
-            bodyEl.innerHTML = `<img src="${esc(st.media_url)}" alt="Statut" class="status-viewer-media">${caption}`;
+            if (st.audio_url) {
+                isVideo = true;
+                bodyEl.innerHTML = `<div class="status-photo-music-view"><img src="${esc(st.media_url)}" alt="Statut" class="status-viewer-media"><div class="status-photo-music-controls"><span>♫ Musique de fond</span><audio src="${esc(st.audio_url)}" autoplay controls playsinline preload="auto" class="status-viewer-audio"></audio></div></div>${caption}`;
+            } else {
+                bodyEl.innerHTML = `<img src="${esc(st.media_url)}" alt="Statut" class="status-viewer-media">${caption}`;
+            }
         } else if (st.media_type === 'audio' && st.media_url) {
             isVideo = true;
             bodyEl.innerHTML = `<div class="status-audio-card"><div class="status-audio-icon">♫</div><strong>Message audio</strong><audio src="${esc(st.media_url)}" autoplay controls playsinline class="status-viewer-audio"></audio>${caption}</div>`;
@@ -1634,7 +1571,26 @@ const StatusesPageModule = {
             this.scheduleViewerMediaRefresh(st, mediaEl);
         }
 
-        if (isVideo && st.media_type === 'audio') {
+        if (isVideo && st.media_type === 'image' && st.audio_url) {
+            const audio = bodyEl.querySelector('audio');
+            if (audio) {
+                audio.addEventListener('timeupdate', () => {
+                    if (audio.duration) fill.style.width = `${Math.min(100, (audio.currentTime / audio.duration) * 100)}%`;
+                });
+                audio.addEventListener('ended', () => {
+                    this.completeStatusView(st.id, group);
+                    this.stepViewer(1);
+                });
+                audio.addEventListener('error', () => {
+                    console.warn('[Statuses] Lecture de la musique impossible.');
+                });
+                const playback = audio.play();
+                if (playback?.catch) playback.catch(() => {
+                    audio.controls = true;
+                    audio.closest('.status-photo-music-controls')?.classList.add('needs-tap');
+                });
+            }
+        } else if (isVideo && st.media_type === 'audio') {
             const audio = bodyEl.querySelector('audio');
             if (audio) {
                 audio.addEventListener('timeupdate', () => {
