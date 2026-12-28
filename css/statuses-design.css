@@ -2668,3 +2668,60 @@ body.status-manage-open {
     top: 10px;
     right: 10px;
 }
+
+
+/* PULSE STATUS — one photo post with attached background audio */
+.status-photo-music-view {
+    position: relative;
+    display: grid;
+    width: 100%;
+    height: 100%;
+    min-height: 240px;
+    place-items: center;
+    overflow: hidden;
+    background: #050914;
+}
+.status-photo-music-view > img.status-viewer-media {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+.status-photo-music-controls {
+    position: absolute;
+    right: 14px;
+    bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    left: 14px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 17px;
+    background: rgba(7, 13, 25, .84);
+    color: #fff;
+    box-shadow: 0 12px 34px rgba(0,0,0,.3);
+    backdrop-filter: blur(16px);
+}
+.status-photo-music-controls > span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: .78rem;
+    font-weight: 800;
+}
+.status-photo-music-controls > span::before {
+    content: "♫";
+    color: #8db4ff;
+    font-size: 1.1rem;
+}
+.status-photo-music-controls audio {
+    display: block;
+    width: 100%;
+    height: 38px;
+}
+.status-photo-music-controls.needs-tap {
+    border-color: rgba(90,145,255,.55);
+}
