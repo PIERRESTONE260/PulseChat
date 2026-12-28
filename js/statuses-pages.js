@@ -632,7 +632,15 @@ const StatusesPageModule = {
             jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
             webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4',
             webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg',
-            m4a: 'audio/mp4', ogg: 'audio/ogg'
+            m4a: 'audio/mp4', mp4a: 'audio/mp4', aac: 'audio/mp4',
+            ogg: 'audio/ogg'
+        };
+        // Android et certains sélecteurs de fichiers renvoient des MIME M4A différents.
+        const normalizedAudioMime = {
+            'audio/x-m4a': 'audio/mp4',
+            'audio/m4a': 'audio/mp4',
+            'audio/x-mp4': 'audio/mp4',
+            'audio/aac': 'audio/mp4'
         };
         const safeExtensions = {
             'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif',
@@ -641,7 +649,8 @@ const StatusesPageModule = {
         };
         const prepared = files.map((file) => {
             const extension = file.name.split('.').pop()?.toLowerCase() || '';
-            const fileType = allowedMimeTypes.includes(file.type) ? file.type : (mimeByExtension[extension] || '');
+            const detectedMime = normalizedAudioMime[file.type?.toLowerCase()] || file.type;
+            const fileType = allowedMimeTypes.includes(detectedMime) ? detectedMime : (mimeByExtension[extension] || '');
             return { file, fileType };
         });
         const invalid = prepared.find(({ file, fileType }) => !fileType || file.size > 52428800);
