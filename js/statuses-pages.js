@@ -347,6 +347,16 @@ const StatusesPageModule = {
             await this.loadStatuses();
         } catch (err) {
             if (uploadedPaths.length) {
+                // Annule aussi les lignes déjà insérées si une publication multiple
+                // échoue au milieu de la séquence, puis supprime les fichiers privés.
+                try {
+                    await supabaseClient.from('user_statuses')
+                        .delete()
+                        .eq('user_id', this.currentUserId)
+                        .in('media_url', uploadedPaths);
+                } catch (rollbackError) {
+                    console.warn('Annulation des statuts partiels impossible :', rollbackError);
+                }
                 try { await supabaseClient.storage.from('pulse-status-media').remove(uploadedPaths); }
                 catch (cleanupError) { console.warn('Nettoyage des médias temporaires impossible :', cleanupError); }
             }
