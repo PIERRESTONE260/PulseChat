@@ -674,7 +674,18 @@ const StatusesPageModule = {
             const extension = safeExtensions[fileType];
             const filePath = this.currentUserId + '/statuses/' + Date.now() + '-' +
                 Math.random().toString(36).slice(2, 9) + '.' + extension;
-            const { error } = await supabaseClient.storage.from('pulse-status-media').upload(filePath, file, {
+
+            // Certains sélecteurs Android conservent audio/x-m4a sur l'objet File,
+            // même après normalisation. Créer un fichier avec le MIME canonique
+            // empêche Storage d'envoyer le type Android non autorisé.
+            const uploadFile = file.type?.toLowerCase() === fileType
+                ? file
+                : new File([file], file.name, {
+                    type: fileType,
+                    lastModified: file.lastModified || Date.now()
+                });
+
+            const { error } = await supabaseClient.storage.from('pulse-status-media').upload(filePath, uploadFile, {
                 upsert: false, contentType: fileType, cacheControl: '3600'
             });
             if (error) throw error;
