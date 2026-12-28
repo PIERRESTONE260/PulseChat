@@ -1017,6 +1017,10 @@ const StatusesPageModule = {
         }
         fileInput?.addEventListener('change', () => {
             const files = Array.from(fileInput.files || []);
+            // Restaure le sélecteur universel après un outil spécialisé
+            // (caméra, photo, vidéo, audio ou GIF).
+            fileInput.accept = 'image/*,video/*,audio/webm,audio/mp4,audio/mpeg,audio/ogg';
+            fileInput.removeAttribute('capture');
             fileName.textContent = files.length
                 ? `✓ ${files.length} média(s) sélectionné(s)`
                 : '';
