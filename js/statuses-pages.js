@@ -257,18 +257,16 @@ const StatusesPageModule = {
         const bgInput = document.getElementById('status-bg-color');
         const fileInput = document.getElementById('status-media-input');
         const submitBtn = document.getElementById('btn-publish-status');
-
         const textContent = (textInput?.value || '').trim();
         const bgColor = bgInput?.value || '#1d4ed8';
-        const file = fileInput?.files?.[0] || null;
+        const files = Array.from(fileInput?.files || []);
 
-        if (!textContent && !file) {
-            alert('Écrivez un texte ou choisissez une photo / vidéo pour publier un statut.');
+        if (!textContent && files.length === 0) {
+            alert('Écrivez un texte ou choisissez au moins un média pour publier un statut.');
             return;
         }
-
-        if (file && file.size > 52428800) {
-            alert('Le fichier dépasse la limite de 50 Mo.');
+        if (!this.currentUserId) {
+            alert('Votre session a expiré. Reconnectez-vous pour publier un statut.');
             return;
         }
 
@@ -277,81 +275,80 @@ const StatusesPageModule = {
             'video/mp4', 'video/webm', 'video/quicktime',
             'audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg'
         ];
-        const extension = file?.name?.split('.').pop()?.toLowerCase() || '';
         const mimeByExtension = {
             jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png',
             webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4',
-            webm: file?.type?.startsWith('audio/') ? 'audio/webm' : 'video/webm',
-            mov: 'video/quicktime', mp3: 'audio/mpeg', m4a: 'audio/mp4',
-            ogg: 'audio/ogg'
+            webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg',
+            m4a: 'audio/mp4', ogg: 'audio/ogg'
         };
-        const fileType = allowedMimeTypes.includes(file?.type)
-            ? file.type
-            : (mimeByExtension[extension] || '');
-
-        if (file && !fileType) {
-            alert('Format non pris en charge. Utilisez une image JPG/PNG/WEBP/GIF, une vidéo MP4/WEBM/MOV ou un audio MP3/M4A/OGG/WEBM.');
-            return;
-        }
-        if (!this.currentUserId) {
-            alert('Votre session a expiré. Reconnectez-vous pour publier un statut.');
+        const safeExtensions = {
+            'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif',
+            'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov',
+            'audio/webm':'webm', 'audio/mp4':'m4a', 'audio/mpeg':'mp3', 'audio/ogg':'ogg'
+        };
+        const prepared = files.map((file) => {
+            const extension = file.name.split('.').pop()?.toLowerCase() || '';
+            const fileType = allowedMimeTypes.includes(file.type) ? file.type : (mimeByExtension[extension] || '');
+            return { file, fileType };
+        });
+        const invalid = prepared.find(({ file, fileType }) => !fileType || file.size > 52428800);
+        if (invalid) {
+            alert(!invalid.fileType
+                ? 'Format non pris en charge. Utilisez JPG/PNG/WEBP/GIF, MP4/WEBM/MOV ou MP3/M4A/OGG.'
+                : 'Chaque média doit faire 50 Mo maximum.');
             return;
         }
 
         if (submitBtn) submitBtn.disabled = true;
-
-        let uploadedPath = null;
+        const uploadedPaths = [];
         try {
-            let mediaType = 'text';
-            let mediaUrl = null;
+            // Chaque média devient un élément de la séquence de statuts :
+            // cela conserve le schéma actuel (une ligne = un média) et son RLS.
+            const entries = prepared.length ? prepared : [{ file: null, fileType: '' }];
+            for (const { file, fileType } of entries) {
+                let mediaType = 'text';
+                let mediaUrl = null;
+                if (file) {
+                    mediaType = fileType.startsWith('video/') ? 'video'
+                        : fileType.startsWith('audio/') ? 'audio' : 'image';
+                    const ext = safeExtensions[fileType];
+                    const filePath = this.currentUserId + '/statuses/' + Date.now() + '-' +
+                        Math.random().toString(36).slice(2, 9) + '.' + ext;
+                    const { error: uploadError } = await supabaseClient.storage
+                        .from('pulse-status-media')
+                        .upload(filePath, file, {
+                            upsert: false,
+                            contentType: fileType,
+                            cacheControl: '3600'
+                        });
+                    if (uploadError) throw uploadError;
+                    uploadedPaths.push(filePath);
+                    mediaUrl = filePath;
+                }
 
-            if (file) {
-                const isVideo = fileType.startsWith('video/');
-                const isAudio = fileType.startsWith('audio/');
-                mediaType = isVideo ? 'video' : isAudio ? 'audio' : 'image';
-                const safeExtensions = { 'image/jpeg':'jpg', 'image/png':'png', 'image/webp':'webp', 'image/gif':'gif', 'video/mp4':'mp4', 'video/webm':'webm', 'video/quicktime':'mov', 'audio/webm':'webm', 'audio/mp4':'m4a', 'audio/mpeg':'mp3', 'audio/ogg':'ogg' };
-                const ext = safeExtensions[fileType];
-                const filePath = this.currentUserId + '/statuses/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
-
-                const { error: uploadError } = await supabaseClient.storage
-                    .from('pulse-status-media')
-                    .upload(filePath, file, {
-                        upsert: false,
-                        contentType: fileType,
-                        cacheControl: '3600'
+                const { error: insertError } = await supabaseClient
+                    .from('user_statuses')
+                    .insert({
+                        user_id: this.currentUserId,
+                        media_type: mediaType,
+                        content: textContent,
+                        media_url: mediaUrl,
+                        bg_color: bgColor
                     });
-
-                if (uploadError) throw uploadError;
-                uploadedPath = filePath;
-
-                // Le bucket est privé : la base conserve le chemin, pas une URL publique.
-                mediaUrl = filePath;
+                if (insertError) throw insertError;
             }
-
-            // created_at et expires_at sont définis par le trigger PostgreSQL :
-            // l'horloge du téléphone ne peut pas prolonger la durée de vie.
-            const { error: insertError } = await supabaseClient
-                .from('user_statuses')
-                .insert({
-                    user_id: this.currentUserId,
-                    media_type: mediaType,
-                    content: textContent,
-                    media_url: mediaUrl,
-                    bg_color: bgColor
-                });
-
-            if (insertError) throw insertError;
-            uploadedPath = null;
 
             if (textInput) textInput.value = '';
             if (fileInput) fileInput.value = '';
+            const preview = document.getElementById('status-media-preview');
+            if (preview) preview.replaceChildren();
             document.getElementById('status-composer-form')?.classList.add('hidden');
             this.resetComposerUi();
             await this.loadStatuses();
         } catch (err) {
-            if (uploadedPath) {
-                try { await supabaseClient.storage.from('pulse-status-media').remove([uploadedPath]); }
-                catch (cleanupError) { console.warn('Nettoyage du média temporaire impossible :', cleanupError); }
+            if (uploadedPaths.length) {
+                try { await supabaseClient.storage.from('pulse-status-media').remove(uploadedPaths); }
+                catch (cleanupError) { console.warn('Nettoyage des médias temporaires impossible :', cleanupError); }
             }
             console.error('Erreur publication statut :', err);
             alert(`Impossible de publier le statut : ${err?.message || 'erreur inconnue'}`);
@@ -920,8 +917,33 @@ const StatusesPageModule = {
             fileInput.closest('label').insertAdjacentElement('afterend', fileName);
         }
         fileInput?.addEventListener('change', () => {
-            const f = fileInput.files && fileInput.files[0];
-            fileName.textContent = f ? `✓ ${f.name.length > 18 ? f.name.slice(0, 15) + '…' : f.name}` : '';
+            const files = Array.from(fileInput.files || []);
+            fileName.textContent = files.length
+                ? `✓ ${files.length} média(s) sélectionné(s)`
+                : '';
+            const preview = document.getElementById('status-media-preview');
+            if (!preview) return;
+            preview.replaceChildren();
+            files.forEach((file) => {
+                const item = document.createElement('div');
+                item.className = 'status-media-preview-item';
+                const label = document.createElement('span');
+                label.textContent = file.name;
+                if (file.type.startsWith('image/')) {
+                    const image = document.createElement('img');
+                    image.alt = '';
+                    image.src = URL.createObjectURL(file);
+                    image.onload = () => URL.revokeObjectURL(image.src);
+                    item.appendChild(image);
+                } else {
+                    const icon = document.createElement('span');
+                    icon.className = 'status-media-preview-icon';
+                    icon.textContent = file.type.startsWith('video/') ? '▶' : '♫';
+                    item.appendChild(icon);
+                }
+                item.appendChild(label);
+                preview.appendChild(item);
+            });
         });
         this._fileName = fileName;
     },
