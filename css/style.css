@@ -4844,3 +4844,38 @@ html, body {
     height:25px !important; min-height:25px !important;
   }
 }
+
+
+/* Repli indépendant des sondages et de la publication dans le lecteur de statuts */
+.status-viewer-collapse-toggle,
+.pulse-status-poll-toggle {
+    border: 1px solid rgba(255,255,255,.24);
+    border-radius: 999px;
+    padding: 7px 11px;
+    color: inherit;
+    background: rgba(255,255,255,.12);
+    font: inherit;
+    font-size: .78rem;
+    cursor: pointer;
+}
+.status-viewer-collapse-toggle { margin-left: auto; flex: 0 0 auto; }
+.pulse-status-poll-card {
+    width: min(100%, 440px);
+    margin: 14px auto 0;
+    padding: 12px;
+    border: 1px solid rgba(255,255,255,.2);
+    border-radius: 14px;
+    background: rgba(15,23,42,.82);
+    text-align: left;
+}
+.pulse-status-poll-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.pulse-status-poll-heading strong { min-width: 0; overflow-wrap: anywhere; }
+.pulse-status-poll-toggle { white-space: nowrap; }
+.pulse-status-poll-choices[hidden],
+.status-viewer-body[hidden] { display: none !important; }
+.pulse-status-poll-choices { display: grid; gap: 7px; margin-top: 10px; }
