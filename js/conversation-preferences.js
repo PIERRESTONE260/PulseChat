@@ -87,13 +87,21 @@ const ConversationPreferences = {
       this.appearanceChannel = null;
       return;
     }
+    const saved = this.all()[id] || {};
     const prefs = this.get(id);
-    container.dataset.personalChatStyle = 'true';
-    container.style.setProperty('--pc-chat-wallpaper', prefs.wallpaper);
-    container.style.setProperty('--pc-chat-outgoing', prefs.outgoing);
-    container.style.setProperty('--pc-chat-incoming', prefs.incoming);
-    container.style.setProperty('--pc-chat-radius', prefs.radius + 'px');
-    container.style.setProperty('--pc-chat-font-size', prefs.fontSize + 'px');
+    const hasCustomStyle = ['wallpaper','outgoing','incoming','radius','fontSize'].some(key => Object.prototype.hasOwnProperty.call(saved, key));
+    if (hasCustomStyle) {
+      container.dataset.personalChatStyle = 'true';
+      container.style.setProperty('--pc-chat-wallpaper', prefs.wallpaper);
+      container.style.setProperty('--pc-chat-outgoing', prefs.outgoing);
+      container.style.setProperty('--pc-chat-incoming', prefs.incoming);
+      container.style.setProperty('--pc-chat-radius', prefs.radius + 'px');
+      container.style.setProperty('--pc-chat-font-size', prefs.fontSize + 'px');
+    } else {
+      container.removeAttribute('data-personal-chat-style');
+      ['--pc-chat-wallpaper','--pc-chat-outgoing','--pc-chat-incoming','--pc-chat-radius','--pc-chat-font-size'].forEach(name => container.style.removeProperty(name));
+    }
+    container.dataset.conversationBackground = 'true';
     this.setBackgroundImage(null);
     this.subscribeAppearance(id);
     this.refreshBackground(id);
