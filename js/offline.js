@@ -94,18 +94,19 @@
       catch (error) { console.warn('[PULSE OFFLINE] Stockage local indisponible :', error); }
       setConnectionBanner();
       window.addEventListener('offline', setConnectionBanner);
+      if (navigator.onLine) await this.flushOutbox();
     },
 
     async cacheMessages(conversationId, messages) {
       if (!conversationId || !Array.isArray(messages) || !messages.length) return;
-      try { await writeItems(MESSAGE_STORE, messages.map((message) => ({ ...message, conversation_id: conversationId }))); }
+      try { await writeItems(MESSAGE_STORE, messages.map((message) => ({ ...message, conversation_id: conversationId, user_id: this.userId }))); }
       catch (error) { console.warn('[PULSE OFFLINE] Cache des messages impossible :', error); }
     },
 
     async getMessages(conversationId) {
       try {
         const rows = await readAll(MESSAGE_STORE, 'conversation_id', conversationId);
-        return rows.sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+        return rows.filter((row) => row.user_id === this.userId).sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
       } catch (error) {
         console.warn('[PULSE OFFLINE] Lecture du cache impossible :', error);
         return [];
@@ -115,7 +116,7 @@
     async getPendingMessages(conversationId) {
       try {
         const rows = await readAll(OUTBOX_STORE, 'conversation_id', conversationId);
-        return rows.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+        return rows.filter((row) => row.sender_id === this.userId).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
       } catch (error) {
         console.warn('[PULSE OFFLINE] Lecture de la file impossible :', error);
         return [];
@@ -173,6 +174,7 @@
         items.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
         for (const item of items) {
           if (!navigator.onLine) break;
+          if (item.sender_id !== this.userId) continue;
           const payload = {
             conversation_id: item.conversation_id,
             sender_id: item.sender_id,
