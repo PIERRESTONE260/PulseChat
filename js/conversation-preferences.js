@@ -46,8 +46,13 @@ const ConversationPreferences = {
   setBackgroundImage(url) {
     const container = document.getElementById('messages-container');
     if (!container) return;
-    if (url) container.style.setProperty('--pc-chat-bg-image', 'url("' + String(url).replace(/"/g, '%22') + '")');
-    else container.style.removeProperty('--pc-chat-bg-image');
+    if (url) {
+      container.style.setProperty('--pc-chat-bg-image', 'url("' + String(url).replace(/"/g, '%22') + '")');
+      container.style.setProperty('--pc-chat-bg-size', 'cover');
+      container.style.setProperty('--pc-chat-bg-repeat', 'no-repeat');
+    } else {
+      ['--pc-chat-bg-image','--pc-chat-bg-size','--pc-chat-bg-repeat'].forEach(name => container.style.removeProperty(name));
+    }
   },
   async refreshBackground(id) {
     const request = ++this.appearanceRequest;
