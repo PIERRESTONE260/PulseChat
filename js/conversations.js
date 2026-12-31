@@ -47,6 +47,15 @@ const ConversationsModule = {
             loadingEl.classList.remove('hidden');
         }
 
+        if (!navigator.onLine && window.PulseOffline) {
+            this.conversations = await PulseOffline.getConversations(this.currentUserId);
+            loadingEl.classList.add('hidden');
+            emptyEl.classList.toggle('hidden', this.conversations.length > 0);
+            this.renderConversationsList();
+            this.renderGroupList();
+            return;
+        }
+
         try {
             // 1. Récupérer les participations de l'utilisateur courant
             const { data: myMemberships, error: memError } = await supabaseClient
@@ -135,12 +144,19 @@ const ConversationsModule = {
                 };
             }).filter((c) => c.is_group || c.peer !== null);
 
+            if (window.PulseOffline) await PulseOffline.cacheConversations(this.currentUserId, this.conversations);
             loadingEl.classList.add('hidden');
             emptyEl.classList.toggle('hidden', this.conversations.length > 0);
             this.renderConversationsList();
             this.renderGroupList();
         } catch (err) {
-            console.error('Erreur chargement conversations :', err);
+            console.warn('Chargement des conversations indisponible, utilisation du cache local :', err);
+            if (window.PulseOffline) {
+                this.conversations = await PulseOffline.getConversations(this.currentUserId);
+                emptyEl.classList.toggle('hidden', this.conversations.length > 0);
+                this.renderConversationsList();
+                this.renderGroupList();
+            }
             loadingEl.classList.add('hidden');
         }
     },
