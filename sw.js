@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v6.10-one-row-header';
+const CACHE_NAME = 'pulsechat-v6.11-pulse-offline';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -22,6 +22,7 @@ const STATIC_ASSETS = [
   './js/conversations.js',
   './js/group-chat.js',
   './js/messages.js',
+  './js/offline.js',
   './js/notifications.js',
   './js/classic-emojis.js',
   './js/pulse-emoji.js',
