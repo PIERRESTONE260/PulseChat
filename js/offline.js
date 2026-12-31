@@ -4,9 +4,10 @@
  */
 (() => {
   const DB_NAME = 'pulsechat-offline';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
   const MESSAGE_STORE = 'messages';
   const OUTBOX_STORE = 'outbox';
+  const CONVERSATION_STORE = 'conversations';
   let dbPromise = null;
   let flushing = false;
 
@@ -25,6 +26,10 @@
           const store = db.createObjectStore(OUTBOX_STORE, { keyPath: 'local_id' });
           store.createIndex('conversation_id', 'conversation_id', { unique: false });
           store.createIndex('created_at', 'created_at', { unique: false });
+        }
+        if (!db.objectStoreNames.contains(CONVERSATION_STORE)) {
+          const store = db.createObjectStore(CONVERSATION_STORE, { keyPath: 'id' });
+          store.createIndex('user_id', 'user_id', { unique: false });
         }
       };
       request.onsuccess = () => resolve(request.result);
@@ -113,6 +118,24 @@
         return rows.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
       } catch (error) {
         console.warn('[PULSE OFFLINE] Lecture de la file impossible :', error);
+        return [];
+      }
+    },
+
+    async cacheConversations(userId, conversations) {
+      if (!userId || !Array.isArray(conversations) || !conversations.length) return;
+      try {
+        await writeItems(CONVERSATION_STORE, conversations.map((item) => ({ ...item, user_id: userId })));
+      } catch (error) {
+        console.warn('[PULSE OFFLINE] Cache des conversations impossible :', error);
+      }
+    },
+
+    async getConversations(userId) {
+      if (!userId) return [];
+      try { return await readAll(CONVERSATION_STORE, 'user_id', userId); }
+      catch (error) {
+        console.warn('[PULSE OFFLINE] Lecture des conversations impossible :', error);
         return [];
       }
     },
