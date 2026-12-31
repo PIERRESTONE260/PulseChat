@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v6.11-pulse-offline';
+const CACHE_NAME = 'pulsechat-v6.12-video-studio';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const STATIC_ASSETS = [
   './css/statuses-design.css',
   './css/settings.css',
   './css/pulse-emoji.css',
+  './css/video-studio.css',
   './js/themes.js',
   './js/supabase-config.js',
   './js/presence.js',
@@ -35,6 +36,7 @@ const STATIC_ASSETS = [
   './js/statuses-pages.js',
   './js/whatsapp-pro.js',
   './js/app.js',
+  './js/video-studio.js',
   './assets/icons/logo.svg',
   './manifest.json'
 ];
