@@ -4587,7 +4587,7 @@ html, body {
   background-color: var(--pc-chat-wallpaper, var(--pulse-wallpaper-base, var(--chat-bg, #eef2f7))) !important;
   background-image: var(--pc-chat-bg-image, var(--pulse-wallpaper-pattern, none)) !important;
   background-position: center center !important;
-  background-size: var(--pc-chat-bg-image, var(--pulse-wallpaper-pattern, none)) cover !important;
+  background-size: var(--pc-chat-bg-size, var(--pulse-wallpaper-size, cover)) !important;
   background-repeat: no-repeat !important;
   background-attachment: local !important;
 }
