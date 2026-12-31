@@ -22,6 +22,7 @@ const AppController = {
             }
 
             this.currentUser = session.user;
+            if (window.PulseOffline) await PulseOffline.init(session.user.id);
             this.configureAppLock();
 
             // 2. Écouter les expirations de session ou déconnexions
@@ -500,11 +501,18 @@ const AppController = {
         if (connBanner) {
             window.addEventListener('offline', () => connBanner.classList.remove('hidden'));
             window.addEventListener('online', async () => {
-                connBanner.classList.add('hidden');
+                connBanner.textContent = 'Connexion rétablie. Synchronisation de vos messages…';
+                connBanner.classList.remove('hidden');
+                let synced = 0;
+                if (window.PulseOffline) synced = await PulseOffline.flushOutbox();
+                if (synced > 0 && MessagesModule?.activeConversationId) {
+                    await MessagesModule.openConversationMessages(MessagesModule.activeConversationId);
+                }
                 if (typeof ConversationsModule !== 'undefined' && typeof ConversationsModule.loadConversations === 'function') {
                     await ConversationsModule.loadConversations();
                 }
                 UsersModule?.refreshPresenceIndicators?.();
+                connBanner.classList.add('hidden');
             });
         }
 
