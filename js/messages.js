@@ -1331,7 +1331,24 @@ const MessagesModule = {
             await supabaseClient.removeChannel(this.messagesChannel);
             this.messagesChannel = null;
         }
-        await this.ensureTypingPeerChannel(AppController.activePeer?.is_group ? null : AppController.activePeer?.id);
+        if (navigator.onLine) {
+            await this.ensureTypingPeerChannel(AppController.activePeer?.is_group ? null : AppController.activePeer?.id);
+        }
+
+        // En mode hors ligne, afficher le dernier historique local et les messages en attente.
+        if (!navigator.onLine && window.PulseOffline) {
+            const cached = await PulseOffline.getMessages(conversationId);
+            const pending = await PulseOffline.getPendingMessages(conversationId);
+            this.messages = [
+                ...cached,
+                ...pending.map((item) => ({ ...item, id: item.local_id, pending: true }))
+            ];
+            loadingEl.classList.add('hidden');
+            olderWrapper.classList.add('hidden');
+            if (this.messages.length === 0) emptyEl.classList.remove('hidden');
+            else { this.renderAllMessages(); this.scrollToBottom(true); }
+            return;
+        }
 
         try {
             const { data, error } = await supabaseClient
@@ -1344,7 +1361,12 @@ const MessagesModule = {
             if (error) throw error;
 
             const fetched = (data || []).reverse();
-            this.messages = fetched;
+            if (window.PulseOffline) await PulseOffline.cacheMessages(conversationId, fetched);
+            const pending = window.PulseOffline ? await PulseOffline.getPendingMessages(conversationId) : [];
+            this.messages = [
+                ...fetched,
+                ...pending.map((item) => ({ ...item, id: item.local_id, pending: true }))
+            ];
             await this.loadReadReceipts(fetched);
             this.hasMoreOlder = fetched.length === this.pageSize;
 
@@ -1361,8 +1383,17 @@ const MessagesModule = {
             await this.markMessagesAsRead(conversationId);
             this.subscribeToActiveConversation(conversationId);
         } catch (err) {
-            console.error('Erreur chargement messages :', err);
+            console.warn('Chargement réseau indisponible, utilisation du cache local :', err);
+            const cached = window.PulseOffline ? await PulseOffline.getMessages(conversationId) : [];
+            const pending = window.PulseOffline ? await PulseOffline.getPendingMessages(conversationId) : [];
+            this.messages = [
+                ...cached,
+                ...pending.map((item) => ({ ...item, id: item.local_id, pending: true }))
+            ];
             loadingEl.classList.add('hidden');
+            olderWrapper.classList.add('hidden');
+            if (this.messages.length === 0) emptyEl.classList.remove('hidden');
+            else { this.renderAllMessages(); this.scrollToBottom(true); }
         }
     },
 
@@ -1757,6 +1788,20 @@ const MessagesModule = {
                 type: 'text',
                 reply_to_id: this.replyTargetMessage ? this.replyTargetMessage.id : null
             };
+
+            if (!navigator.onLine) {
+                if (!window.PulseOffline) throw new Error('Le mode hors ligne n’est pas disponible sur cet appareil.');
+                const queued = await PulseOffline.enqueueMessage(payload);
+                input.value = '';
+                input.style.height = 'auto';
+                sendBtn.classList.add('hidden');
+                micBtn?.classList.remove('hidden');
+                this.saveDraft(this.activeConversationId, '');
+                this.clearReplyTarget();
+                this.messages.push(queued);
+                this.appendMessageElement(queued, true);
+                return;
+            }
 
             const { data, error } = await supabaseClient
                 .from('messages')
