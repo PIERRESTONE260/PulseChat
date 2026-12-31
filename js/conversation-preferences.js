@@ -18,7 +18,8 @@ const ConversationPreferences = {
       const button = document.createElement('button');
       button.type = 'button'; button.id = 'btn-conversation-preferences'; button.className = 'icon-btn';
       button.title = 'Personnaliser cette discussion'; button.setAttribute('aria-label', button.title);
-      button.textContent = '🎨'; actions.prepend(button); button.addEventListener('click', () => this.open());
+      button.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 1.3-3.1 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.9-4-8.8-9-8.8Z"/><circle cx="7.5" cy="10" r="1"/><circle cx="11" cy="6.8" r="1"/><circle cx="16" cy="8.2" r="1"/></svg>';
+      actions.prepend(button); button.addEventListener('click', () => this.open());
     }
     this.injectModal();
     this.applyForConversation(this.activeId);
