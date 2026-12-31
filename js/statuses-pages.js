@@ -295,16 +295,23 @@ const StatusesPageModule = {
         if(!status?.id||!bodyEl?.isConnected)return;
         const {data:poll,error}=await supabaseClient.from('user_status_polls').select('id,question').eq('status_id',status.id).maybeSingle(); if(error||!poll||!bodyEl.isConnected)return;
         const {data,error:resultError}=await supabaseClient.rpc('get_user_status_poll_results',{p_poll_id:poll.id}); if(resultError||!data||!bodyEl.isConnected)return;
-        const card=document.createElement('section'); card.className='pulse-status-poll-card'; const title=document.createElement('strong'); title.textContent=poll.question; card.appendChild(title);
+        const card=document.createElement('section'); card.className='pulse-status-poll-card';
+        const heading=document.createElement('div'); heading.className='pulse-status-poll-heading';
+        const title=document.createElement('strong'); title.textContent=poll.question;
+        const toggle=document.createElement('button'); toggle.type='button'; toggle.className='pulse-status-poll-toggle'; toggle.textContent='Replier le sondage'; toggle.setAttribute('aria-expanded','true');
+        const choices=document.createElement('div'); choices.className='pulse-status-poll-choices';
+        toggle.addEventListener('click',()=>{const collapsed=!choices.hidden;choices.hidden=collapsed;toggle.textContent=collapsed?'Déplier le sondage':'Replier le sondage';toggle.setAttribute('aria-expanded',String(!collapsed));});
+        heading.append(title,toggle); card.appendChild(heading);
         (data.options||[]).forEach(option=>{
             const button=document.createElement('button'); button.type='button'; button.className='pulse-status-poll-choice';
             const label=document.createElement('span'); label.textContent=option.label; const stats=document.createElement('span'); stats.className='pulse-status-poll-stats';
             stats.textContent=(data.my_vote||isMine)?option.percent+'% · '+option.votes:'Voter'; button.append(label,stats);
             if(data.my_vote||isMine){button.disabled=true;const bar=document.createElement('i');bar.style.width=option.percent+'%';button.appendChild(bar);}
             else button.addEventListener('click',async()=>{button.disabled=true;const {data:updated,error:voteError}=await supabaseClient.rpc('cast_user_status_poll_vote',{p_poll_id:poll.id,p_option_id:option.id});if(voteError){button.disabled=false;alert('Vote impossible : '+voteError.message);return;}card.querySelectorAll('.pulse-status-poll-choice').forEach((choice,index)=>{choice.disabled=true;const item=updated.options[index];choice.querySelector('.pulse-status-poll-stats').textContent=item.percent+'% · '+item.votes;const bar=document.createElement('i');bar.style.width=item.percent+'%';choice.appendChild(bar);});card.querySelector('.pulse-status-poll-total').textContent=updated.total+' vote(s)';});
-            card.appendChild(button);
+            choices.appendChild(button);
         });
-        const total=document.createElement('small');total.className='pulse-status-poll-total';total.textContent=data.total+' vote(s)';card.appendChild(total);bodyEl.appendChild(card);
+        const total=document.createElement('small');total.className='pulse-status-poll-total';total.textContent=data.total+' vote(s)';choices.appendChild(total);
+        card.appendChild(choices); bodyEl.appendChild(card);
     },
     handleStudioTool(tool) {
         const input = document.getElementById('status-media-input');
@@ -1583,6 +1590,29 @@ const StatusesPageModule = {
 
         const esc = (v) => UsersModule.escapeHtml(v);
         const name = group.profile.full_name || 'Correspondant';
+
+        const viewerHeader = document.querySelector('.status-viewer-header');
+        let publicationToggle = document.getElementById('status-viewer-collapse-toggle');
+        if (viewerHeader && !publicationToggle) {
+            publicationToggle = document.createElement('button');
+            publicationToggle.id = 'status-viewer-collapse-toggle';
+            publicationToggle.type = 'button';
+            publicationToggle.className = 'status-viewer-collapse-toggle';
+            publicationToggle.textContent = 'Replier la publication';
+            publicationToggle.setAttribute('aria-expanded', 'true');
+            viewerHeader.appendChild(publicationToggle);
+            publicationToggle.addEventListener('click', () => {
+                const collapsed = bodyEl.hidden;
+                bodyEl.hidden = !collapsed;
+                publicationToggle.textContent = collapsed ? 'Replier la publication' : 'Déplier la publication';
+                publicationToggle.setAttribute('aria-expanded', String(collapsed));
+            });
+        }
+        if (publicationToggle) {
+            bodyEl.hidden = false;
+            publicationToggle.textContent = 'Replier la publication';
+            publicationToggle.setAttribute('aria-expanded', 'true');
+        }
 
         const authorEl = document.getElementById('status-viewer-author');
         const timeEl = document.getElementById('status-viewer-time');
