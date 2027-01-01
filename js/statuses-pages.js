@@ -323,6 +323,12 @@ const StatusesPageModule = {
             return;
         }
         if (tool === 'poll') { this.openPollEditor(); return; }
+        if (tool === 'video-studio') {
+            document.getElementById('status-studio-modal')?.classList.add('hidden');
+            document.body.classList.remove('status-studio-open');
+            window.PulseVideoStudio?.open();
+            return;
+        }
         if (!input) return;
         input.removeAttribute('capture');
         if (tool === 'camera') {
