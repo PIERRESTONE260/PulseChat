@@ -513,8 +513,8 @@ const CallsModule = {
   },
   async endCall(remote){
     const call=this.currentCall||this.incomingCall;
-    if(call&&!remote){
-      try{await this.sendSignal('hangup',{});}catch(_){}
+    if(call){
+      if(!remote){try{await this.sendSignal('hangup',{});}catch(_){}}
       const {data:leaveResult,error:leaveError}=await supabaseClient.rpc('leave_pulsechat_call',{p_call_id:call.id});
       if(leaveError)console.warn('Sortie de l’appel non confirmée côté serveur:',leaveError);
       else if(Number(leaveResult?.remaining)>0)this.updateText('Vous avez quitté l’appel.');
