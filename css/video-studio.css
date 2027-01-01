@@ -8,3 +8,5 @@
 .studio-item-time select{max-width:120px}.studio-item-detail{gap:6px}
 
 .studio-caption-fade{animation:studioCaptionFade .65s ease both}.studio-caption-slide{animation:studioCaptionSlide .65s ease both}.studio-caption-zoom{animation:studioCaptionZoom .65s ease both}@keyframes studioCaptionFade{from{opacity:0}to{opacity:1}}@keyframes studioCaptionSlide{from{opacity:0;transform:translateY(90px)}to{opacity:1;transform:translateY(0)}}@keyframes studioCaptionZoom{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+
+#studio-filter{width:100%}
