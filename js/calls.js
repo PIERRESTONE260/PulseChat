@@ -1,7 +1,7 @@
 /* PulseChat WebRTC calls — appels audio/vidéo 1:1 */
 const CallsModule = {
   userId:null, activeConversationId:null, activePeer:null, incomingPeer:null, channel:null, pc:null,
-  localStream:null, currentCall:null, incomingCall:null, callType:'audio',
+  localStream:null, screenStream:null, screenSharing:false, currentCall:null, incomingCall:null, callType:'audio',
   durationInterval:null, callStartedAt:null, qualityInterval:null, qualityPrevious:new Map(), adaptiveVideoQuality:null,
   queuedIce:[], pendingSignals:[], muted:false, cameraOff:false, listener:null, ringTimer:null, inboxReady:false,
   historyFilter:'all', historyRequest:0,
@@ -40,6 +40,7 @@ const CallsModule = {
     document.getElementById('btn-call-end')?.addEventListener('click',()=>this.endCall());
     document.getElementById('btn-call-mute')?.addEventListener('click',()=>this.toggleMute());
     document.getElementById('btn-call-camera')?.addEventListener('click',()=>this.toggleCamera());
+    document.getElementById('btn-call-screen')?.addEventListener('click',()=>this.toggleScreenShare());
     document.getElementById('btn-call-speaker')?.addEventListener('click',()=>this.toggleSpeaker());
     document.getElementById('btn-call-enable-audio')?.addEventListener('click',()=>this.playRemoteMedia());
     document.getElementById('btn-refresh-call-history')?.addEventListener('click',()=>this.loadHistory());
@@ -178,6 +179,7 @@ const CallsModule = {
       document.getElementById('call-incoming-actions')?.classList.remove('hidden');
       document.getElementById('btn-call-end')?.classList.add('hidden');
       document.getElementById('btn-call-camera')?.classList.toggle('hidden',row.call_type!=='video');
+      document.getElementById('btn-call-screen')?.classList.toggle('hidden',row.call_type!=='video'||!navigator.mediaDevices?.getDisplayMedia);
       await this.connectChannel(row.id);
     }catch(err){
       console.error('Traitement de l’appel entrant:',err);
@@ -215,6 +217,7 @@ const CallsModule = {
       if(part.error)throw part.error;
       this.showUI(type==='video'?'Appel vidéo':'Appel audio','Appel vers '+(this.activePeer.full_name||'votre contact')+'…');
       document.getElementById('btn-call-camera')?.classList.toggle('hidden',type!=='video');
+      document.getElementById('btn-call-screen')?.classList.toggle('hidden',type!=='video'||!navigator.mediaDevices?.getDisplayMedia);
       await this.prepareMedia(type);await this.connectChannel(data.id);await this.createPeer();
       this.updateText('Sonnerie…');
       this.ringTimer=setTimeout(async()=>{
@@ -439,6 +442,48 @@ const CallsModule = {
   },
   toggleMute(){this.muted=!this.muted;this.localStream?.getAudioTracks().forEach(t=>t.enabled=!this.muted);document.getElementById('btn-call-mute')?.classList.toggle('is-off',this.muted);},
   toggleCamera(){this.cameraOff=!this.cameraOff;this.localStream?.getVideoTracks().forEach(t=>t.enabled=!this.cameraOff);document.getElementById('btn-call-camera')?.classList.toggle('is-off',this.cameraOff);},
+  async toggleScreenShare(){
+    if(this.callType!=='video'||!this.pc)return;
+    if(this.screenSharing){await this.stopScreenShare();return;}
+    if(!navigator.mediaDevices?.getDisplayMedia){this.updateText('Le partage d’écran n’est pas pris en charge par ce navigateur.');return;}
+    try{
+      const stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:15,max:24}},audio:false});
+      const track=stream.getVideoTracks()[0];
+      if(!track)throw new Error('Aucune image d’écran disponible.');
+      const sender=this.pc.getSenders().find(item=>item.track?.kind==='video');
+      if(!sender)throw new Error('Piste vidéo de l’appel introuvable.');
+      this.screenStream=stream;
+      await sender.replaceTrack(track);
+      this.screenSharing=true;
+      const preview=document.getElementById('call-local-video');
+      if(preview){preview.srcObject=stream;preview.classList.add('is-screen-preview');}
+      const button=document.getElementById('btn-call-screen');
+      button?.classList.add('is-off');
+      button?.setAttribute('aria-label','Arrêter le partage d’écran');
+      button?.setAttribute('title','Arrêter le partage');
+      track.addEventListener('ended',()=>this.stopScreenShare(),{once:true});
+      this.updateText('Partage d’écran en cours');
+    }catch(error){
+      if(error?.name==='NotAllowedError'||error?.name==='AbortError')return;
+      console.warn('Partage d’écran impossible:',error);
+      this.updateText(error?.message||'Impossible de partager l’écran.');
+    }
+  },
+  async stopScreenShare(){
+    if(!this.screenSharing&&!this.screenStream)return;
+    const sender=this.pc?.getSenders().find(item=>item.track?.kind==='video');
+    const camera=this.localStream?.getVideoTracks()[0]||null;
+    try{if(sender)await sender.replaceTrack(camera);}catch(error){console.warn('Restauration caméra:',error);}
+    this.screenStream?.getTracks().forEach(track=>track.stop());
+    this.screenStream=null;this.screenSharing=false;
+    const preview=document.getElementById('call-local-video');
+    if(preview){preview.srcObject=this.localStream;preview.classList.remove('is-screen-preview');}
+    const button=document.getElementById('btn-call-screen');
+    button?.classList.remove('is-off');
+    button?.setAttribute('aria-label','Partager l’écran');
+    button?.setAttribute('title','Partager l’écran');
+    this.updateText(this.pc?.connectionState==='connected'?'Connecté':'Connexion en cours…');
+  },
   async playRemoteMedia(){
     const targets=[document.getElementById('call-remote-audio'),document.getElementById('call-remote-video')].filter(Boolean);
     const active=targets.find(el=>el.srcObject);
@@ -480,9 +525,11 @@ const CallsModule = {
     this.stopQualityMonitor();
     this.adaptiveVideoQuality=null;
     const quality=document.getElementById('call-quality-status');if(quality){quality.classList.add('hidden');quality.removeAttribute('data-quality');}
+    this.screenStream?.getTracks().forEach(t=>t.stop());this.screenStream=null;this.screenSharing=false;
     this.pc?.close();this.pc=null;this.localStream?.getTracks().forEach(t=>t.stop());this.localStream=null;
     if(this.channel){supabaseClient.removeChannel(this.channel);this.channel=null;}
     this.queuedIce=[];this.pendingSignals=[];this.muted=false;this.cameraOff=false;this.incomingPeer=null;
+    const screenButton=document.getElementById('btn-call-screen');screenButton?.classList.remove('is-off');screenButton?.setAttribute('aria-label','Partager l’écran');screenButton?.setAttribute('title','Partager l’écran');
     if(this.ringTimer){clearTimeout(this.ringTimer);this.ringTimer=null;}
     document.getElementById('call-modal')?.classList.add('hidden');
     document.getElementById('btn-call-enable-audio')?.classList.add('hidden');
