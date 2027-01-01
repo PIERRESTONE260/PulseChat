@@ -4912,3 +4912,11 @@ html, body {
 @media(min-width:700px){.call-card{height:auto;min-height:640px;border-radius:30px}.call-modal{padding:24px}.call-video-stage{width:100%}}
 @media(max-width:520px){.call-card{min-height:100dvh;max-height:none;border-radius:0}.call-video-stage{min-height:250px;max-height:55vh}.call-controls{gap:12px}.call-incoming-actions{padding-bottom:12px}}
 @media(prefers-reduced-motion:reduce){.call-live-dot,.call-avatar{animation:none}.call-control{transition:none}}
+
+
+/* Indicateur réseau en temps réel des appels */
+.call-quality-status{display:inline-flex;align-items:center;gap:8px;margin:10px auto 0;padding:6px 12px;border:1px solid rgba(148,163,184,.2);border-radius:999px;background:rgba(15,23,42,.42);color:#cbd5e1;font-size:.76rem;font-weight:650;letter-spacing:.01em}
+.call-quality-status::before{content:"";width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 10px currentColor;flex:0 0 auto}
+.call-quality-status[data-quality="fair"]{color:#fbbf24}.call-quality-status[data-quality="fair"]::before{background:#fbbf24}
+.call-quality-status[data-quality="weak"]{color:#fb7185}.call-quality-status[data-quality="weak"]::before{background:#fb7185}
+@media(prefers-reduced-motion:no-preference){.call-quality-status::before{animation:callQualityPulse 1.8s ease-in-out infinite}@keyframes callQualityPulse{50%{opacity:.45;transform:scale(.82)}}}
