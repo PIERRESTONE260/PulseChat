@@ -193,6 +193,9 @@ const CallsModule = {
   },
   handleCallUpdate(row){
     if(!row)return;
+    if(window.GroupCallsModule?.isActive && window.GroupCallsModule.call?.id===row.id && ['rejected','cancelled','ended','missed'].includes(row.status)){
+      window.GroupCallsModule.leave(false);return;
+    }
     const active=this.currentCall||this.incomingCall;
     if(!active||active.id!==row.id)return;
     if(row.status==='active'){
