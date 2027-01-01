@@ -2,3 +2,5 @@
 .studio-item-detail{flex:1;min-width:0;display:grid;gap:4px}.studio-item-time{display:flex;align-items:center;gap:6px;font-size:.68rem;color:var(--text-secondary)}.studio-item-time select{width:auto;padding:3px 6px;font-size:.7rem}.studio-item-actions button{cursor:pointer}
 
 .studio-item-caption{grid-column:1/-1;width:100%;min-width:0;padding:7px 9px;border:1px solid var(--border-color,#cbd5e1);border-radius:7px;background:var(--bg-app,#f8fafc);color:var(--text-main);font:inherit;font-size:.72rem}
+
+.studio-export-progress{display:block;width:100%;height:7px;appearance:none;border:0;border-radius:99px;overflow:hidden;background:var(--border-color,#e2e8f0)}.studio-export-progress::-webkit-progress-bar{background:var(--border-color,#e2e8f0)}.studio-export-progress::-webkit-progress-value{background:var(--primary,#2563eb);border-radius:99px}.studio-export-progress::-moz-progress-bar{background:var(--primary,#2563eb);border-radius:99px}
