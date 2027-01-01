@@ -15,10 +15,10 @@ const GroupCallsModule = {
         .select('*').single();
       if(error) throw error;
       this.call=call; CallsModule.currentCall=call;
-      const {error:joinError}=await supabaseClient.rpc('join_pulsechat_call',{p_call_id:call.id});
-      if(joinError) throw joinError;
       const {data:invited,error:inviteError}=await supabaseClient.rpc('invite_pulsechat_call_participants',{p_call_id:call.id});
       if(inviteError) throw inviteError;
+      const {error:joinError}=await supabaseClient.rpc('join_pulsechat_call',{p_call_id:call.id});
+      if(joinError) throw joinError;
       this.showUI(type==='video'?'Appel vidéo de groupe':'Appel audio de groupe',
         'Invitation des membres…');
       await this.connect();
