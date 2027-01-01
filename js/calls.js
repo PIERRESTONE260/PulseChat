@@ -2,7 +2,7 @@
 const CallsModule = {
   userId:null, activeConversationId:null, activePeer:null, incomingPeer:null, channel:null, pc:null,
   localStream:null, currentCall:null, incomingCall:null, callType:'audio',
-  durationInterval:null, callStartedAt:null, qualityInterval:null, qualityPrevious:new Map(),
+  durationInterval:null, callStartedAt:null, qualityInterval:null, qualityPrevious:new Map(), adaptiveVideoQuality:null,
   queuedIce:[], pendingSignals:[], muted:false, cameraOff:false, listener:null, ringTimer:null, inboxReady:false,
   historyFilter:'all', historyRequest:0,
   async init(userId){
@@ -315,6 +315,36 @@ const CallsModule = {
     el.textContent=label;
     el.classList.remove('hidden');
   },
+  async applyAdaptiveVideoQuality(level){
+    if(this.callType!=='video'||!this.pc)return;
+    if(this.adaptiveVideoQuality===level)return;
+    const profiles={
+      good:{bitrate:1600000,scale:1,framerate:30},
+      fair:{bitrate:650000,scale:1.5,framerate:24},
+      weak:{bitrate:280000,scale:2.5,framerate:15}
+    };
+    const profile=profiles[level]||profiles.good;
+    const senders=this.pc.getSenders().filter(sender=>sender.track?.kind==='video');
+    for(const sender of senders){
+      try{
+        const parameters=sender.getParameters();
+        if(!parameters.encodings||!parameters.encodings.length)parameters.encodings=[{}];
+        parameters.encodings=parameters.encodings.map(encoding=>({
+          ...encoding,
+          maxBitrate:profile.bitrate,
+          maxFramerate:profile.framerate,
+          scaleResolutionDownBy:Math.max(Number(encoding.scaleResolutionDownBy)||1,profile.scale)
+        }));
+        await sender.setParameters(parameters);
+      }catch(error){
+        console.debug('Adaptation vidéo non prise en charge par ce navigateur:',error);
+      }
+    }
+    this.adaptiveVideoQuality=level;
+    const names={good:'Vidéo HD',fair:'Vidéo adaptée au réseau',weak:'Vidéo économe en données'};
+    const el=document.getElementById('call-quality-status');
+    if(el)el.title=names[level]||'Qualité vidéo adaptative';
+  },
   async measureConnectionQuality(){
     const pc=this.pc;
     if(!pc||pc.connectionState==='closed'||typeof pc.getStats!=='function')return;
@@ -339,6 +369,7 @@ const CallsModule = {
         (loss>0.03||rtt>0.25||jitter>0.035)?'fair':'good';
       const labels={good:'Connexion excellente',fair:'Réseau moyen',weak:'Réseau faible'};
       this.renderQuality(level,labels[level]);
+      await this.applyAdaptiveVideoQuality(level);
     }catch(error){console.debug('Mesure qualité appel indisponible:',error);}
   },
   async onSignal(s){
@@ -447,6 +478,7 @@ const CallsModule = {
   resetUI(){
     this.stopDurationTimer();
     this.stopQualityMonitor();
+    this.adaptiveVideoQuality=null;
     const quality=document.getElementById('call-quality-status');if(quality){quality.classList.add('hidden');quality.removeAttribute('data-quality');}
     this.pc?.close();this.pc=null;this.localStream?.getTracks().forEach(t=>t.stop());this.localStream=null;
     if(this.channel){supabaseClient.removeChannel(this.channel);this.channel=null;}
