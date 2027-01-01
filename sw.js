@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v6.19-visual-filters';
+const CACHE_NAME = 'pulsechat-v6.20-visual-filters';
 const STATIC_ASSETS = [
   './',
   './index.html',
