@@ -29,7 +29,7 @@ const CallsModule = {
   },
   setActiveConversation(id,peer){
     this.activeConversationId=id; this.activePeer=peer||null;
-    const disabled=!id||!!peer?.is_group||!!peer?.group_deleted_at;
+    const disabled=!id||!!peer?.group_deleted_at;
     ['btn-audio-call','btn-video-call'].forEach(k=>{const b=document.getElementById(k);if(b)b.disabled=disabled;});
   },
   bindUI(){
@@ -169,6 +169,9 @@ const CallsModule = {
         .select('conversation_id').eq('conversation_id',row.conversation_id).eq('user_id',this.userId).maybeSingle();
       if(memberError)throw memberError;
       if(!member)return;
+      const {data:conversation,error:conversationError}=await supabaseClient.from('conversations').select('is_group').eq('id',row.conversation_id).maybeSingle();
+      if(conversationError)throw conversationError;
+      if(conversation?.is_group && window.GroupCallsModule){await window.GroupCallsModule.handleIncoming(row);return;}
       this.incomingCall=row;this.callType=row.call_type;
       const {data:caller,error:callerError}=await supabaseClient.from('profiles')
         .select('id,full_name,username,avatar_url').eq('id',row.initiator_id).maybeSingle();
@@ -206,7 +209,8 @@ const CallsModule = {
     }
   },
   async startCall(type){
-    if(!this.activeConversationId||!this.activePeer||this.activePeer.is_group)return;
+    if(this.activePeer?.is_group){return window.GroupCallsModule?.startCall(type);}
+    if(!this.activeConversationId||!this.activePeer)return;
     if(!navigator.mediaDevices?.getUserMedia){alert('Les appels nécessitent un navigateur compatible en HTTPS.');return;}
     try{
       this.callType=type;
@@ -511,6 +515,7 @@ const CallsModule = {
     this.incomingCall=null;this.resetUI();
   },
   async endCall(remote){
+    if(window.GroupCallsModule?.isActive){return window.GroupCallsModule.leave(!remote);}
     const call=this.currentCall||this.incomingCall;
     if(call){
       if(!remote){try{await this.sendSignal('hangup',{});}catch(_){}}
