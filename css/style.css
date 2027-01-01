@@ -4920,3 +4920,8 @@ html, body {
 .call-quality-status[data-quality="fair"]{color:#fbbf24}.call-quality-status[data-quality="fair"]::before{background:#fbbf24}
 .call-quality-status[data-quality="weak"]{color:#fb7185}.call-quality-status[data-quality="weak"]::before{background:#fb7185}
 @media(prefers-reduced-motion:no-preference){.call-quality-status::before{animation:callQualityPulse 1.8s ease-in-out infinite}@keyframes callQualityPulse{50%{opacity:.45;transform:scale(.82)}}}
+
+/* Partage d’écran pendant un appel vidéo */
+#btn-call-screen{background:rgba(59,130,246,.16);color:#bfdbfe;border-color:rgba(96,165,250,.3)}
+#btn-call-screen.is-off{background:rgba(16,185,129,.2);color:#6ee7b7;border-color:rgba(52,211,153,.45)}
+#call-local-video.is-screen-preview{width:clamp(110px,30vw,168px);height:clamp(78px,22vw,116px);object-fit:contain;background:#020617}
