@@ -6,3 +6,5 @@
 .studio-export-progress{display:block;width:100%;height:7px;appearance:none;border:0;border-radius:99px;overflow:hidden;background:var(--border-color,#e2e8f0)}.studio-export-progress::-webkit-progress-bar{background:var(--border-color,#e2e8f0)}.studio-export-progress::-webkit-progress-value{background:var(--primary,#2563eb);border-radius:99px}.studio-export-progress::-moz-progress-bar{background:var(--primary,#2563eb);border-radius:99px}
 
 .studio-item-time select{max-width:120px}.studio-item-detail{gap:6px}
+
+.studio-caption-fade{animation:studioCaptionFade .65s ease both}.studio-caption-slide{animation:studioCaptionSlide .65s ease both}.studio-caption-zoom{animation:studioCaptionZoom .65s ease both}@keyframes studioCaptionFade{from{opacity:0}to{opacity:1}}@keyframes studioCaptionSlide{from{opacity:0;transform:translateY(90px)}to{opacity:1;transform:translateY(0)}}@keyframes studioCaptionZoom{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
