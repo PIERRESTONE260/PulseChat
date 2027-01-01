@@ -232,11 +232,10 @@ const CallsModule = {
     if(!this.incomingCall)return;
     try{
       const row=this.incomingCall;this.currentCall=row;this.incomingCall=null;
-      const {error}=await supabaseClient.from('call_participants').insert({call_id:row.id,user_id:this.userId,status:'joined',joined_at:new Date().toISOString()});
-      if(error&&error.code!=='23505')throw error;
+      const {data:joinResult,error:joinError}=await supabaseClient.rpc('join_pulsechat_call',{p_call_id:row.id});
+      if(joinError)throw joinError;
       await this.prepareMedia(row.call_type);await this.createPeer();
       const answeredAt = new Date().toISOString();
-      await supabaseClient.from('calls').update({status:'active',answered_at:answeredAt}).eq('id',row.id);
       this.startDurationTimer(answeredAt);
       document.getElementById('call-incoming-actions')?.classList.add('hidden');
       document.getElementById('btn-call-end')?.classList.remove('hidden');
