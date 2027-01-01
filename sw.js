@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v6.17-video-framing';
+const CACHE_NAME = 'pulsechat-v6.18-text-animation';
 const STATIC_ASSETS = [
   './',
   './index.html',
