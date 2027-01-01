@@ -4,7 +4,7 @@
  * tout en conservant le mode hors-ligne.
  */
 
-const CACHE_NAME = 'pulsechat-v6.25-adaptive-video-quality';
+const CACHE_NAME = 'pulsechat-v6.26-screen-sharing';
 const STATIC_ASSETS = [
   './',
   './index.html',
