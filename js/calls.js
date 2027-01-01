@@ -2,7 +2,7 @@
 const CallsModule = {
   userId:null, activeConversationId:null, activePeer:null, incomingPeer:null, channel:null, pc:null,
   localStream:null, currentCall:null, incomingCall:null, callType:'audio',
-  durationInterval:null, callStartedAt:null,
+  durationInterval:null, callStartedAt:null, qualityInterval:null, qualityPrevious:new Map(),
   queuedIce:[], pendingSignals:[], muted:false, cameraOff:false, listener:null, ringTimer:null, inboxReady:false,
   historyFilter:'all', historyRequest:0,
   async init(userId){
@@ -285,11 +285,61 @@ const CallsModule = {
       }
     };
     this.pc.onconnectionstatechange=()=>{
-      if(this.pc?.connectionState==='connected')this.updateText('Connecté');
-      if(['failed','disconnected'].includes(this.pc?.connectionState))this.updateText('Connexion interrompue…');
+      if(this.pc?.connectionState==='connected'){
+        this.updateText('Connecté');
+        this.startQualityMonitor();
+      }
+      if(['failed','disconnected'].includes(this.pc?.connectionState)){
+        this.updateText('Connexion interrompue…');
+        this.renderQuality('weak','Connexion instable');
+      }
     };
     const pending=this.pendingSignals.splice(0);
     for(const signal of pending)await this.onSignal(signal);
+  },
+  startQualityMonitor(){
+    this.stopQualityMonitor();
+    this.qualityPrevious=new Map();
+    this.renderQuality('good','Analyse du réseau…');
+    this.qualityInterval=setInterval(()=>this.measureConnectionQuality(),3000);
+    this.measureConnectionQuality();
+  },
+  stopQualityMonitor(){
+    if(this.qualityInterval){clearInterval(this.qualityInterval);this.qualityInterval=null;}
+    this.qualityPrevious=new Map();
+  },
+  renderQuality(level,label){
+    const el=document.getElementById('call-quality-status');
+    if(!el)return;
+    el.dataset.quality=level;
+    el.textContent=label;
+    el.classList.remove('hidden');
+  },
+  async measureConnectionQuality(){
+    const pc=this.pc;
+    if(!pc||pc.connectionState==='closed'||typeof pc.getStats!=='function')return;
+    try{
+      const stats=await pc.getStats();
+      let lost=0,received=0,jitter=0,rtt=0,bytes=0;
+      stats.forEach(report=>{
+        if(report.type==='inbound-rtp'&&!report.isRemote){
+          lost+=Number(report.packetsLost||0);
+          received+=Number(report.packetsReceived||0);
+          jitter=Math.max(jitter,Number(report.jitter||0));
+        }
+        if(report.type==='candidate-pair'&&report.state==='succeeded'&&report.nominated){
+          rtt=Math.max(rtt,Number(report.currentRoundTripTime||0));
+        }
+        if((report.type==='inbound-rtp'||report.type==='outbound-rtp')&&!report.isRemote){
+          bytes+=Number(report.bytesReceived||report.bytesSent||0);
+        }
+      });
+      const loss=received+lost?lost/(received+lost):0;
+      const level=(loss>0.08||rtt>0.5||jitter>0.08)?'weak':
+        (loss>0.03||rtt>0.25||jitter>0.035)?'fair':'good';
+      const labels={good:'Connexion excellente',fair:'Réseau moyen',weak:'Réseau faible'};
+      this.renderQuality(level,labels[level]);
+    }catch(error){console.debug('Mesure qualité appel indisponible:',error);}
   },
   async onSignal(s){
     if(!s||s.from===this.userId)return;
@@ -396,6 +446,8 @@ const CallsModule = {
   },
   resetUI(){
     this.stopDurationTimer();
+    this.stopQualityMonitor();
+    const quality=document.getElementById('call-quality-status');if(quality){quality.classList.add('hidden');quality.removeAttribute('data-quality');}
     this.pc?.close();this.pc=null;this.localStream?.getTracks().forEach(t=>t.stop());this.localStream=null;
     if(this.channel){supabaseClient.removeChannel(this.channel);this.channel=null;}
     this.queuedIce=[];this.pendingSignals=[];this.muted=false;this.cameraOff=false;this.incomingPeer=null;
